@@ -1,0 +1,46 @@
+{
+  "name": "encore",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Encore leaves a checkout worker under test overnight and hands back a replayable failure, a proposed fix and evidence of whether the fix worked.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "workspaces": [
+    "packages/*",
+    "apps/*",
+    "examples/*"
+  ],
+  "scripts": {
+    "build": "npm run typecheck && npm run build --workspace @encore/web --if-present",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "check": "npm run format:check && npm run lint && npm run typecheck && node scripts/check-contracts.ts",
+    "encore": "node apps/runner/src/cli.ts",
+    "test:unit": "vitest run --project unit",
+    "test:smoke": "vitest run --project smoke",
+    "test:integration": "vitest run --project integration",
+    "test:recovery": "vitest run --project recovery",
+    "test:e2e": "playwright test -c tests/e2e/playwright.config.ts",
+    "test:sponsors": "node scripts/test-sponsors.ts",
+    "test:coverage": "vitest run --project unit --project integration --project recovery --coverage",
+    "verify": "node scripts/verify.ts",
+    "verify:evidence": "node scripts/verify-evidence.ts"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^26.6.0",
+    "@vitest/coverage-v8": "^5.1.2",
+    "eslint": "^10.0.0",
+    "prettier": "^3.6.0",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.76.0",
+    "vitest": "^5.1.2",
+    "@playwright/test": "^1.66.1",
+    "@types/pg": "^8.23.1"
+  }
+}

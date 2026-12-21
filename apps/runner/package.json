@@ -1,0 +1,17 @@
+{
+  "name": "@encore/runner",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@encore/contracts": "0.1.0",
+    "@encore/state": "0.1.0",
+    "@encore/agents": "0.1.0",
+    "@encore/lab": "0.1.0",
+    "@encore/repair": "0.1.0",
+    "@encore/report": "0.1.0"
+  }
+}
