@@ -1,0 +1,73 @@
+import { chmod, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { findPgBin, findRedisBinary } from "../src/bootstrap.ts";
+
+let tmp: string;
+
+beforeAll(async () => {
+  tmp = await mkdtemp(join(tmpdir(), "encore-bootstrap-"));
+});
+
+afterAll(async () => {
+  await rm(tmp, { recursive: true, force: true });
+});
+
+async function executable(path: string): Promise<void> {
+  await writeFile(path, "#!/bin/sh\nexit 0\n");
+  await chmod(path, 0o755);
+}
+
+describe("findRedisBinary", () => {
+  it("honours ENCORE_REDIS_BIN", async () => {
+    const bin = join(tmp, "my-redis-server");
+    await executable(bin);
+    expect(await findRedisBinary({ env: { ENCORE_REDIS_BIN: bin }, cwd: tmp, build: false })).toBe(bin);
+  });
+
+  it("ignores ENCORE_REDIS_BIN when it is not an executable file", async () => {
+    const missing = join(tmp, "does-not-exist");
+    expect(await findRedisBinary({ env: { ENCORE_REDIS_BIN: missing }, cwd: tmp, build: false })).toBeNull();
+    const notExec = join(tmp, "plain.txt");
+    await writeFile(notExec, "x");
+    await chmod(notExec, 0o644);
+    expect(await findRedisBinary({ env: { ENCORE_REDIS_BIN: notExec }, cwd: tmp, build: false })).toBeNull();
+  });
+
+  it("finds the pinned binary in the cache under cwd", async () => {
+    const root = join(tmp, "repo");
+    const dir = join(root, ".encore", "cache", "redis-binaries", "8.12.2");
+    await mkdir(dir, { recursive: true });
+    const bin = join(dir, "redis-server");
+    await executable(bin);
+    expect(await findRedisBinary({ env: {}, cwd: root, build: false })).toBe(bin);
+  });
+
+  it("returns null when nothing is found and build is false", async () => {
+    const fake = join(tmp, "nowhere");
+    await mkdir(fake, { recursive: true });
+    expect(await findRedisBinary({ env: {}, cwd: fake, build: false })).toBeNull();
+  });
+});
+
+describe("findPgBin", () => {
+  it("honours ENCORE_PG_BIN", async () => {
+    const dir = join(tmp, "pgbin");
+    await mkdir(dir, { recursive: true });
+    for (const tool of ["initdb", "pg_ctl", "postgres"]) await executable(join(dir, tool));
+    expect(await findPgBin({ ENCORE_PG_BIN: dir, PATH: "" })).toBe(dir);
+  });
+
+  it("rejects a directory that lacks one of the tools, then falls back to PATH", async () => {
+    const partial = join(tmp, "partial");
+    await mkdir(partial, { recursive: true });
+    await executable(join(partial, "initdb"));
+    expect(await findPgBin({ ENCORE_PG_BIN: partial, PATH: "" })).toBeNull();
+
+    const onPath = join(tmp, "onpath");
+    await mkdir(onPath, { recursive: true });
+    for (const tool of ["initdb", "pg_ctl", "postgres"]) await executable(join(onPath, tool));
+    expect(await findPgBin({ ENCORE_PG_BIN: partial, PATH: `${join(tmp, "empty")}:${onPath}` })).toBe(onPath);
+  });
+});
