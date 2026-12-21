@@ -1,0 +1,22 @@
+{
+  "schemaVersion": "encore/1",
+  "adapterId": "bullmq-checkout@1",
+  "name": "checkout",
+  "sourceRoot": ".",
+  "sourceRevision": "HEAD",
+  "entry": { "worker": "src/worker.ts", "api": "src/api.ts", "migrations": "migrations" },
+  "hooks": ["H0", "H1", "H2", "H3", "H4"],
+  "seedFactory": "checkout-orders@1",
+  "expectedEffects": ["charge", "order", "receipt"],
+  "invariants": [
+    "one-charge-per-order",
+    "one-order-per-order",
+    "one-receipt-per-order",
+    "effects-match-input",
+    "no-orphan-effects",
+    "jobs-terminal"
+  ],
+  "editablePaths": ["src/worker.ts", "src/payments.ts", "src/orders.ts", "src/receipts.ts", "test/regression"],
+  "protectedPaths": ["src/lab-hooks.ts", "encore.manifest.json"],
+  "limits": { "caseTimeoutMs": 60000, "maxOrdersPerCase": 5, "maxAttemptsPerJob": 3 }
+}

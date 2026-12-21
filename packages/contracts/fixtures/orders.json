@@ -1,0 +1,35 @@
+{
+  "_note": "Synthetic inputs from the PRD acceptance story. Order A and order B share customer and amount on purpose (T06).",
+  "orderA": {
+    "orderId": "A",
+    "customerId": "cust_001",
+    "amountPaise": 50000,
+    "currency": "INR",
+    "paymentToken": "tok_ok",
+    "recipient": "cust_001@example.test"
+  },
+  "orderB": {
+    "orderId": "B",
+    "customerId": "cust_001",
+    "amountPaise": 50000,
+    "currency": "INR",
+    "paymentToken": "tok_ok",
+    "recipient": "cust_001@example.test"
+  },
+  "declined": {
+    "orderId": "D",
+    "customerId": "cust_002",
+    "amountPaise": 50000,
+    "currency": "INR",
+    "paymentToken": "tok_decline",
+    "recipient": "cust_002@example.test"
+  },
+  "conflictingA": {
+    "orderId": "A",
+    "customerId": "cust_001",
+    "amountPaise": 70000,
+    "currency": "INR",
+    "paymentToken": "tok_ok",
+    "recipient": "cust_001@example.test"
+  }
+}

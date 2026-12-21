@@ -1,0 +1,196 @@
+{
+  "_note": "DEVELOPMENT FIXTURE. Not a real run. Every event has fixture:true and is excluded from qualifying runs.",
+  "runId": "run_20261221T120000Z_fixture",
+  "events": [
+    {
+      "schemaVersion": "encore/1",
+      "runId": "run_20261221T120000Z_fixture",
+      "seq": 1,
+      "at": "2026-12-21T12:00:00.000Z",
+      "elapsedMs": 0,
+      "actor": "controller",
+      "action": "run.started",
+      "status": "started",
+      "caseId": null,
+      "findingId": null,
+      "candidateId": null,
+      "correlationId": "fixture",
+      "detail": {
+        "profile": "smoke",
+        "seed": 42
+      },
+      "fixture": true
+    },
+    {
+      "schemaVersion": "encore/1",
+      "runId": "run_20261221T120000Z_fixture",
+      "seq": 2,
+      "at": "2026-12-21T12:00:05.000Z",
+      "elapsedMs": 5000,
+      "actor": "scout",
+      "action": "plan.proposed",
+      "status": "ok",
+      "caseId": "case_20261221T120001Z_fx0001",
+      "findingId": null,
+      "candidateId": null,
+      "correlationId": "fixture",
+      "detail": {
+        "hook": "H2",
+        "reason": "Charge commits before the order write; a stop there leaves a charge without an order."
+      },
+      "fixture": true
+    },
+    {
+      "schemaVersion": "encore/1",
+      "runId": "run_20261221T120000Z_fixture",
+      "seq": 3,
+      "at": "2026-12-21T12:00:10.000Z",
+      "elapsedMs": 10000,
+      "actor": "examiner",
+      "action": "control.passed",
+      "status": "ok",
+      "caseId": "case_20261221T120001Z_fx0001",
+      "findingId": null,
+      "candidateId": null,
+      "correlationId": "fixture",
+      "detail": {
+        "orders": 1,
+        "charges": 1,
+        "receipts": 1
+      },
+      "fixture": true
+    },
+    {
+      "schemaVersion": "encore/1",
+      "runId": "run_20261221T120000Z_fixture",
+      "seq": 4,
+      "at": "2026-12-21T12:00:15.000Z",
+      "elapsedMs": 15000,
+      "actor": "lab",
+      "action": "barrier.reached",
+      "status": "info",
+      "caseId": "case_20261221T120001Z_fx0001",
+      "findingId": null,
+      "candidateId": null,
+      "correlationId": "fixture",
+      "detail": {
+        "hook": "H2",
+        "workerPid": 4242
+      },
+      "fixture": true
+    },
+    {
+      "schemaVersion": "encore/1",
+      "runId": "run_20261221T120000Z_fixture",
+      "seq": 5,
+      "at": "2026-12-21T12:00:20.000Z",
+      "elapsedMs": 20000,
+      "actor": "lab",
+      "action": "worker.stopped",
+      "status": "crashed",
+      "caseId": "case_20261221T120001Z_fx0001",
+      "findingId": null,
+      "candidateId": null,
+      "correlationId": "fixture",
+      "detail": {
+        "hook": "H2",
+        "exitObserved": true
+      },
+      "fixture": true
+    },
+    {
+      "schemaVersion": "encore/1",
+      "runId": "run_20261221T120000Z_fixture",
+      "seq": 6,
+      "at": "2026-12-21T12:00:25.000Z",
+      "elapsedMs": 25000,
+      "actor": "examiner",
+      "action": "case.reproduced",
+      "status": "failed",
+      "caseId": "case_20261221T120001Z_fx0001",
+      "findingId": null,
+      "candidateId": null,
+      "correlationId": "fixture",
+      "detail": {
+        "orderId": "A",
+        "charges": 2,
+        "orders": 1,
+        "receipts": 1
+      },
+      "fixture": true
+    },
+    {
+      "schemaVersion": "encore/1",
+      "runId": "run_20261221T120000Z_fixture",
+      "seq": 7,
+      "at": "2026-12-21T12:00:30.000Z",
+      "elapsedMs": 30000,
+      "actor": "controller",
+      "action": "runner.crashed",
+      "status": "crashed",
+      "caseId": null,
+      "findingId": null,
+      "candidateId": null,
+      "correlationId": "fixture",
+      "detail": {
+        "reason": "fixture: simulated controller stop"
+      },
+      "fixture": true
+    },
+    {
+      "schemaVersion": "encore/1",
+      "runId": "run_20261221T120000Z_fixture",
+      "seq": 8,
+      "at": "2026-12-21T12:00:35.000Z",
+      "elapsedMs": 35000,
+      "actor": "controller",
+      "action": "runner.resumed",
+      "status": "resumed",
+      "caseId": null,
+      "findingId": null,
+      "candidateId": null,
+      "correlationId": "fixture",
+      "detail": {
+        "checkpointGeneration": 3,
+        "reusedOperations": 4
+      },
+      "fixture": true
+    },
+    {
+      "schemaVersion": "encore/1",
+      "runId": "run_20261221T120000Z_fixture",
+      "seq": 9,
+      "at": "2026-12-21T12:00:40.000Z",
+      "elapsedMs": 40000,
+      "actor": "maintainer",
+      "action": "repair.proposed",
+      "status": "started",
+      "caseId": "case_20261221T120001Z_fx0001",
+      "findingId": null,
+      "candidateId": null,
+      "correlationId": "fixture",
+      "detail": {
+        "strategy": "provider-idempotency-key"
+      },
+      "fixture": true
+    },
+    {
+      "schemaVersion": "encore/1",
+      "runId": "run_20261221T120000Z_fixture",
+      "seq": 10,
+      "at": "2026-12-21T12:00:45.000Z",
+      "elapsedMs": 45000,
+      "actor": "controller",
+      "action": "run.completed",
+      "status": "ok",
+      "caseId": null,
+      "findingId": null,
+      "candidateId": null,
+      "correlationId": "fixture",
+      "detail": {
+        "cases": 1
+      },
+      "fixture": true
+    }
+  ]
+}
