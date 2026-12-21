@@ -40,7 +40,6 @@ jobs:
       - name: SonarQube Cloud scan
         if: ${{ env.SONAR_TOKEN != '' }}
         uses: SonarSource/sonarqube-scan-action@v5
-        env:
         with:
           args: >
             -Dsonar.organization=${{ vars.SONAR_ORGANIZATION }}
