@@ -1,2 +1,3 @@
-// Owned by an implementation agent; see docs/architecture.md.
 export const PACKAGE = "@encore/lab";
+export * from "./manifest.ts";
+export * from "./invariants.ts";
