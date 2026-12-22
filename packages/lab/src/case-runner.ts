@@ -297,6 +297,14 @@ async function invalidRecordObservation(o: ExecuteCaseOptions, err: unknown, t0:
   return observation;
 }
 
+/** The delivery pattern a run uses. Duplicate delivery is an injected fault, so a control delivers each order once. */
+export function effectivePattern(
+  kind: ExecuteCaseOptions["kind"],
+  rec: Pick<CaseRecord, "deliveryPattern">,
+): CaseRecord["deliveryPattern"] {
+  return kind === "control" ? "single" : rec.deliveryPattern;
+}
+
 /** One execution of one case on a fresh dataset. Never throws for case-level problems; always cleans up its processes. */
 export async function executeCase(o: ExecuteCaseOptions): Promise<Observation> {
   const t0 = performance.now();
@@ -321,8 +329,9 @@ export async function executeCase(o: ExecuteCaseOptions): Promise<Observation> {
   const ledgerPath = join(execDir, "provider-ledger.sqlite");
   const dbName = databaseName([o.runId, rec.caseId, kind, String(attempt), labId]);
 
-  // `control` is the same inputs without any hook.
+  // `control` is the same inputs with no injected fault: no hook and single delivery.
   const hook = kind === "control" ? null : rec.hook;
+  const deliveryPattern = effectivePattern(kind, rec);
   const interruptionsPlanned = hook === null ? 0 : rec.interruptions;
   const refs = referenceInputs(rec.inputs);
   const log = createEventLog({ runId: o.runId, caseId: rec.caseId, labId, kind }, o.onEvent);
@@ -449,7 +458,7 @@ export async function executeCase(o: ExecuteCaseOptions): Promise<Observation> {
   const launchWorker = (): ManagedProcess =>
     launch("worker", join(o.sourceDir, o.manifest.entry.worker), {
       ...targetEnv(),
-      WORKER_CONCURRENCY: rec.deliveryPattern === "duplicate-concurrent" ? "2" : "1",
+      WORKER_CONCURRENCY: deliveryPattern === "duplicate-concurrent" ? "2" : "1",
     });
 
   /** One interruption: verify the worker, kill it, release the barrier, start a replacement. */
@@ -574,7 +583,8 @@ export async function executeCase(o: ExecuteCaseOptions): Promise<Observation> {
       attempt,
       hook,
       interruptions: interruptionsPlanned,
-      deliveryPattern: rec.deliveryPattern,
+      deliveryPattern,
+      casePattern: rec.deliveryPattern,
       seed: rec.seed,
       orders: refs.length,
       revision: rec.revision,
@@ -645,8 +655,8 @@ export async function executeCase(o: ExecuteCaseOptions): Promise<Observation> {
         const status = await submitOrder(input);
         const isReference = refs.includes(input);
         if (status === "accepted" && isReference) {
-          if (rec.deliveryPattern === "duplicate-concurrent") await submitDelivery(input);
-          else if (rec.deliveryPattern === "duplicate-sequential") sequentialPending.set(input.orderId, input);
+          if (deliveryPattern === "duplicate-concurrent") await submitDelivery(input);
+          else if (deliveryPattern === "duplicate-sequential") sequentialPending.set(input.orderId, input);
         }
       }
     }
@@ -793,7 +803,8 @@ export async function executeCase(o: ExecuteCaseOptions): Promise<Observation> {
     seed: rec.seed,
     hook,
     interruptions: interruptionsPlanned,
-    deliveryPattern: rec.deliveryPattern,
+    deliveryPattern,
+    casePattern: rec.deliveryPattern,
     providerDelayMs: rec.providerDelayMs,
     inputs: rec.inputs,
     conflictingInputs: conflictingInputs(rec.inputs),

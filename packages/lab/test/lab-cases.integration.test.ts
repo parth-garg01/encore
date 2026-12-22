@@ -112,7 +112,6 @@ describe("T05 the same order delivered repeatedly", () => {
       const { obs } = await run({
         name: `t05_${pattern.replace("duplicate-", "")}`,
         hook: null,
-        kind: "control",
         inputs: [ORDER_A],
         deliveryPattern: pattern,
       });
@@ -125,6 +124,24 @@ describe("T05 the same order delivered repeatedly", () => {
       expect(a.successfulCharges).toBeGreaterThan(1);
     });
   }
+});
+
+describe("the no-fault control of a faulted case", () => {
+  it("injects neither the hook nor the duplicate delivery", async () => {
+    const { obs, artifactDir } = await run({
+      name: "control_dup",
+      hook: "H2",
+      kind: "control",
+      inputs: [ORDER_A],
+      deliveryPattern: "duplicate-sequential",
+    });
+    expect(obs.verdict, obs.verdictReason).toBe("pass");
+    expect(counts(obs, "A")).toEqual([1, 1, 1]);
+    expect(obs.hookReached).toBeNull();
+    expect(obs.finalJobStates.filter((j) => j.orderId === "A")).toHaveLength(1);
+    const dataset = JSON.parse(readFileSync(join(artifactDir, "exec", "control-1", "dataset.json"), "utf8")) as Record<string, unknown>;
+    expect(dataset).toMatchObject({ deliveryPattern: "single", casePattern: "duplicate-sequential" });
+  });
 });
 
 describe("T06 two matching orders with different IDs", () => {

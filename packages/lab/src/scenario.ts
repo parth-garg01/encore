@@ -151,7 +151,8 @@ export async function runCheckoutScenario(o: ScenarioOptions): Promise<ScenarioR
     observation = await executeCase({
       runId,
       caseRecord: record,
-      kind: hook === null ? "control" : "exercise",
+      // A duplicate pattern is an injected fault too, and a control run would drop it.
+      kind: hook === null && record.deliveryPattern === "single" ? "control" : "exercise",
       sourceDir,
       artifactDir,
       services,
