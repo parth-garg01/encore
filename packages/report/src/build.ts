@@ -26,6 +26,15 @@ function safeRelativePath(p: string): boolean {
   return !p.split(/[\\/]/).includes("..");
 }
 
+const ACTION_LIMIT = 500;
+
+/** A next action is one summary line, so long text is cut there. The sections below hold the full text. */
+function fitAction(text: string): string {
+  if (text.length <= ACTION_LIMIT) return text;
+  // Do not leave half of a surrogate pair at the cut.
+  return `${text.slice(0, ACTION_LIMIT - 3).replace(/[\uD800-\uDBFF]$/, "")}...`;
+}
+
 function plural(n: number, one: string, many: string): string {
   return n === 1 ? one : many;
 }
@@ -159,7 +168,7 @@ function buildNextActions(
         ? "No action needed."
         : `Find out why ${withoutResult} ${plural(withoutResult, "case", "cases")} gave no valid result, then run ${plural(withoutResult, "it", "them")} again.`,
     );
-  return actions;
+  return actions.map(fitAction);
 }
 
 /** Pure and deterministic: the same snapshot always yields the same report. */

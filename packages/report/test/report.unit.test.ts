@@ -202,6 +202,46 @@ describe("totals", () => {
     );
   });
 
+  it("shortens long text in the next actions and keeps it in full elsewhere (D-023)", () => {
+    const s = defectSnapshot();
+    const long = (label: string, n = 500) => `${label} `.padEnd(n, "x");
+    const limitation = long("limitation");
+    const violation = long("violation", 900);
+    s.candidates = [
+      ...s.candidates.map((c) => (c.state === "rejected" ? { ...c, limitations: [limitation] } : { ...c, branch: long("branch", 700) })),
+      makeCandidate("cand_20261221T132000Z_eeee03", "fnd_20261221T120500Z_aaaa01", {
+        state: "needs_human",
+        policyViolations: [violation],
+      }),
+    ];
+    s.capabilities = [{ name: long("capability", 300), status: "unavailable", detail: "d", fix: long("fix") }];
+    const r = buildReport(s);
+    for (const start of [
+      "Inspect rejected repair cand_20261221T131000Z_dddd02: limitation x",
+      "Inspect rejected repair cand_20261221T132000Z_eeee03: violation x",
+      "Enable capability x",
+      "Review candidate",
+    ]) {
+      const action = r.nextActions.find((a) => a.startsWith(start));
+      expect(action?.length, start).toBeLessThanOrEqual(500);
+      expect(action, start).toMatch(/\.\.\.$/);
+    }
+    for (const out of [renderJson(r), renderMarkdown(r), renderHtml(r)])
+      for (const full of [limitation, violation, long("fix"), long("branch", 700)]) expect(out).toContain(full);
+  });
+
+  it("never cuts a shortened action inside a character (D-023)", () => {
+    for (const pad of [0, 1]) {
+      const s = defectSnapshot();
+      s.candidates = s.candidates.map((c) =>
+        c.state === "rejected" ? { ...c, limitations: ["x".repeat(pad) + "\u{1F4B3}".repeat(249)] } : c,
+      );
+      const action = buildReport(s).nextActions.find((a) => a.startsWith("Inspect")) ?? "";
+      expect(action).toMatch(/\.\.\.$/);
+      expect(action.isWellFormed()).toBe(true);
+    }
+  });
+
   it("next actions for the defect run", () => {
     const r = buildReport(defectSnapshot());
     expect(r.nextActions).toContain(
