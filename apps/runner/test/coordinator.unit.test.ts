@@ -65,9 +65,15 @@ describe("coordinator with the policy model and fixture dependencies", () => {
     const onCandidate = obs.filter((o) => o.revision === "candidate");
     expect(onCandidate.map((o) => o.kind).sort()).toEqual(["control", "replay"]);
     expect(onCandidate.every((o) => o.verdict === "pass")).toBe(true);
-    const executions = readFileSync(join(r.runDir, "cases", first.caseId, "executions.jsonl"), "utf8").trim().split("\n");
+    const executions = readFileSync(join(r.runDir, "cases", first.caseId, "executions.jsonl"), "utf8")
+      .trim()
+      .split("\n");
     expect(executions).toHaveLength(4);
-    const evidence = JSON.parse(readFileSync(join(r.runDir, "cases", first.caseId, "evidence.json"), "utf8")) as { verdict: string; analysis: unknown; findingId: string };
+    const evidence = JSON.parse(readFileSync(join(r.runDir, "cases", first.caseId, "evidence.json"), "utf8")) as {
+      verdict: string;
+      analysis: unknown;
+      findingId: string;
+    };
     expect(evidence.verdict).toBe("reproduced");
     expect(evidence.analysis).not.toBeNull();
     expect(evidence.findingId).toMatch(/^fnd_/);
@@ -97,7 +103,10 @@ describe("coordinator with the policy model and fixture dependencies", () => {
     for (const f of ["report.json", "report.md", "report.html"]) expect(existsSync(join(r.runDir, f))).toBe(true);
     const md = readFileSync(join(r.runDir, "report.md"), "utf8");
     for (const c of cases) expect(md.split(c.caseId).length - 1).toBe(1);
-    const report = JSON.parse(readFileSync(join(r.runDir, "report.json"), "utf8")) as { totals: Record<string, number>; qualifying: boolean };
+    const report = JSON.parse(readFileSync(join(r.runDir, "report.json"), "utf8")) as {
+      totals: Record<string, number>;
+      qualifying: boolean;
+    };
     expect(report.totals["casesPlanned"]).toBe(3);
     expect(report.totals["distinctFindings"]).toBe(3);
     expect(report.qualifying).toBe(false);
@@ -183,11 +192,16 @@ describe("coordinator with the policy model and fixture dependencies", () => {
     expect(cand?.attempt).toBe(2);
     expect(cand?.gateHistory.map((g) => g.status)).toEqual(["failed", "failed"]);
     expect(store.findings.list()[0]?.status).toBe("needs-human");
-    const keys = store.workflows.list().map((w) => w.workflowKey).filter((k) => k.startsWith("repair:"));
+    const keys = store.workflows
+      .list()
+      .map((w) => w.workflowKey)
+      .filter((k) => k.startsWith("repair:"));
     expect(keys).toHaveLength(2);
     expect(keys.some((k) => k.endsWith(":3"))).toBe(false);
     // Attempt 2 got the failing evidence of attempt 1.
-    expect(JSON.parse(r.repairCalls[1]?.evidencePacket ?? "{}") as { previousFailures: string[] }).toMatchObject({ previousFailures: [expect.stringContaining("quality gate failed")] });
+    expect(JSON.parse(r.repairCalls[1]?.evidencePacket ?? "{}") as { previousFailures: string[] }).toMatchObject({
+      previousFailures: [expect.stringContaining("quality gate failed")],
+    });
   });
 
   it("runs a second attempt when the replay fails on the first candidate", async () => {
@@ -248,7 +262,13 @@ describe("model budget and guarded fallback", () => {
   });
 
   it("falls back to policy after two invalid model answers and the run continues", async () => {
-    const bad: ModelProvider = { id: "bad-json", supports: ["text"], async generate() { return { content: "this is not json" }; } };
+    const bad: ModelProvider = {
+      id: "bad-json",
+      supports: ["text"],
+      async generate() {
+        return { content: "this is not json" };
+      },
+    };
     const r = await run({ scripted: bad }, { maxCases: 1 });
     expect(actions(r.events, "model.invalid").length).toBeGreaterThanOrEqual(2);
     const fallback = actions(r.events, "model.fallback");

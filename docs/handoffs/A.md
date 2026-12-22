@@ -16,3 +16,22 @@
 `createEncoreOmega`, Scout, Examiner and Maintainer agents with distinct instructions, tool-free model agents plus per-role workflow tool lists, the claude-code provider (fixed argv, credentials env stripped, stdin prompt, timeout), API providers through `createProviderFromModel`, the deterministic policy provider, the guarded provider (budget, timeout, strict schema validation, one retry, explicit policy fallback), `readApprovedSource`, `checkModelCapability`.
 - Tests: `npx vitest run packages/agents`: 62 passed, 1 skipped (the opt-in real-model smoke). `ENCORE_SMOKE_REAL_MODEL=1 npx vitest run --project smoke packages/agents`: 1 passed (one real claude-code call through Omega for Scout, 12.5 s).
 - Tirion: `sess_7e8d8e5d90b3b5f9` (label agents, 251 s, failure: quota exhausted; resumed as agents-r1, 90 s, success).
+
+### 3. Runner groundwork (commit 69aa1c2)
+Config and profiles, paths and run-ID resolution, lazy optional loading of `@encore/lab`, `@encore/repair` and `@encore/report`, `runJournaled` (reuse completed ops, reconcile in-flight ones, pause unreconcilable ones), local manifest resolution, deterministic seeded orders, late-bound model budget hooks, and the fixture lab, repair, gate and report (all marked FIXTURE, runs that use them are non-qualifying).
+- Tirion: `sess_cf598c39596bf82f` (label coordinator, 524 s, failure: quota exhausted). I reviewed and committed the finished modules; one eslint fix by me (empty interface to type alias).
+
+### 4. Coordinator (commit 0ae0a3e)
+Omega workflows per unit (`scout:<case>`, `examine:<case>`, `analyze:<case>`, `repair:<cand>:<attempt>`), each checkpointed through `store.checkpoints.save` on `workflow.checkpointed`; state-driven idempotent tool steps; journaled lab, repair, gate, PR and report effects; three lanes (one active run per role), lab semaphore (max 2, candidate verification first), backpressure at maxWaitingCases, scout pauses while a candidate is being verified, one candidate per fingerprint, bounded second repair attempt, gate evidence for another SHA treated as stale, health ticks, lease heartbeat, deadline admission close and drain grace, atomic report write.
+- Tests: `npx vitest run apps/runner packages/state packages/agents`: 112 passed, 1 skipped.
+- Tirion: `sess_cf598c39596bf82f` resumed twice (coordinator-r1, 982 s, and coordinator-r2, 358 s); both ended with "provider stream failed: Claude Code stopped before it answered". Tirion wrote coordinator.ts, tools.ts, workflows.ts and the unit tests.
+- Fixed by me (Claude Code, the lead's agent A session), recorded honestly:
+  - Bug: idle lanes woke each other in `finally` even when they made no progress, so three lanes ping-ponged forever in microtasks and starved timers and I/O (the whole suite hung). Now a lane wakes the others only after progress or a failure.
+  - Bug: `check_gate` validated `GateEvidence` with `parseRecord`, which requires a `schemaVersion` that GateEvidence does not have. Now `GateEvidence.parse`.
+  - Test scope: the smoke test counted every "control" observation of case 1, which also includes the candidate's verification control. It now checks the baseline control and exercises and additionally asserts the candidate replay and control both passed.
+  - Removed an unused import and two scratch files Tirion left.
+
+### 5. First independent task: one Omega handoff resumed after a hard stop
+`apps/runner/test/handoff-resume.recovery.test.ts` with a real child process: the Scout agent step is checkpointed, the process SIGKILLs itself when `persist_plan` starts, a fresh process resumes with `runner.resume` from the stored checkpoint. The Scout model is not asked again for case 0 (calls: `crash scout 0`, `resume scout 1`, `resume scout 2`), the case is stored once with `decidedBy: model`, resumes = 1, `runner.crashed` precedes `runner.resumed`, event seqs have no gaps, the run completes.
+- Tests: `npx vitest run --project recovery apps/runner`: 1 passed.
+- Tirion: `sess_0fdf1c42b3ce40fa` (label handoff-resume, 82 s, success). No source change was needed.
