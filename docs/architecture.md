@@ -18,7 +18,7 @@ Docker is not installed on the build machine, and installing Docker Desktop need
 |---|---|---|
 | PostgreSQL 17 | A private cluster created with `initdb` under `.encore/lab/<labset>/pg`, on a loopback port, started with `pg_ctl`. Binaries come from `ENCORE_PG_BIN` or `PATH`. The user's own Postgres server is never touched. | One database per case: `lab_<case suffix>` |
 | Redis 8.12.2 | `redis-memory-server` builds it from download.redis.io source on first use. A shared prebuilt binary may sit at `<main checkout>/.encore/cache/redis-binaries/8.12.2/redis-server`. Set `ENCORE_REDIS_BIN` to use it. | One BullMQ prefix per case: `enc:<caseId>` |
-| Mock payment provider | Node HTTP process from `examples/checkout/provider`, with its own SQLite ledger file per case | Ledger file under the case artifact dir, outside the candidate tree |
+| Mock payment provider | Node HTTP process from `examples/checkout/provider`, with its own SQLite ledger file per execution | Ledger at `cases/<caseId>/exec/<kind>-<attempt>/provider-ledger.sqlite`, outside the candidate tree |
 | Checkout worker | Node child process with labels in env (`ENCORE_RUN_ID`, `ENCORE_CASE_ID`, `ENCORE_LAB_ID`) | Only the harness that started it may stop it, after it checks the PID and labels |
 | Coordinator | `apps/runner` process, outside the lab | Survives worker crashes. Owns all Git and process control |
 
@@ -60,7 +60,8 @@ runs/<runId>/
   events.jsonl              # A: append-only, written from committed state, rebuildable
   manifest.json             # A: versions, source SHA, config digest, start/end, workload, interruptions
   checkpoints/              # A: gen-<n>.json + digest, previous generation kept
-  cases/<caseId>/           # B: case.json, observation-<kind>-<attempt>.json, rows.json, logs/*.log, replay.txt, provider-ledger.sqlite
+  cases/<caseId>/           # B: case.json, observation-<kind>-<attempt>.json, rows.json, logs/*.log, replay.txt
+    exec/<kind>-<attempt>/  # B: provider-ledger.sqlite and receipt sink, one per execution (control, exercise, replay)
   repairs/<candidateId>/    # C: request.md, tirion-result.json, patch.diff, policy.json, gate.json, candidate.json
   report.json|md|html       # C: morning report
 ```
