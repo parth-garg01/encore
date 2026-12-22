@@ -44,6 +44,7 @@ jobs:
           # The lab pins Postgres 17; the runner image ships a newer major. Install 17 from the
           # runner's PGDG repository without creating or starting a default cluster.
           echo "create_main_cluster = false" | sudo tee -a /etc/postgresql-common/createcluster.conf > /dev/null
+          sudo apt-get update -q > /dev/null
           sudo apt-get install -y --no-install-recommends postgresql-17 > /dev/null
           PGBIN=/usr/lib/postgresql/17/bin
           test -x "$PGBIN/initdb" || { echo "initdb not found under /usr/lib/postgresql"; exit 1; }
