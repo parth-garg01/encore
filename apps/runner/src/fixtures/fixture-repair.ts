@@ -1,6 +1,6 @@
 // FIXTURE: development/test only, never qualifying.
 import { createHash } from "node:crypto";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ATTRIBUTION, nowIso, sha256, SCHEMA_VERSION } from "@encore/contracts";
 import type { Candidate, GateEvidence, GateStatus, ReportRecord, RepairRequest, RepairResult, RunSnapshot } from "@encore/contracts";
@@ -19,6 +19,7 @@ export function createFixtureRepair(opts: FixtureRepairOptions = {}): (req: Repa
   return async (req) => {
     const worktree = join(req.sandboxRoot, "worktree");
     mkdirSync(worktree, { recursive: true });
+    rmSync(join(worktree, "DEFECTIVE"), { force: true });
     if (opts.failFirstAttempt === true && req.attempt === 1) writeFileSync(join(worktree, "DEFECTIVE"), "fixture: defective candidate\n");
     const sha = createHash("sha1").update(`fixture:${req.candidateId}:${req.attempt}`).digest("hex");
     const patch = `FIXTURE patch for ${req.candidateId} attempt ${req.attempt}\n`;

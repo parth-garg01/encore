@@ -79,8 +79,8 @@ export const ROLE_INSTRUCTIONS: Record<Role, string> = {
 
 export const ROLE_TOOLS: Record<Role, readonly string[]> = {
   scout: ["read_source", "persist_plan"],
-  examiner: ["run_control", "run_exercise", "run_reproduction", "record_evidence"],
-  maintainer: ["request_repair", "replay_candidate", "check_gate", "record_review"],
+  examiner: ["run_control", "run_exercise", "run_reproduction", "record_evidence", "examiner_context", "record_analysis"],
+  maintainer: ["maintainer_context", "request_repair", "replay_candidate", "check_gate", "record_review"],
 };
 
 /** Throws when a workflow wires a tool step that the role is not allowed to use. */
