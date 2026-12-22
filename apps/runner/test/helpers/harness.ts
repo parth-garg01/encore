@@ -39,6 +39,8 @@ export function makeHarness(opts: HarnessOptions = {}): Harness {
     timeoutS: opts.timeoutS ?? 5,
     env: {},
     onEvent: hooks.onAgentEvent,
+    // Scripted providers fail some roles on purpose; tests must not wait out the production backoff (D-025).
+    retry: { backoffMs: () => 0 },
     ...(opts.scripted ? { innerOverride: opts.scripted } : {}),
   });
   const lab = createFixtureLab({ delayMs: 5, ...opts.lab });

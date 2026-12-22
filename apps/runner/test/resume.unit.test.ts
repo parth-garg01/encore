@@ -256,7 +256,8 @@ describe("D-014: a failed Tirion call is not a completed repair", () => {
     const cand = onlyCandidate();
     expect(cand).toMatchObject({ state: "needs_human", attempt: 2, candidateSha: null });
     expect(cand.transitions.map((t) => t.to)).toEqual(["editing", "replaying", "editing", "needs_human"]);
-    expect(cand.verification.map((v) => v.verdict)).toEqual(["fail"]);
+    // D-017: attempt 1 replays the new-inputs case and the original case; both failed, and attempt 2 never replayed.
+    expect(cand.verification.map((v) => `${v.attempt}:${v.verdict}`)).toEqual(["1:fail", "1:fail"]);
     expect(repairCalls(cand.candidateId)).toEqual([1, 2]);
     expect(eventsOf("repair.completed").map((e) => e.status)).toEqual(["ok", "failed"]);
   });
