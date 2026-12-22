@@ -225,6 +225,15 @@ describe("runs presented as qualifying", () => {
     expect(r.qualifying).toBe(false);
   });
 
+  it("rejects a qualifying run that has a disqualification event", () => {
+    const dir = copy();
+    editRows(dir, "events", (e) => {
+      if (e.action === "plan.proposed") Object.assign(e, { action: "run.disqualified", detail: { reason: "policy fallback", role: "scout" } });
+    });
+    coverTracks(dir);
+    rejects(verify(dir), "qualifying", /disqualified the run/);
+  });
+
   it("rejects one fallback among model decisions", () => {
     const dir = copy();
     let done = false;

@@ -28,7 +28,7 @@ const EVENT_DETAIL = new Set(
   cases_reproduced changedFiles checkpointGeneration control decidedBy deliveryPattern detail fallbackReason files findingStatus
   fingerprint from gate generation hook how key kind lastDurableStep lastSeq linesChanged maxCases model modelCalls monotonicMs
   nextAction operation ordinal phase planned prUrl previousStatus profile qualifying rationale reason replay reproductions
-  reusedOperations revision seed state status step strategy target verdict violated waiting workflowKey durationMs`.split(/\s+/),
+  reusedOperations revision role seed state status step strategy target verdict violated waiting workflowKey durationMs`.split(/\s+/),
 );
 const CASE_FIELDS =
   "schemaVersion runId at caseId target workflow phase revision seed hook interruptions deliveryPattern providerDelayMs expectedInvariants sourceSha reason sourceRefs transitions attempt";

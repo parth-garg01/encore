@@ -688,6 +688,8 @@ function notGenuine(run: LoadedRun): string[] {
         if (name === "plan.json" || x.phase !== "blocked") out.push(`cases/${x.caseId}/${name} is missing or unreadable`);
       }
     }
+  const disqualified = events.find((e) => e.action === "run.disqualified");
+  if (disqualified) out.push(`event ${disqualified.seq} disqualified the run`);
   const decisions = events.filter((e) => e.detail.decidedBy === "model").length;
   if (decisions === 0) out.push("no event records a model decision");
   if (counters.modelCalls < decisions) out.push(`${decisions} model decisions, but only ${counters.modelCalls} model calls`);
