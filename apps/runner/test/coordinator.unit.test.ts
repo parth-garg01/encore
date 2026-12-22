@@ -1,0 +1,376 @@
+// FIXTURE: development/test only, never qualifying.
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { EventRecord } from "@encore/contracts";
+import type { ModelProvider } from "@future-agi/omega-core";
+import { PausedOperationError, createRun, journalKey, runJournaled, startRun } from "../src/index.ts";
+import { H2_SINGLE, makeHarness, scriptedScout } from "./helpers/harness.ts";
+import type { HarnessOptions } from "./helpers/harness.ts";
+
+// Each test runs a whole coordinator pipeline (several Omega workflows and fixture lab runs), which takes
+// 1-4 s alone and longer when vitest runs files in parallel; 5 s is too tight for that.
+vi.setConfig({ testTimeout: 30_000 });
+
+let root = "";
+beforeEach(() => {
+  root = mkdtempSync(join(tmpdir(), "encore-runner-unit-"));
+});
+afterEach(() => {
+  rmSync(root, { recursive: true, force: true });
+});
+
+async function run(opts: HarnessOptions = {}, limits: Parameters<typeof startRun>[0]["limits"] = {}) {
+  const h = makeHarness(opts);
+  const result = await startRun({ profile: "smoke", seed: 42, deps: h.deps, runsRoot: root, env: {}, limits });
+  const events = result.store.events.after(0, 100_000);
+  return { ...h, ...result, events };
+}
+
+const actions = (events: EventRecord[], action: string): EventRecord[] => events.filter((e) => e.action === action);
+
+describe("coordinator with the policy model and fixture dependencies", () => {
+  it("plans, examines, reproduces, repairs and reports a smoke run", async () => {
+    const r = await run();
+    const { store, events } = r;
+    expect(r.status).toBe("completed");
+    const run0 = store.runs.get();
+    expect(run0?.qualifying).toBe(false);
+    expect(run0?.status).toBe("completed");
+    expect(run0?.endedAt).not.toBeNull();
+
+    // Three cases, planned by the Scout through the policy provider.
+    const cases = store.cases.list();
+    expect(cases).toHaveLength(3);
+    const plans = actions(events, "plan.proposed");
+    expect(plans).toHaveLength(3);
+    for (const p of plans) {
+      expect(p.actor).toBe("scout");
+      expect(p.detail["decidedBy"]).toBe("policy");
+      expect(p.fixture).toBe(true);
+    }
+
+    // Every case walks the state machine with a reason at each step.
+    for (const c of cases) {
+      expect(c.transitions.map((t) => t.to)).toEqual(["control", "exercising", "checking", "reproduced"]);
+      for (const t of c.transitions) expect(t.reason.length).toBeGreaterThan(0);
+      expect(c.hook).toBe("H2");
+    }
+
+    // H2: one control and three exercise executions.
+    const first = cases[0];
+    if (!first) throw new Error("no case");
+    const obs = store.observations.list(first.caseId);
+    const baseline = obs.filter((o) => o.revision === "baseline");
+    expect(baseline.filter((o) => o.kind === "control")).toHaveLength(1);
+    expect(baseline.filter((o) => o.kind === "exercise").map((o) => o.attempt)).toEqual([1, 2, 3]);
+    // The candidate is verified separately: the same failing recipe (replay) plus a no-fault control, both on the candidate revision.
+    const onCandidate = obs.filter((o) => o.revision === "candidate");
+    expect(onCandidate.map((o) => o.kind).sort()).toEqual(["control", "replay"]);
+    expect(onCandidate.every((o) => o.verdict === "pass")).toBe(true);
+    const executions = readFileSync(join(r.runDir, "cases", first.caseId, "executions.jsonl"), "utf8")
+      .trim()
+      .split("\n");
+    expect(executions).toHaveLength(4);
+    const evidence = JSON.parse(readFileSync(join(r.runDir, "cases", first.caseId, "evidence.json"), "utf8")) as {
+      verdict: string;
+      analysis: unknown;
+      findingId: string;
+    };
+    expect(evidence.verdict).toBe("reproduced");
+    expect(evidence.analysis).not.toBeNull();
+    expect(evidence.findingId).toMatch(/^fnd_/);
+
+    // The Scout varied delivery, so each case has its own fingerprint: one finding and one candidate each.
+    const findings = store.findings.list();
+    expect(findings).toHaveLength(3);
+    expect(new Set(findings.map((f) => f.fingerprint)).size).toBe(3);
+    expect(actions(events, "finding.opened")).toHaveLength(3);
+    expect(actions(events, "finding.duplicate")).toHaveLength(0);
+    const candidates = store.candidates.list();
+    expect(candidates).toHaveLength(3);
+    for (const cand of candidates) {
+      expect(cand.state).toBe("quality_pending");
+      expect(cand.gate?.status).toBe("unverified");
+      expect(cand.recommendedAction).toContain("unverified");
+      expect(cand.verification.map((v) => v.verdict)).toEqual(["pass"]);
+    }
+    expect(findings.every((f) => f.status === "repair-proposed")).toBe(true);
+    expect(candidates.map((c) => c.state)).not.toContain("ready_for_review");
+
+    // The reproduction case is the only lab input the fixture needed; the lab never ran more than 2 at once.
+    expect(r.lab.stats.maxActive).toBeGreaterThanOrEqual(1);
+    expect(r.lab.stats.maxActive).toBeLessThanOrEqual(2);
+
+    // Report files.
+    for (const f of ["report.json", "report.md", "report.html"]) expect(existsSync(join(r.runDir, f))).toBe(true);
+    const md = readFileSync(join(r.runDir, "report.md"), "utf8");
+    for (const c of cases) expect(md.split(c.caseId).length - 1).toBe(1);
+    const report = JSON.parse(readFileSync(join(r.runDir, "report.json"), "utf8")) as {
+      totals: Record<string, number>;
+      qualifying: boolean;
+    };
+    expect(report.totals["casesPlanned"]).toBe(3);
+    expect(report.totals["distinctFindings"]).toBe(3);
+    expect(report.qualifying).toBe(false);
+
+    // Events: strictly increasing, no gaps, and events.jsonl is identical to the database.
+    expect(events.map((e) => e.seq)).toEqual(events.map((_, i) => i + 1));
+    const lines = readFileSync(join(r.runDir, "events.jsonl"), "utf8").trim().split("\n");
+    expect(lines.map((l) => JSON.parse(l) as EventRecord)).toEqual(events);
+    expect(actions(events, "checkpoint.saved").length).toBeGreaterThan(0);
+    expect(store.checkpoints.list().length).toBeGreaterThan(0);
+  });
+
+  it("reaches ready_for_review when the quality gate passes", async () => {
+    const r = await run({ gate: "passed" });
+    const candidates = r.store.candidates.list();
+    expect(candidates).toHaveLength(3);
+    for (const cand of candidates) {
+      expect(cand.state).toBe("ready_for_review");
+      expect(cand.gate?.status).toBe("passed");
+      expect(cand.gateHistory).toHaveLength(1);
+    }
+    expect(r.store.findings.list().every((f) => f.status === "repaired")).toBe(true);
+    expect(r.store.runs.get()?.status).toBe("completed");
+  });
+
+  it("treats gate evidence for another revision as stale, never passed", async () => {
+    const h = makeHarness();
+    h.deps.gate = async (candidate) => ({
+      status: "passed",
+      revision: "f".repeat(40),
+      projectKey: null,
+      branch: candidate.branch,
+      pullRequest: null,
+      analysisId: null,
+      url: null,
+      conditions: [],
+      issues: [],
+      checkedAt: new Date().toISOString(),
+      detail: "evidence for a different revision",
+    });
+    const result = await startRun({ profile: "smoke", seed: 42, deps: h.deps, runsRoot: root, env: {}, limits: { maxCases: 1 } });
+    const cand = result.store.candidates.list()[0];
+    expect(cand?.gate?.status).toBe("stale");
+    expect(cand?.state).toBe("quality_pending");
+  });
+
+  it("deduplicates findings by fingerprint and creates one candidate per fingerprint", async () => {
+    const r = await run({ scripted: scriptedScout(H2_SINGLE) });
+    const { store, events } = r;
+    expect(store.cases.list()).toHaveLength(3);
+    expect(store.findings.list()).toHaveLength(1);
+    expect(actions(events, "finding.opened")).toHaveLength(1);
+    expect(actions(events, "finding.duplicate")).toHaveLength(2);
+    expect(store.findings.list()[0]?.reproductionCaseIds).toHaveLength(3);
+    expect(store.candidates.list()).toHaveLength(1);
+    expect(r.repairCalls).toHaveLength(1);
+    expect(store.runs.get()?.qualifying).toBe(false);
+  });
+
+  it("blocks every case and never repairs when the no-fault control is broken", async () => {
+    const r = await run({ lab: { brokenControl: true } });
+    const { store } = r;
+    expect(r.status).toBe("completed");
+    const cases = store.cases.list();
+    expect(cases).toHaveLength(3);
+    for (const c of cases) {
+      expect(c.phase).toBe("blocked");
+      expect(c.transitions.at(-1)?.reason).toContain("no-fault control failed");
+    }
+    expect(store.findings.list()).toHaveLength(0);
+    expect(store.candidates.list()).toHaveLength(0);
+    expect(r.repairCalls).toHaveLength(0);
+    expect(store.observations.list().every((o) => o.kind === "control")).toBe(true);
+  });
+
+  it("never makes a third repair attempt: a failing gate gives attempt 2, then needs_human", async () => {
+    const r = await run({ gate: "failed", scripted: scriptedScout(H2_SINGLE) });
+    const { store } = r;
+    expect(r.repairCalls.map((q) => q.attempt)).toEqual([1, 2]);
+    const cand = store.candidates.list()[0];
+    expect(store.candidates.list()).toHaveLength(1);
+    expect(cand?.state).toBe("needs_human");
+    expect(cand?.attempt).toBe(2);
+    expect(cand?.gateHistory.map((g) => g.status)).toEqual(["failed", "failed"]);
+    expect(store.findings.list()[0]?.status).toBe("needs-human");
+    const keys = store.workflows
+      .list()
+      .map((w) => w.workflowKey)
+      .filter((k) => k.startsWith("repair:"));
+    expect(keys).toHaveLength(2);
+    expect(keys.some((k) => k.endsWith(":3"))).toBe(false);
+    // Attempt 2 got the failing evidence of attempt 1.
+    expect(JSON.parse(r.repairCalls[1]?.evidencePacket ?? "{}") as { previousFailures: string[] }).toMatchObject({
+      previousFailures: [expect.stringContaining("quality gate failed")],
+    });
+  });
+
+  it("runs a second attempt when the replay fails on the first candidate", async () => {
+    const r = await run({ failFirstAttempt: true, gate: "passed", scripted: scriptedScout(H2_SINGLE) }, { maxCases: 1 });
+    const cand = r.store.candidates.list()[0];
+    expect(r.repairCalls.map((q) => q.attempt)).toEqual([1, 2]);
+    expect(cand?.state).toBe("ready_for_review");
+    expect(cand?.attempt).toBe(2);
+    expect(cand?.verification.map((v) => v.verdict)).toEqual(["fail", "pass"]);
+  });
+
+  it("skips repair with an explicit event when the repair capability is missing", async () => {
+    const r = await run({ repair: false });
+    expect(r.store.candidates.list()).toHaveLength(0);
+    expect(actions(r.events, "repair.skipped").length).toBeGreaterThan(0);
+    expect(r.store.capabilities.list().find((c) => c.name === "repair")?.status).toBe("unavailable");
+    expect(r.store.runs.get()?.status).toBe("completed");
+  });
+
+  it("applies backpressure: never more than maxWaitingCases planned-but-unexamined cases", async () => {
+    const r = await run({ lab: { delayMs: 25 }, repair: false }, { maxCases: 6, maxWaitingCases: 2 });
+    let waiting = 0;
+    let peak = 0;
+    for (const e of r.events) {
+      if (e.action === "plan.proposed") waiting += 1;
+      if (e.action === "case.control") waiting -= 1;
+      peak = Math.max(peak, waiting);
+    }
+    expect(r.store.cases.list()).toHaveLength(6);
+    expect(peak).toBe(2);
+    expect(waiting).toBe(0);
+  });
+
+  it("never runs more than maxActiveLabs labs at once", async () => {
+    const r = await run({ lab: { delayMs: 15 } }, { maxActiveLabs: 1 });
+    expect(r.lab.stats.maxActive).toBe(1);
+    expect(r.lab.stats.executions).toBe(r.store.counters.get()["labExecutions"]);
+  });
+});
+
+describe("model budget and guarded fallback", () => {
+  it("uses the model for the first call, then falls back with budget-exhausted and stays non-qualifying", async () => {
+    const calls: string[] = [];
+    const decision = { ...H2_SINGLE, hook: "H1", reason: "model chose H1" };
+    const r = await run({ scripted: scriptedScout(decision, calls) }, { modelCallBudget: 1 });
+    const plans = actions(r.events, "plan.proposed");
+    expect(plans[0]?.detail["decidedBy"]).toBe("model");
+    expect(plans[0]?.detail["hook"]).toBe("H1");
+    for (const p of plans.slice(1)) {
+      expect(p.detail["decidedBy"]).toBe("policy");
+      expect(p.detail["fallbackReason"]).toBe("budget-exhausted");
+    }
+    expect(calls).toHaveLength(1);
+    expect(r.store.counters.get()["modelCalls"]).toBe(1);
+    expect(actions(r.events, "model.fallback").some((e) => e.detail["reason"] === "budget-exhausted")).toBe(true);
+    expect(r.store.runs.get()?.qualifying).toBe(false);
+    expect(r.status).toBe("completed");
+  });
+
+  it("falls back to policy after two invalid model answers and the run continues", async () => {
+    const bad: ModelProvider = {
+      id: "bad-json",
+      supports: ["text"],
+      async generate() {
+        return { content: "this is not json" };
+      },
+    };
+    const r = await run({ scripted: bad }, { maxCases: 1 });
+    expect(actions(r.events, "model.invalid").length).toBeGreaterThanOrEqual(2);
+    const fallback = actions(r.events, "model.fallback");
+    expect(fallback.length).toBeGreaterThanOrEqual(1);
+    expect(fallback[0]?.detail["reason"]).toBe("invalid-output");
+    expect(actions(r.events, "plan.proposed")[0]?.detail["decidedBy"]).toBe("policy");
+    expect(r.status).toBe("completed");
+  });
+});
+
+describe("run identity and the effect journal", () => {
+  it("createRun returns the identity with manifest.json, lease and run.started before any work", async () => {
+    const h = makeHarness();
+    const created = await createRun({ profile: "smoke", seed: 7, deps: h.deps, runsRoot: root, env: {} });
+    expect(created.runId).toMatch(/^run_/);
+    expect(created.runDir).toBe(join(root, created.runId));
+    const manifest = JSON.parse(readFileSync(join(created.runDir, "manifest.json"), "utf8")) as Record<string, unknown>;
+    expect(manifest["lab"]).toBe("fixture");
+    expect(manifest["seed"]).toBe(7);
+    expect(manifest["sourceSha"]).toMatch(/^[0-9a-f]{40}$/);
+    expect(created.store.lease.current()?.pid).toBe(process.pid);
+    expect(created.store.runs.get()?.status).toBe("running");
+    expect(created.store.events.after(0).map((e) => e.action)).toEqual(["run.started"]);
+    expect(created.store.cases.list()).toHaveLength(0);
+    created.store.close();
+  });
+
+  it("executes a repeated journaled operation once and reuses the stored result", async () => {
+    const h = makeHarness();
+    const { store, coordinator } = await createRun({ profile: "smoke", seed: 1, deps: h.deps, runsRoot: root, env: {} });
+    const spec = { scenario: "s1", phase: "p", operation: "op", attempt: 1, intent: { x: 1 } };
+    let executions = 0;
+    const exec = async () => ({ value: ++executions });
+    const never = async () => ({ kind: "retry" as const, reason: "not needed" });
+    const first = await runJournaled(coordinator.jctx, spec, exec, never);
+    const second = await runJournaled(coordinator.jctx, spec, exec, never);
+    expect(executions).toBe(1);
+    expect(second).toEqual(first);
+    expect(store.counters.get()["reusedOperations"]).toBe(1);
+    expect(store.events.after(0).some((e) => e.action === "op.reused")).toBe(true);
+    expect(store.journal.get(journalKey(store, spec))?.status).toBe("completed");
+    store.close();
+  });
+
+  it("re-executes an in-flight entry under the same key when reconcile says retry", async () => {
+    const h = makeHarness();
+    const { store, coordinator } = await createRun({ profile: "smoke", seed: 1, deps: h.deps, runsRoot: root, env: {} });
+    const spec = { scenario: "s2", phase: "p", operation: "op", attempt: 1, intent: {} };
+    const key = journalKey(store, spec);
+    store.journal.begin(key, { phase: "p", operation: "op", intent: {} });
+    let executions = 0;
+    const out = await runJournaled(
+      coordinator.jctx,
+      spec,
+      async (_ref, usedKey) => {
+        expect(usedKey).toBe(key);
+        return { value: ++executions };
+      },
+      async () => ({ kind: "retry", reason: "nothing durable" }),
+    );
+    expect(out).toEqual({ value: 1 });
+    expect(store.journal.get(key)).toMatchObject({ status: "completed", beginCount: 2 });
+    expect(store.events.after(0).some((e) => e.action === "op.retried")).toBe(true);
+    store.close();
+  });
+
+  it("completes an in-flight entry from the outside world without executing again", async () => {
+    const h = makeHarness();
+    const { store, coordinator } = await createRun({ profile: "smoke", seed: 1, deps: h.deps, runsRoot: root, env: {} });
+    const spec = { scenario: "s3", phase: "p", operation: "op", attempt: 1, intent: {} };
+    store.journal.begin(journalKey(store, spec), { phase: "p", operation: "op", intent: {} });
+    let executions = 0;
+    const out = await runJournaled(
+      coordinator.jctx,
+      spec,
+      async () => ({ value: ++executions }),
+      async () => ({ kind: "completed", result: { value: 99 } }),
+    );
+    expect(out).toEqual({ value: 99 });
+    expect(executions).toBe(0);
+    expect(store.counters.get()["reusedOperations"]).toBe(1);
+    store.close();
+  });
+
+  it("pauses an unreconcilable in-flight entry and refuses to run it again", async () => {
+    const h = makeHarness();
+    const { store, coordinator } = await createRun({ profile: "smoke", seed: 1, deps: h.deps, runsRoot: root, env: {} });
+    const spec = { scenario: "s4", phase: "p", operation: "op", attempt: 1, intent: {} };
+    const key = journalKey(store, spec);
+    store.journal.begin(key, { phase: "p", operation: "op", intent: {} });
+    let executions = 0;
+    const exec = async () => ({ value: ++executions });
+    const unreconcilable = async () => ({ kind: "unreconcilable" as const, reason: "cannot tell whether the PR exists" });
+    await expect(runJournaled(coordinator.jctx, spec, exec, unreconcilable)).rejects.toBeInstanceOf(PausedOperationError);
+    expect(store.journal.get(key)).toMatchObject({ status: "paused", pauseReason: "cannot tell whether the PR exists" });
+    expect(store.events.after(0).some((e) => e.action === "op.paused")).toBe(true);
+    await expect(runJournaled(coordinator.jctx, spec, exec, unreconcilable)).rejects.toBeInstanceOf(PausedOperationError);
+    expect(executions).toBe(0);
+    store.close();
+  });
+});
