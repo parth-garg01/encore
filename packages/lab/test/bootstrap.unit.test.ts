@@ -2,7 +2,19 @@ import { chmod, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { findPgBin, findRedisBinary, withStdoutRedirectedToStderr } from "../src/bootstrap.ts";
+import { checkPrerequisites, findPgBin, findRedisBinary, withStdoutRedirectedToStderr } from "../src/bootstrap.ts";
+
+// Stands in for the slow source build. Like the library, it writes <downloadDir>/<version>/redis-server.
+vi.mock("redis-memory-server/lib/util/RedisBinary.js", () => ({
+  default: {
+    getPath: async ({ version, downloadDir }: { version: string; downloadDir: string }) => {
+      const bin = join(downloadDir, version, "redis-server");
+      await mkdir(join(downloadDir, version));
+      await executable(bin);
+      return bin;
+    },
+  },
+}));
 
 let tmp: string;
 
@@ -44,6 +56,16 @@ describe("findRedisBinary", () => {
     expect(await findRedisBinary({ env: {}, cwd: root, build: false })).toBe(bin);
   });
 
+  it("builds into the cache where the next lookup without a build finds it (D-026)", async () => {
+    vi.stubEnv("REDISMS_VERSION", "8.12.2");
+    const root = join(tmp, "fresh");
+    await mkdir(root);
+    const built = await findRedisBinary({ env: {}, cwd: root, build: true });
+    expect(built).toBe(join(root, ".encore", "cache", "redis-binaries", "8.12.2", "redis-server"));
+    expect(await findRedisBinary({ env: {}, cwd: root })).toBe(built);
+    vi.unstubAllEnvs();
+  });
+
   it("returns null when nothing is found and build is false", async () => {
     const fake = join(tmp, "nowhere");
     await mkdir(fake, { recursive: true });
@@ -69,6 +91,21 @@ describe("findPgBin", () => {
     await mkdir(onPath, { recursive: true });
     for (const tool of ["initdb", "pg_ctl", "postgres"]) await executable(join(onPath, tool));
     expect(await findPgBin({ ENCORE_PG_BIN: partial, PATH: `${join(tmp, "empty")}:${onPath}` })).toBe(onPath);
+  });
+});
+
+describe("checkPrerequisites", () => {
+  it.each([
+    ["17.6 (Homebrew)", true],
+    ["18.7", false],
+    ["16.17", false],
+  ])("PostgreSQL %s: ok is %s", async (version, ok) => {
+    const dir = await mkdtemp(join(tmp, "pg-"));
+    for (const tool of ["initdb", "pg_ctl"]) await executable(join(dir, tool));
+    await writeFile(join(dir, "postgres"), `#!/bin/sh\necho "postgres (PostgreSQL) ${version}"\n`, { mode: 0o755 });
+    const [pg] = await checkPrerequisites({ env: { ENCORE_PG_BIN: dir, PATH: "" }, cwd: dir });
+    expect(pg).toMatchObject({ name: "postgres", ok });
+    expect(pg?.fix === null).toBe(ok);
   });
 });
 

@@ -1,6 +1,7 @@
 // Checks that the lab's prerequisites (Postgres 17 binaries, Redis 8.12.2) are present.
 // Usage: node ops/bootstrap.ts [--build-redis] [--json]
 // Installs nothing system-wide and never uses sudo.
+import { fileURLToPath } from "node:url";
 import { checkPrerequisites, REDIS_VERSION, withStdoutRedirectedToStderr } from "../packages/lab/src/bootstrap.ts";
 
 const args = new Set(process.argv.slice(2));
@@ -16,7 +17,7 @@ const build = args.has("--build-redis");
 if (build && !process.env.REDISMS_VERSION) process.env.REDISMS_VERSION = REDIS_VERSION;
 
 const json = args.has("--json");
-const check = () => checkPrerequisites({ build });
+const check = () => checkPrerequisites({ build, cwd: fileURLToPath(new URL("..", import.meta.url)) });
 // With --json, stdout must hold only the JSON; building Redis prints progress text.
 const results = json ? await withStdoutRedirectedToStderr(check) : await check();
 
