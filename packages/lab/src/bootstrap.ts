@@ -7,6 +7,17 @@ const execFileAsync = promisify(execFile);
 
 export const REDIS_VERSION = "8.12.2";
 
+/** Runs `fn` with `process.stdout.write` sent to stderr, so stray progress text cannot corrupt machine-readable stdout. */
+export async function withStdoutRedirectedToStderr<T>(fn: () => Promise<T>): Promise<T> {
+  const original = process.stdout.write;
+  process.stdout.write = process.stderr.write.bind(process.stderr);
+  try {
+    return await fn();
+  } finally {
+    process.stdout.write = original;
+  }
+}
+
 export interface Prereq {
   name: "postgres" | "redis";
   ok: boolean;

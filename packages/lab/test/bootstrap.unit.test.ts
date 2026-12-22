@@ -1,8 +1,8 @@
 import { chmod, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { findPgBin, findRedisBinary } from "../src/bootstrap.ts";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { findPgBin, findRedisBinary, withStdoutRedirectedToStderr } from "../src/bootstrap.ts";
 
 let tmp: string;
 
@@ -69,5 +69,39 @@ describe("findPgBin", () => {
     await mkdir(onPath, { recursive: true });
     for (const tool of ["initdb", "pg_ctl", "postgres"]) await executable(join(onPath, tool));
     expect(await findPgBin({ ENCORE_PG_BIN: partial, PATH: `${join(tmp, "empty")}:${onPath}` })).toBe(onPath);
+  });
+});
+
+describe("withStdoutRedirectedToStderr", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("sends stdout writes to stderr, returns the result and restores the original write", async () => {
+    const stdout = vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+    const stderr = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+    const original = process.stdout.write;
+
+    const result = await withStdoutRedirectedToStderr(async () => {
+      process.stdout.write("Downloading...");
+      return 42;
+    });
+
+    expect(result).toBe(42);
+    expect(stderr).toHaveBeenCalledWith("Downloading...");
+    expect(stdout).not.toHaveBeenCalled();
+    expect(process.stdout.write).toBe(original);
+  });
+
+  it("restores the original write when fn throws", async () => {
+    const original = process.stdout.write;
+
+    await expect(
+      withStdoutRedirectedToStderr(async () => {
+        throw new Error("boom");
+      }),
+    ).rejects.toThrow("boom");
+
+    expect(process.stdout.write).toBe(original);
   });
 });
