@@ -383,3 +383,137 @@ describe("decideVerdict", () => {
     expect(v.verdict).toBe("fail");
   });
 });
+
+describe("a submission without an answer from the target", () => {
+  const decide = (x: InvariantInputs, control = false) =>
+    decideVerdict({
+      report: checkInvariants(x),
+      infraError: null,
+      timedOut: false,
+      timeoutMs: 60000,
+      hook: null,
+      interruptionsPlanned: 0,
+      interruptionsDone: 0,
+      unexpectedWorkerExit: null,
+      control,
+    });
+  const unanswered = (i: OrderInput, kind: SubmissionResult["kind"] = "order"): SubmissionResult => ({
+    input: i,
+    kind,
+    status: "error",
+    httpStatus: null,
+  });
+  /** Order B never got an answer and left no rows; order A is clean. */
+  const lostB = (): InvariantInputs => {
+    const x = clean([A]);
+    x.inputs = [A, B];
+    x.submissions.push(unanswered(B));
+    return x;
+  };
+
+  it("missing effects alone are inconclusive, and blocked in the control", () => {
+    const v = decide(lostB());
+    expect(v).toEqual({ verdict: "inconclusive", reason: "submission not confirmed by the target: order order-B (no HTTP answer)" });
+    expect(decide(lostB(), true).verdict).toBe("blocked");
+    // The failed checks stay visible in the evidence.
+    expect(checkInvariants(lostB()).violated).toContain("one-charge-per-order");
+  });
+
+  it("an order that arrived but was still being processed is inconclusive", () => {
+    const x = lostB();
+    x.storedInputs.push(stored(B));
+    x.charges.push(charge("ch_B", B));
+    x.jobs.push(job("order-B", "active"));
+    expect(decide(x).verdict).toBe("inconclusive");
+  });
+
+  it("never passes, even when every effect is present", () => {
+    const x = clean([A]);
+    x.submissions = [unanswered(A)];
+    expect(decide(x).verdict).toBe("inconclusive");
+    const delivery = clean([A]);
+    delivery.submissions.push(unanswered(A, "delivery"));
+    expect(decide(delivery).verdict).toBe("inconclusive");
+  });
+
+  it("two successful charges for the affected order still fail", () => {
+    const x = clean([A]);
+    x.submissions = [unanswered(A)];
+    x.charges.push(charge("ch_dup", A));
+    const v = decide(x);
+    expect(v.verdict).toBe("fail");
+    expect(v.reason).toContain("one-charge-per-order (order-A): 2 successful charges");
+    expect(decide(x, true).verdict).toBe("fail");
+  });
+
+  it.each<[string, (x: InvariantInputs) => void]>([
+    ["a duplicate charge", (x) => x.charges.push(charge("ch_dup", A))],
+    ["a lost order", (x) => (x.orders = [])],
+    ["a missing receipt", (x) => (x.receipts = [])],
+  ])("%s of another, answered order still fails, and only that is named", (_name, damage) => {
+    const x = lostB();
+    damage(x);
+    const v = decide(x);
+    expect(v.verdict).toBe("fail");
+    expect(v.reason).toContain("order-A");
+    expect(v.reason).not.toContain("order-B");
+  });
+
+  it("a lost order still fails when only the extra delivery had no answer", () => {
+    const x = clean([A]);
+    x.submissions.push(unanswered(A, "delivery"));
+    x.orders = [];
+    expect(decide(x).verdict).toBe("fail");
+  });
+
+  it("a wrong amount on the affected order still fails", () => {
+    const x = clean([A]);
+    x.submissions = [unanswered(A)];
+    x.charges[0] = charge("ch_order-A", A, { amountPaise: 1 });
+    expect(decide(x).verdict).toBe("fail");
+  });
+
+  it("an HTTP 500 is treated in the same way", () => {
+    const x = lostB();
+    x.submissions = [sub(A), { ...unanswered(B), httpStatus: 500 }];
+    expect(decide(x)).toEqual({ verdict: "inconclusive", reason: "submission not confirmed by the target: order order-B (HTTP 500)" });
+  });
+
+  describe("with a declined payment", () => {
+    const d = input("order-D", { paymentToken: "tok_decline" });
+    const declined = (): InvariantInputs => {
+      const x = clean([A, d]);
+      x.charges.push(charge("ch_declined", d, { status: "declined" }));
+      return x;
+    };
+    it("a normal declined payment passes, in the control too", () => {
+      expect(decide(declined()).verdict).toBe("pass");
+      expect(decide(declined(), true).verdict).toBe("pass");
+    });
+    it("no answer for the declined order is inconclusive, and a successful charge for it fails", () => {
+      const x = declined();
+      x.submissions = [sub(A), unanswered(d)];
+      expect(decide(x).verdict).toBe("inconclusive");
+      x.charges.push(charge("ch_wrong", d));
+      expect(decide(x).verdict).toBe("fail");
+    });
+  });
+
+  describe("with a conflicting reuse", () => {
+    const conflict = input("order-A", { amountPaise: 99999 });
+    it("no answer to the conflicting input is inconclusive; a changed stored input fails", () => {
+      const x = clean([A]);
+      x.inputs = [A, conflict];
+      x.submissions.push(unanswered(conflict));
+      expect(decide(x).verdict).toBe("inconclusive");
+      x.storedInputs = [stored(conflict)];
+      expect(decide(x).verdict).toBe("fail");
+    });
+    it("the conflicting input may win when the first one had no answer", () => {
+      const x = clean([conflict]);
+      x.inputs = [A, conflict];
+      x.submissions = [unanswered(A), sub(conflict)];
+      expect(decide(x).verdict).toBe("inconclusive");
+    });
+  });
+});

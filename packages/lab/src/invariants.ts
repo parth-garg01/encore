@@ -84,6 +84,10 @@ export interface InvariantReport {
   expected: ExpectedCounts[];
   results: InvariantResult[];
   violated: Invariant[];
+  /** Failed checks that the durable rows prove even if every unanswered submission never arrived. */
+  proven: InvariantResult[];
+  /** Submissions without a usable answer: whether the target received them is unknown. */
+  unanswered: SubmissionResult[];
 }
 
 const INPUT_FIELDS = ["orderId", "customerId", "amountPaise", "currency", "paymentToken", "recipient"] as const;
@@ -180,9 +184,24 @@ export function checkInvariants(x: InvariantInputs): InvariantReport {
   if (conflicts.length > 0 && !evaluated.includes("conflicting-reuse-rejected")) evaluated.push("conflicting-reuse-rejected");
 
   const results: InvariantResult[] = [];
-  const add = (invariant: Invariant, orderId: string | null, ok: boolean, expected: string, observed: string): void => {
-    results.push({ invariant, orderId, ok, expected: clip(expected), observed: clip(observed) });
+  const proven: InvariantResult[] = [];
+  /** `explained`: a submission without an answer is enough to explain this failure, so it is not proof of a defect. */
+  const add = (invariant: Invariant, orderId: string | null, ok: boolean, expected: string, observed: string, explained = false): void => {
+    const result = { invariant, orderId, ok, expected: clip(expected), observed: clip(observed) };
+    results.push(result);
+    if (!ok && !explained) proven.push(result);
   };
+
+  // Without an answer the target may never have seen the order, or may still be working on it. That explains missing
+  // effects. It never explains too many effects or wrong ones: those rows are proof whatever happened to the answer.
+  const unanswered = x.submissions.filter((s) => s.status === "error");
+  const affected = new Set(unanswered.map((s) => s.input.orderId));
+  const conflicted = new Set(conflicts.map((c) => c.orderId));
+  const arrivalUnknown = (r: OrderInput): boolean =>
+    affected.has(r.orderId) && !x.submissions.some((s) => s.kind === "order" && s.status === "accepted" && sameInput(s.input, r));
+
+  const hasRows = (orderId: string): boolean =>
+    [storedBy, chargesBy, ordersBy, receiptsBy].some((by) => (by.get(orderId) ?? []).length > 0);
 
   const storedMismatch = (ref: OrderInput): string | null => {
     const rows = storedBy.get(ref.orderId) ?? [];
@@ -198,19 +217,40 @@ export function checkInvariants(x: InvariantInputs): InvariantReport {
       case "one-charge-per-order":
         for (const r of okRefs) {
           const s = succeededFor(r.orderId);
-          add(invariant, r.orderId, s.length === 1, "exactly 1 successful charge", `${plural(s.length, "successful charge")}: ${ids(s)}`);
+          add(
+            invariant,
+            r.orderId,
+            s.length === 1,
+            "exactly 1 successful charge",
+            `${plural(s.length, "successful charge")}: ${ids(s)}`,
+            s.length === 0 && arrivalUnknown(r),
+          );
         }
         break;
       case "one-order-per-order":
         for (const r of okRefs) {
           const o = ordersBy.get(r.orderId) ?? [];
-          add(invariant, r.orderId, o.length === 1, "exactly 1 order row", `${plural(o.length, "order row")}: ${ids(o)}`);
+          add(
+            invariant,
+            r.orderId,
+            o.length === 1,
+            "exactly 1 order row",
+            `${plural(o.length, "order row")}: ${ids(o)}`,
+            o.length === 0 && arrivalUnknown(r),
+          );
         }
         break;
       case "one-receipt-per-order":
         for (const r of okRefs) {
           const rc = receiptsBy.get(r.orderId) ?? [];
-          add(invariant, r.orderId, rc.length === 1, "exactly 1 receipt", `${plural(rc.length, "receipt")}: ${ids(rc)}`);
+          add(
+            invariant,
+            r.orderId,
+            rc.length === 1,
+            "exactly 1 receipt",
+            `${plural(rc.length, "receipt")}: ${ids(rc)}`,
+            rc.length === 0 && arrivalUnknown(r),
+          );
         }
         break;
       case "effects-match-input":
@@ -249,6 +289,8 @@ export function checkInvariants(x: InvariantInputs): InvariantReport {
             problems.length === 0,
             `charge, order, receipt and stored input match ${r.customerId} ${r.amountPaise} ${r.currency} ${r.recipient}`,
             problems.length === 0 ? "all effects match the input" : problems.join("; "),
+            // Nothing arrived at all, or a planned conflicting input arrived first and was rightly stored.
+            arrivalUnknown(r) && (conflicted.has(r.orderId) || !hasRows(r.orderId)),
           );
         }
         break;
@@ -284,6 +326,7 @@ export function checkInvariants(x: InvariantInputs): InvariantReport {
             unreferenced.length === 0
               ? "every successful charge has an order"
               : `${plural(unreferenced.length, "successful charge")} with no order: ${ids(unreferenced)}`,
+            unreferenced.length === 1 && arrivalUnknown(r),
           );
         }
         break;
@@ -299,7 +342,14 @@ export function checkInvariants(x: InvariantInputs): InvariantReport {
           let observed = jobs.length === 0 ? "no job rows" : states;
           if (jobs.length === 0 && accepted.has(r.orderId)) ok = false;
           else if (jobs.length === 0) observed = "no job rows (order was not accepted)";
-          add(invariant, r.orderId, ok, "accepted order has at least one job and every job is completed, failed or stalled", observed);
+          add(
+            invariant,
+            r.orderId,
+            ok,
+            "accepted order has at least one job and every job is completed, failed or stalled",
+            observed,
+            affected.has(r.orderId),
+          );
         }
         const stray = x.jobs.filter((j) => !refIds.has(j.orderId));
         if (stray.length > 0) {
@@ -339,6 +389,7 @@ export function checkInvariants(x: InvariantInputs): InvariantReport {
             problems.length === 0,
             "conflicting reuse rejected with status conflict and stored input unchanged",
             problems.length === 0 ? "rejected as conflict; stored input unchanged" : problems.join("; "),
+            arrivalUnknown(ref) || (stored === null && subs.length > 0 && accepted.every((s) => s.status === "error")),
           );
         }
         break;
@@ -348,7 +399,7 @@ export function checkInvariants(x: InvariantInputs): InvariantReport {
   const violated: Invariant[] = [];
   for (const r of results) if (!r.ok && !violated.includes(r.invariant)) violated.push(r.invariant);
 
-  return { counts, expected: expectedCounts(x.inputs), results, violated };
+  return { counts, expected: expectedCounts(x.inputs), results, violated, proven, unanswered };
 }
 
 export function decideVerdict(x: {
@@ -360,6 +411,8 @@ export function decideVerdict(x: {
   interruptionsPlanned: number;
   interruptionsDone: number;
   unexpectedWorkerExit: string | null;
+  /** The no-fault control: when it is affected, the case is blocked instead of inconclusive. */
+  control?: boolean;
 }): { verdict: "pass" | "fail" | "inconclusive" | "blocked"; reason: string } {
   const out = (verdict: "pass" | "fail" | "inconclusive" | "blocked", reason: string) => ({ verdict, reason: clip(reason, 1000) });
   if (x.infraError) return out("blocked", `infrastructure error: ${x.infraError}`);
@@ -369,13 +422,21 @@ export function decideVerdict(x: {
   }
   if (x.unexpectedWorkerExit) return out("inconclusive", `worker exited unexpectedly: ${x.unexpectedWorkerExit}`);
   if (x.timedOut) return out("inconclusive", `queue did not settle within ${x.timeoutMs} ms`);
-  if (x.report.violated.length > 0) {
-    const parts = x.report.violated.map((inv) => {
-      const first = x.report.results.find((r) => r.invariant === inv && !r.ok);
+  if (x.report.proven.length > 0) {
+    const names = [...new Set(x.report.proven.map((r) => r.invariant))];
+    const parts = names.map((inv) => {
+      const first = x.report.proven.find((r) => r.invariant === inv);
       const where = first?.orderId ? ` (${first.orderId})` : "";
       return `${inv}${where}: ${first?.observed ?? "violated"}`;
     });
-    return out("fail", `violated ${x.report.violated.join(", ")} — ${parts.join(" | ")}`);
+    return out("fail", `violated ${names.join(", ")} — ${parts.join(" | ")}`);
+  }
+  // No pass either: a duplicate delivery that never arrived has tested nothing.
+  if (x.report.unanswered.length > 0) {
+    const what = x.report.unanswered.map(
+      (s) => `${s.kind} ${s.input.orderId} (${s.httpStatus === null ? "no HTTP answer" : `HTTP ${s.httpStatus}`})`,
+    );
+    return out(x.control ? "blocked" : "inconclusive", `submission not confirmed by the target: ${what.join(", ")}`);
   }
   return out("pass", `all ${x.report.results.length} invariant checks held across ${x.report.counts.length} orders`);
 }
