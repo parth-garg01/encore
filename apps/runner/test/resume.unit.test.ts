@@ -1,15 +1,16 @@
 // FIXTURE: development/test only, never qualifying.
 // Resuming a run in which a workflow step threw: the process ended in order, so its units are "failed", not "running".
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TERMINAL_CASE_STATES } from "@encore/contracts";
+import type { Candidate } from "@encore/contracts";
 import { openRunStore } from "@encore/state";
 import type { RunStore } from "@encore/state";
 import { resumeRun, startRun } from "../src/index.ts";
 import type { CoordinatorDeps } from "../src/deps.ts";
-import { makeHarness } from "./helpers/harness.ts";
+import { H2_SINGLE, makeHarness, scriptedScout } from "./helpers/harness.ts";
 import type { Harness, HarnessOptions } from "./helpers/harness.ts";
 
 vi.setConfig({ testTimeout: 30_000 });
@@ -173,5 +174,103 @@ describe("D-015: a unit that threw runs again on resume", () => {
     const before = read((s) => ({ seq: s.events.lastSeq(), run: s.runs.get(), workflows: s.workflows.list() }));
     await expect(resume(makeHarness({ repair: false }))).rejects.toThrow(/digest verification/);
     expect(read((s) => ({ seq: s.events.lastSeq(), run: s.runs.get(), workflows: s.workflows.list() }))).toEqual(before);
+  });
+});
+
+/** Make the repair of `attempt` end as packages/repair ends a failed Tirion call: stored record, no commit, no worktree. */
+function failTirion(h: Harness, attempt: 1 | 2, outcome: string): void {
+  const repair = h.deps.repair;
+  if (!repair) throw new Error("no repair");
+  h.deps.repair = async (req) => {
+    const r = await repair(req);
+    if (req.attempt !== attempt) return r;
+    const state = attempt === 1 ? ("rejected" as const) : ("needs_human" as const);
+    const candidate: Candidate = {
+      ...r.candidate,
+      state,
+      transitions: [{ from: "editing", to: state, at: r.candidate.at, reason: `tirion ${outcome}`, attempt }],
+      candidateSha: null,
+      branch: null,
+      patchHash: null,
+      patchPath: null,
+      changedFiles: [],
+      linesChanged: 0,
+      editor: { ...r.candidate.editor, exitCode: 1, outcome },
+      limitations: [`Tirion ${outcome}: the call gave no result; partial diff saved`],
+    };
+    writeFileSync(join(req.sandboxRoot, "candidate.json"), JSON.stringify(candidate));
+    rmSync(join(req.sandboxRoot, "worktree"), { recursive: true, force: true });
+    return { candidate, worktree: null };
+  };
+}
+
+/** Repair requests as the fixture repair wrote them: the attempt number of each. */
+const repairCalls = (candidateId: string): number[] =>
+  readFileSync(join(root, runId(), "repairs", candidateId, "calls.jsonl"), "utf8")
+    .trim()
+    .split("\n")
+    .map((l) => (JSON.parse(l) as { attempt: number }).attempt);
+
+const onlyCandidate = (): Candidate => {
+  const all = read((s) => s.candidates.list());
+  expect(all).toHaveLength(1);
+  return all[0] as Candidate;
+};
+const eventsOf = (action: string) => read((s) => s.events.after(0, 100_000).filter((e) => e.action === action));
+
+describe("D-014: a failed Tirion call is not a completed repair", () => {
+  const start = async (h: Harness): Promise<void> => {
+    const r = await startRun({ profile: "smoke", seed: 42, env: {}, deps: h.deps, runsRoot: root, limits: { maxCases: 1 } });
+    r.store.close();
+    expect(r.status).toBe("completed");
+  };
+
+  // "failed" is how packages/repair classifies a used-up quota and a missing permission.
+  it.each(["timeout", "connection-lost", "malformed", "refusal", "failed", "bad-command", "spawn-error"])(
+    "%s on the first attempt ends in needs_human with the outcome recorded",
+    async (outcome) => {
+      const h = makeHarness({ scripted: scriptedScout(H2_SINGLE) });
+      failTirion(h, 1, outcome);
+      await start(h);
+
+      const cand = onlyCandidate();
+      expect(cand).toMatchObject({ state: "needs_human", attempt: 1, candidateSha: null, verification: [], editor: { outcome } });
+      expect(cand.transitions.map((t) => t.to)).toEqual(["editing", "needs_human"]);
+      expect(cand.transitions.at(-1)?.reason).toContain(`tirion ${outcome}`);
+      expect(cand.limitations.join()).toContain(`Tirion ${outcome}`);
+      expect(repairCalls(cand.candidateId)).toEqual([1]);
+      const done = eventsOf("repair.completed");
+      expect(done.map((e) => e.status)).toEqual(["failed"]);
+      expect(done[0]?.detail).toMatchObject({ attempt: 1, candidateSha: null });
+      expect(String(done[0]?.detail["reason"])).toContain(outcome);
+      expect(eventsOf("replay.finished")).toEqual([]);
+      expect(read((s) => s.findings.list().map((f) => f.status))).toEqual(["needs-human"]);
+    },
+  );
+
+  it("a failure on the second attempt keeps the result of the first and does not start a third", async () => {
+    const h = makeHarness({ scripted: scriptedScout(H2_SINGLE), failFirstAttempt: true });
+    failTirion(h, 2, "timeout");
+    await start(h);
+    const cand = onlyCandidate();
+    expect(cand).toMatchObject({ state: "needs_human", attempt: 2, candidateSha: null });
+    expect(cand.transitions.map((t) => t.to)).toEqual(["editing", "replaying", "editing", "needs_human"]);
+    expect(cand.verification.map((v) => v.verdict)).toEqual(["fail"]);
+    expect(repairCalls(cand.candidateId)).toEqual([1, 2]);
+    expect(eventsOf("repair.completed").map((e) => e.status)).toEqual(["ok", "failed"]);
+  });
+
+  it("a repair that throws is recorded as failed with its error", async () => {
+    const h = makeHarness({ scripted: scriptedScout(H2_SINGLE) });
+    h.deps.repair = async () => {
+      throw new Error("permission denied: sandbox");
+    };
+    await start(h);
+    const cand = onlyCandidate();
+    expect(cand.state).toBe("needs_human");
+    expect(cand.limitations.join()).toContain("permission denied: sandbox");
+    expect(eventsOf("repair.completed").map((e) => [e.status, e.detail["reason"]])).toEqual([
+      ["failed", expect.stringContaining("permission denied: sandbox")],
+    ]);
   });
 });
