@@ -12,11 +12,13 @@ import type { HarnessOptions } from "./helpers/harness.ts";
 
 // Each test runs a whole coordinator pipeline (several Omega workflows and fixture lab runs), which takes
 // 1-4 s alone and longer when vitest runs files in parallel; 5 s is too tight for that.
-vi.setConfig({ testTimeout: 30_000 });
+vi.setConfig({ testTimeout: 60_000 });
 
-const DURATION_MS = 1500;
-const BATCH_MS = 200;
-const HEALTH_MS = 100;
+// The window must leave room for at least two batches after the first plans, even when a loaded machine needs
+// seconds to plan them: at 1.5 s / 200 ms the deadline could pass before any batch was admitted (D-028).
+const DURATION_MS = 6000;
+const BATCH_MS = 500;
+const HEALTH_MS = 250;
 // Upper bound for in-flight completion after the deadline; generous so a loaded CI machine still drains.
 const GRACE_MS = 30_000;
 const CASES_PER_BATCH = 2;
