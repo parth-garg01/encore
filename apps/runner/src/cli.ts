@@ -7,6 +7,8 @@ import type { CommandSpec, FlagSpec } from "./cli-args.ts";
 import { dashboardCommand, replayCommand, reportCommand, statusCommand } from "./cli-inspect.ts";
 import { labDownCommand, labUpCommand, resumeCommand, runCommand } from "./cli-run.ts";
 import { doctorCommand } from "./doctor.ts";
+import { drillCommand } from "./drill.ts";
+import { DRILL_POINTS } from "./drill-barrier.ts";
 import { ConfigError, RunNotFoundError, SourceMismatchError } from "./errors.ts";
 
 export { EXIT };
@@ -64,6 +66,19 @@ const COMMANDS = new Map<string, CommandSpec>([
       summary: "Continue an interrupted run.",
       flags: { run: { value: "latest|ID", help: "run to resume", required: true }, json },
       run: resumeCommand,
+    },
+  ],
+  [
+    "drill",
+    {
+      summary: "Kill a drill run at one point, resume it and check the recovery. Exit 1 when a check fails.",
+      flags: {
+        "kill-after": { value: DRILL_POINTS.join("|"), help: "where the controller is killed (default case-active)" },
+        seed: { value: "N", help: "scenario seed (default 1)" },
+        lab: { value: "real|fixture", help: "lab (default real); pr-create needs fixture" },
+        json,
+      },
+      run: drillCommand,
     },
   ],
   [

@@ -14,7 +14,7 @@ import { createFixtureLab } from "./fixtures/fixture-lab.ts";
 import { defaultManifestPath } from "./manifest.ts";
 import { resolveRunId, runsRoot } from "./paths.ts";
 import { requireRun, runExists, withReadStore } from "./views.ts";
-import { LAB_KINDS, buildDeps, manifestResolver, modelSetting, requireRealDeps, withHeartbeat } from "./wiring.ts";
+import { LAB_KINDS, attachFixturePr, buildDeps, manifestResolver, modelSetting, requireRealDeps, withHeartbeat } from "./wiring.ts";
 import type { LabKind } from "./wiring.ts";
 
 const TARGETS = ["checkout"] as const;
@@ -38,6 +38,7 @@ async function drive(
   json: boolean,
 ): Promise<number> {
   const { runId, runDir, store, coordinator } = created;
+  attachFixturePr(deps, runDir, process.env);
   try {
     try {
       await withHeartbeat(store, () => deps.lab.up({ runId, manifest: coordinator.resolved }));

@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
-import { SCHEMA_VERSION, canonicalJson, newId, nowIso, parseRecord, sha256, Observation } from "@encore/contracts";
+import { SCHEMA_VERSION, TERMINAL_CASE_STATES, canonicalJson, newId, nowIso, parseRecord, sha256, Observation } from "@encore/contracts";
 import type {
   Candidate,
   CaseRecord,
@@ -26,7 +26,7 @@ import type { JournalContext } from "./journaled.ts";
 import { defaultManifestPath, resolveManifestLocal } from "./manifest.ts";
 import { repoRoot, runsRoot as defaultRunsRoot } from "./paths.ts";
 import { createTools } from "./tools.ts";
-import { buildWorkflow } from "./workflows.ts";
+import { buildWorkflow, workflowFingerprint } from "./workflows.ts";
 import type { UnitKind } from "./workflows.ts";
 
 export type EmitInput = Omit<EventInput, "correlationId" | "fixture"> & { correlationId?: string };
@@ -117,6 +117,7 @@ export interface LabOpSpec {
 }
 
 const toError = (err: unknown): Error => (err instanceof Error ? err : new Error(String(err)));
+const isTerminal = (phase: CaseState): boolean => (TERMINAL_CASE_STATES as readonly CaseState[]).includes(phase);
 
 export class Coordinator {
   readonly store: RunStore;
@@ -337,7 +338,11 @@ export class Coordinator {
       workflowFingerprint: unit.fingerprint,
       step,
       checkpoint: cp,
-      beforeCommit: () => this.barrier("checkpoint", { workflowKey: unit.key, step }),
+      beforeCommit: () => {
+        // The checkpoint drill is about not repeating completed work, so it waits until some case is finished.
+        if (this.env.ENCORE_DRILL_BARRIER === "checkpoint" && this.store.cases.list().some((c) => isTerminal(c.phase)))
+          this.barrier("checkpoint", { workflowKey: unit.key, step });
+      },
     });
     this.emit({
       actor: "controller",
@@ -364,6 +369,15 @@ export class Coordinator {
     try {
       const loaded = opts.resume ? this.store.checkpoints.loadLatest(spec.key, built.fingerprint) : null;
       const cp = loaded ? (loaded.checkpoint as AgentWorkflowCheckpoint) : null;
+      if (loaded?.fellBack) {
+        this.emit({
+          actor: "controller",
+          action: "checkpoint.fallback",
+          status: "info",
+          correlationId: spec.key,
+          detail: { workflowKey: spec.key, generation: loaded.generation, reason: "the newer generation failed verification" },
+        });
+      }
       if (cp?.phase === "finished") {
         this.store.workflows.finish(spec.key, "succeeded", { resumedFrom: "finished checkpoint" });
         return;
@@ -690,7 +704,8 @@ export class Coordinator {
     this.startTimers();
     try {
       if (run.status === "completed") {
-        await this.writeReport();
+        // Repeated delivery of a finished run does nothing; only an interrupted report is finished.
+        if (this.reportPending()) await this.writeReport();
         return this.summary();
       }
       if (this.resumed) await this.recoverUnits();
@@ -740,6 +755,11 @@ export class Coordinator {
   private summary(): RunSummary {
     const run = this.run();
     return { runId: run.runId, runDir: this.runDir, status: run.status };
+  }
+
+  /** True while this build can write a report and has not durably written one for the run. */
+  reportPending(): boolean {
+    return this.deps.report !== null && !this.store.journal.list().some((e) => e.operation === "report.write" && e.status === "completed");
   }
 
   private async writeReport(): Promise<void> {
@@ -960,17 +980,27 @@ export async function prepareResume(opts: ResumeRunOptions): Promise<ResumedRun>
   try {
     const run0 = store.runs.get();
     if (!run0) throw new RunNotFoundError(`run ${opts.runId} has no run record`);
-    let manifestPath: string | undefined;
+    let recorded: { manifestPath?: string; sourceSha?: string; manifestDigest?: string } = {};
     try {
-      manifestPath = (JSON.parse(readFileSync(join(runDir, "manifest.json"), "utf8")) as { manifestPath?: string }).manifestPath;
+      recorded = JSON.parse(readFileSync(join(runDir, "manifest.json"), "utf8")) as typeof recorded;
     } catch {
-      manifestPath = undefined;
+      // the run record in the database is still checked below
     }
-    const resolved = await (opts.deps.resolveManifest ?? resolveManifestLocal)(manifestPath ?? defaultManifestPath(run0.target));
+    if (
+      (recorded.sourceSha !== undefined && recorded.sourceSha !== run0.baseSha) ||
+      (recorded.manifestDigest !== undefined && recorded.manifestDigest !== run0.manifestDigest)
+    ) {
+      throw new SourceMismatchError("manifest.json records another source revision or manifest digest than the run record");
+    }
+    const resolved = await (opts.deps.resolveManifest ?? resolveManifestLocal)(recorded.manifestPath ?? defaultManifestPath(run0.target));
     if (resolved.sourceSha !== run0.baseSha || resolved.digest !== run0.manifestDigest) {
       throw new SourceMismatchError(
         `source or manifest changed since the run started (run ${run0.baseSha.slice(0, 12)}/${run0.manifestDigest.slice(0, 19)}, now ${resolved.sourceSha.slice(0, 12)}/${resolved.digest.slice(0, 19)})`,
       );
+    }
+    // Refuse before anything is recorded: a unit whose checkpoints cannot be trusted must stay as it is, not turn "failed".
+    for (const row of store.workflows.list({ status: "running" })) {
+      store.checkpoints.loadLatest(row.workflowKey, workflowFingerprint(row.kind as UnitKind));
     }
     const lease = store.lease.acquire({
       owner: `controller:${process.pid}:${randomBytes(4).toString("hex")}`,
@@ -978,7 +1008,8 @@ export async function prepareResume(opts: ResumeRunOptions): Promise<ResumedRun>
     });
     const config = configFromLimits(run0.limits, { env, ...(opts.leaseTtlMs === undefined ? {} : { leaseTtlMs: opts.leaseTtlMs }) });
     const coordinator = new Coordinator({ store, deps: opts.deps, config, resolved, runDir, env, resumed: true });
-    if (run0.status !== "completed") {
+    // A run killed while its report was being written is already "completed" but was still interrupted.
+    if (run0.status !== "completed" || coordinator.reportPending()) {
       const lastSeq = store.events.lastSeq();
       if (run0.status !== "stopped" && run0.status !== "paused" && run0.status !== "failed") {
         coordinator.emit({
@@ -999,10 +1030,10 @@ export async function prepareResume(opts: ResumeRunOptions): Promise<ResumedRun>
           checkpointGeneration: checkpoint?.generation ?? null,
           lastDurableStep: checkpoint?.step ?? null,
           reusedOperations: store.counters.get().reusedOperations ?? 0,
-          nextAction: running ? `resume ${running.workflowKey}` : "continue scheduling",
+          nextAction: running ? `resume ${running.workflowKey}` : run0.status === "completed" ? "write the report" : "continue scheduling",
         },
       });
-      store.runs.update({ status: "running" });
+      if (run0.status !== "completed") store.runs.update({ status: "running" });
     }
     return { runId: run0.runId, runDir, store, coordinator };
   } catch (err) {

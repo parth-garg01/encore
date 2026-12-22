@@ -15,7 +15,7 @@ const labModule = (await import("@encore/lab")) as Record<string, unknown>;
 const repairModule = (await import("@encore/repair")) as Record<string, unknown>;
 const labIsStub = typeof labModule["createCheckoutLab"] !== "function";
 const repairIsStub = typeof repairModule["runRepair"] !== "function";
-const COMMANDS = ["doctor", "lab up", "lab down", "run", "status", "replay", "resume", "dashboard", "report"];
+const COMMANDS = ["doctor", "lab up", "lab down", "run", "status", "replay", "resume", "drill", "dashboard", "report"];
 
 let tmp = "";
 beforeAll(() => {
@@ -55,14 +55,14 @@ const lines = (stdout: string): unknown[] =>
 
 const runDirs = (runs: string): string[] => (existsSync(join(tmp, runs)) ? readdirSync(join(tmp, runs)) : []);
 
-describe("cli usage", () => {
+// Each test starts many CLI processes, most of a second each and slower while the other test files run.
+describe("cli usage", { timeout: 30_000 }, () => {
   it("prints help with the exit codes, only for implemented commands", async () => {
     const top = await cli(["--help"]);
     expect(top.code).toBe(EXIT.ok);
     expect(top.stdout).toContain("Exit codes:");
     for (const code of Object.values(EXIT)) expect(top.stdout).toMatch(new RegExp(`^  ${code}  \\S`, "m"));
     for (const name of COMMANDS) expect(top.stdout).toContain(name);
-    expect(top.stdout).not.toMatch(/^ {2}drill /m);
   });
 
   it("has --help on every command", async () => {
@@ -78,7 +78,8 @@ describe("cli usage", () => {
     const cases: [string[], NodeJS.ProcessEnv?][] = [
       [[]],
       [["nonsense"]],
-      [["drill"]],
+      [["drill", "--kill-after", "nonsense"]],
+      [["drill", "--kill-after", "pr-create"]],
       [["lab", "sideways"]],
       [["run", "--profile", "nope"]],
       [["run", "--bogus"]],
