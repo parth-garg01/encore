@@ -8,6 +8,7 @@ import { TERMINAL_CASE_STATES } from "@encore/contracts";
 import type { Candidate } from "@encore/contracts";
 import { openRunStore } from "@encore/state";
 import type { RunStore } from "@encore/state";
+import { Coordinator } from "../src/coordinator.ts";
 import { resumeRun, startRun } from "../src/index.ts";
 import type { CoordinatorDeps } from "../src/deps.ts";
 import { H2_SINGLE, makeHarness, scriptedScout } from "./helpers/harness.ts";
@@ -272,5 +273,81 @@ describe("D-014: a failed Tirion call is not a completed repair", () => {
     expect(eventsOf("repair.completed").map((e) => [e.status, e.detail["reason"]])).toEqual([
       ["failed", expect.stringContaining("permission denied: sandbox")],
     ]);
+  });
+});
+
+describe("D-021: a repair that was interrupted is finished on resume", () => {
+  // The Scout admits one case at a time and waits for a candidate that is not verified yet.
+  const limits = { maxCases: 8, maxWaitingCases: 1 };
+
+  it.each(["maintainer_context", "request_repair", "replay_candidate", "check_gate", "record_review"])(
+    "a failure in %s: the attempt is finished without a second Tirion call",
+    async (tool) => {
+      await failedRun({ toolHook: failing(tool) }, limits);
+      const before = onlyCandidate();
+      expect(before.attempt).toBe(1);
+
+      expect(await resume()).toBe("completed");
+
+      expectNothingLeft(8);
+      const after = read((s) => s.candidates.get(before.candidateId)) as Candidate;
+      expect(["quality_pending", "ready_for_review"]).toContain(after.state);
+      expect(after.attempt).toBe(1);
+      expect(after.transitions.filter((t) => t.to === "editing")).toHaveLength(1);
+      expect(repairCalls(before.candidateId)).toEqual([1]);
+      expect(eventsOf("repair.proposed").filter((e) => e.candidateId === before.candidateId)).toHaveLength(1);
+    },
+  );
+
+  it.each([
+    ["with a commit", null, 1],
+    ["without a commit", "timeout", 1],
+    ["without a commit on the second attempt", "timeout", 2],
+  ] as const)("a result that was stored %s before the journal entry closed is used, not requested again", async (_, outcome, attempt) => {
+    // The step stops between the durable candidate.json and the journal entry.
+    let stops = 0;
+    const barrier = vi.spyOn(Coordinator.prototype, "barrier").mockImplementation((point, info) => {
+      if (point !== "repair-complete" || info?.["attempt"] !== attempt || stops > 0) return;
+      stops += 1;
+      throw new Error("stopped after the result was stored");
+    });
+    try {
+      await failedRun({ failFirstAttempt: attempt === 2 }, limits, (h) => {
+        if (outcome) failTirion(h, attempt, outcome);
+      });
+    } finally {
+      barrier.mockRestore();
+    }
+    expect(stops).toBe(1);
+    const before = onlyCandidate();
+    expect(before.state).toBe("editing");
+    const calls = repairCalls(before.candidateId);
+
+    expect(await resume()).toBe("completed");
+
+    expectNothingLeft(8);
+    expect(repairCalls(before.candidateId)).toEqual(calls);
+    const after = read((s) => s.candidates.get(before.candidateId)) as Candidate;
+    expect(after.attempt).toBe(attempt);
+    expect(after.state).toBe(outcome ? "needs_human" : "quality_pending");
+    if (outcome) expect(after.transitions.at(-1)?.reason).toContain(`tirion ${outcome}`);
+  });
+
+  it("a candidate that no unit owns goes to a person, and the Scout continues", async () => {
+    await failedRun({ toolHook: failing("replay_candidate") }, limits);
+    const { candidateId } = onlyCandidate();
+    const store = openRunStore(join(root, runId()));
+    store.lease.acquire({ owner: "test" });
+    store.workflows.finish(`repair:${candidateId}:1`, "succeeded", null);
+    store.lease.release();
+    store.close();
+
+    expect(await resume()).toBe("completed");
+    expectNothingLeft(8);
+    const after = read((s) => s.candidates.get(candidateId)) as Candidate;
+    expect(after.state).toBe("needs_human");
+    expect(after.transitions.at(-1)?.reason).toContain("no workflow unit owns");
+    expect(read((s) => s.findings.get(after.findingId)?.status)).toBe("needs-human");
+    expect(repairCalls(candidateId)).toEqual([1]);
   });
 });

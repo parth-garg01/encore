@@ -623,8 +623,10 @@ export function createTools(c: Coordinator): ToolMap {
         try {
           const stored = parseRecord(Candidate, readJson(join(sandboxRoot, "candidate.json")));
           const worktree = repairWorktreePath(sandboxRoot, cand.candidateId, attempt, c.deps.fixture);
-          if (stored.candidateId === cand.candidateId && stored.attempt === attempt && existsSync(worktree)) {
-            return { kind: "completed", result: { candidate: stored, worktree, error: null } };
+          // A failed repair has no worktree by design; its stored outcome is still the result of this attempt.
+          const failed = stored.state === "rejected" || stored.state === "needs_human";
+          if (stored.candidateId === cand.candidateId && stored.attempt === attempt && (failed || existsSync(worktree))) {
+            return { kind: "completed", result: { candidate: stored, worktree: failed ? null : worktree, error: null } };
           }
         } catch {
           // no durable result of this attempt

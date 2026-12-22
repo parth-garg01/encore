@@ -436,6 +436,23 @@ export class Coordinator {
       if (this.drainExpired) return;
       await this.runUnit({ key: row.workflowKey, kind: row.kind as UnitKind, input: row.input as JsonObject }, { resume: true });
     }
+    if (!this.drainExpired) this.closeUnownedCandidates();
+  }
+
+  /**
+   * The Scout waits for every open candidate. After recovery only the Maintainer can still move one, so a candidate that it
+   * would not pick up has no owner: it goes to a person instead of blocking the run.
+   */
+  private closeUnownedCandidates(): void {
+    if (!this.deps.repair) return;
+    for (const c of this.store.candidates.list()) {
+      if (c.state !== "proposed" && c.state !== "editing" && c.state !== "replaying") continue;
+      const startable = c.state === "proposed" ? c.attempt === 1 : c.state === "editing" && c.attempt === 2;
+      if (startable && !this.store.workflows.get(`repair:${c.candidateId}:${c.attempt}`)) continue;
+      const reason = `no workflow unit owns this repair, which stopped in ${c.state}`;
+      this.store.candidates.transition(c.candidateId, "needs_human", reason, c.attempt);
+      this.store.findings.update(c.findingId, { status: "needs-human" });
+    }
   }
 
   // ---------------------------------------------------------------------------------------------
