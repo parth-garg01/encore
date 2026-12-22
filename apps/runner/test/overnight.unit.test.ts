@@ -125,7 +125,7 @@ describe("overnight scheduling", { timeout: 60_000 }, () => {
     // Real elapsed time.
     expect(r.endedAt - r.startedAt).toBeGreaterThanOrEqual(DURATION_MS);
     expect(events.filter((e) => Date.parse(e.at) > r.endedAt + 5_000)).toEqual([]);
-  }, 20_000);
+  });
 
   it("closes admission only after the plan in flight at the deadline is recorded", async () => {
     // The first Scout call outlasts the whole run, so the deadline falls inside it while the other lanes are idle.
@@ -142,7 +142,7 @@ describe("overnight scheduling", { timeout: 60_000 }, () => {
     expect(actions(r.events, "plan.proposed")).toHaveLength(1);
     expectAdmissionClosedOnceAtDeadline(r.events);
     expect(r.status).toBe("completed");
-  }, 20_000);
+  });
 });
 
 describe("idle lanes between batches", () => {
