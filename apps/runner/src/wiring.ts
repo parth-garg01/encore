@@ -83,7 +83,7 @@ export async function buildDeps(opts: WiringOptions): Promise<CoordinatorDeps> {
       ...common,
       lab: real.lab,
       repair: real.repair,
-      gate: null,
+      gate: real.gate,
       report: real.report,
       fixture: false,
       resolveManifest: manifestResolver(real.resolveManifest ?? undefined),

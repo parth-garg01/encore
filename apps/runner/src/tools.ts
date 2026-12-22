@@ -18,6 +18,7 @@ import { writeFileAtomic } from "@encore/state";
 import { tool } from "@future-agi/omega-core";
 import type { JsonObject, ToolDefinition } from "@future-agi/omega-core";
 import type { Coordinator } from "./coordinator.ts";
+import { candidateSourceDir, repairWorktreePath, sourcePrefixOf } from "./deps.ts";
 import { journalKey, runJournaled } from "./journaled.ts";
 import { ordersFor } from "./seed.ts";
 
@@ -618,7 +619,7 @@ export function createTools(c: Coordinator): ToolMap {
       async () => {
         try {
           const stored = parseRecord(Candidate, readJson(join(sandboxRoot, "candidate.json")));
-          const worktree = join(sandboxRoot, "worktree");
+          const worktree = repairWorktreePath(sandboxRoot, cand.candidateId, attempt, c.deps.fixture);
           if (stored.candidateId === cand.candidateId && stored.attempt === attempt && existsSync(worktree)) {
             return { kind: "completed", result: { candidate: stored, worktree, error: null } };
           }
@@ -674,6 +675,8 @@ export function createTools(c: Coordinator): ToolMap {
     return "ok";
   });
 
+  let prefix: string | null | undefined;
+
   add("replay_candidate", repairKey, REPAIR_PROPS, async (a) => {
     const attempt = argNum(a, "attempt");
     let cand = needCandidate(a);
@@ -694,7 +697,11 @@ export function createTools(c: Coordinator): ToolMap {
       c: base,
       attempt,
       revision: "candidate" as const,
-      sourceDir: worktree,
+      sourceDir: candidateSourceDir(
+        worktree,
+        prefix === undefined ? (prefix = sourcePrefixOf(c.resolved.sourceDir)) : prefix,
+        c.deps.fixture,
+      ),
       artifactDir,
       scenario: `${base.caseId}:${cand.candidateId}`,
       phase: "replay",

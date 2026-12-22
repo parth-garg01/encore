@@ -1,5 +1,8 @@
+import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
+import { dirname, join, relative, resolve } from "node:path";
+import { Candidate, nowIso, parseRecord } from "@encore/contracts";
 import type {
-  Candidate,
   Capability,
   GateEvidence,
   LabAdapter,
@@ -10,6 +13,8 @@ import type {
   TargetManifestResolved,
 } from "@encore/contracts";
 import type { EncoreOmega } from "@encore/agents";
+import type { RepairDeps, SonarClient, SonarConfig } from "@encore/repair";
+import { defaultManifestPath } from "./manifest.ts";
 import type { ModelHooks } from "./model-hooks.ts";
 
 export type DrillPoint = "case-active" | "checkpoint" | "repair-complete" | "report" | "pr-create";
@@ -77,9 +82,14 @@ async function loadOptional(pkg: string, names: string[], capability: string, fi
 export interface LabModule {
   createCheckoutLab: (opts?: unknown) => LabAdapter;
   resolveManifest?: (path: string) => TargetManifestResolved | Promise<TargetManifestResolved>;
+  runRegressionTest?: RepairDeps["runRegressionTest"];
 }
 export interface RepairModule {
-  runRepair: (req: RepairRequest, deps?: unknown) => Promise<RepairResult>;
+  runRepair: (req: RepairRequest, deps: RepairDeps) => Promise<RepairResult>;
+}
+interface SonarModule {
+  createSonarClient: (config: SonarConfig) => SonarClient;
+  sonarConfigFromEnv: (env: NodeJS.ProcessEnv) => SonarConfig;
 }
 export type ReportModule = ReportDeps;
 
@@ -102,11 +112,104 @@ export interface RealDeps {
   lab: LabAdapter;
   resolveManifest: LabModule["resolveManifest"] | null;
   repair: CoordinatorDeps["repair"];
+  gate: CoordinatorDeps["gate"];
   report: ReportDeps | null;
 }
 
+export function gitToplevel(dir: string): string {
+  const args = ["-C", dir, "rev-parse", "--show-toplevel"];
+  return execFileSync("git", args, { encoding: "utf8", timeout: 10_000, stdio: ["ignore", "pipe", "pipe"] }).trim();
+}
+
+/** Options for `createCheckoutLab`. `sourceDir` is the target source; the lab wants the git checkout that contains it. */
+export function labOptions(env: NodeJS.ProcessEnv, sourceDir: string): { repoRoot: string; portBase: number; env: NodeJS.ProcessEnv } {
+  return { repoRoot: gitToplevel(sourceDir), portBase: Number(env.ENCORE_PORT_BASE) || 14000, env };
+}
+
+/** The coordinator sets `sandboxRoot` to `<runDir>/repairs/<candidateId>`. Anything else is refused. */
+export function runDirOf(req: Pick<RepairRequest, "sandboxRoot" | "candidateId">): string {
+  const runDir = dirname(dirname(req.sandboxRoot));
+  if (resolve(req.sandboxRoot) !== req.sandboxRoot || join(runDir, "repairs", req.candidateId) !== req.sandboxRoot)
+    throw new Error(`repair sandbox ${req.sandboxRoot} is not <runDir>/repairs/${req.candidateId}`);
+  return runDir;
+}
+
+/** The `previousFailures` text of an evidence packet, or null when there is none (or the clipped packet is not JSON). */
+function followUpOf(evidencePacket: string): string | null {
+  let failures: unknown;
+  try {
+    failures = (JSON.parse(evidencePacket) as { previousFailures?: unknown } | null)?.previousFailures;
+  } catch {
+    return null;
+  }
+  const text = Array.isArray(failures) ? failures.filter((f) => typeof f === "string").join("\n") : failures;
+  return typeof text === "string" && text !== "" ? text : null;
+}
+
+export function createRepairAdapter(opts: {
+  runRepair: RepairModule["runRepair"];
+  runRegressionTest: RepairDeps["runRegressionTest"];
+  env: NodeJS.ProcessEnv;
+}): (req: RepairRequest) => Promise<RepairResult> {
+  return async (req) => {
+    const runDir = runDirOf(req);
+    const deps: RepairDeps = { runDir, runRegressionTest: opts.runRegressionTest, env: opts.env };
+    if (req.attempt > 1) {
+      const stored: unknown = JSON.parse(readFileSync(join(req.sandboxRoot, "candidate.json"), "utf8"));
+      deps.previous = parseRecord(Candidate, stored);
+      deps.followUp = followUpOf(req.evidencePacket);
+    }
+    return opts.runRepair(req, deps);
+  };
+}
+
+/** null without a configured client, so the coordinator records the gate as "unavailable". */
+export function createGateAdapter(client: Pick<SonarClient, "configured" | "waitForGate"> | null): CoordinatorDeps["gate"] {
+  if (!client?.configured) return null;
+  return async (candidate) => {
+    const { candidateSha, branch } = candidate;
+    if (candidateSha !== null) return client.waitForGate({ sha: candidateSha, branch });
+    return {
+      status: "unavailable",
+      revision: null,
+      projectKey: null,
+      branch,
+      pullRequest: null,
+      analysisId: null,
+      url: null,
+      conditions: [],
+      issues: [],
+      checkedAt: nowIso(),
+      detail: "the candidate has no commit to check",
+    };
+  };
+}
+
+/** Where `runRepair` puts the worktree of one attempt. The fixture repair uses a plain `worktree` directory instead. */
+export function repairWorktreePath(sandboxRoot: string, candidateId: string, attempt: number, fixture: boolean): string {
+  const path = join(sandboxRoot, `${candidateId}-a${attempt}`);
+  return fixture && !existsSync(path) ? join(sandboxRoot, "worktree") : path;
+}
+
+/** Path of the target source inside its git checkout, or null when it is not in one. */
+export function sourcePrefixOf(sourceDir: string): string | null {
+  try {
+    return relative(realpathSync(gitToplevel(sourceDir)), realpathSync(sourceDir));
+  } catch {
+    return null;
+  }
+}
+
+/** The target source inside a candidate worktree. The fixture worktree is not a checkout, so it may be used as is. */
+export function candidateSourceDir(worktree: string, prefix: string | null, fixture: boolean): string {
+  const path = prefix === null ? null : join(worktree, prefix);
+  if (fixture && (path === null || !existsSync(path))) return worktree;
+  if (path === null) throw new Error("cannot locate the target source in the candidate worktree: the source is not in a git checkout");
+  return path;
+}
+
 /**
- * The real lab, repair worker and report builder.
+ * The real lab, repair worker, quality gate and report builder.
  * integration point for the lead: adjust the signatures of the other packages here and nowhere else.
  * Only the lab is mandatory; a missing repair or report package is recorded as an unavailable capability.
  */
@@ -115,11 +218,22 @@ export async function loadRealDeps(opts: { runsRoot: string; env: NodeJS.Process
   if (isUnavailable(lab)) return lab;
   const repair = await loadRepair();
   const report = await loadReport();
-  const labOptions = { runsRoot: opts.runsRoot, portBase: Number(opts.env.ENCORE_PORT_BASE) || 14000 };
+  const sonar = await loadOptional(
+    "@encore/repair",
+    ["createSonarClient", "sonarConfigFromEnv"],
+    "gate",
+    "Install the repair package; gate evidence is unavailable without it.",
+  );
+  const { createSonarClient, sonarConfigFromEnv } = sonar as unknown as SonarModule;
+  const { runRegressionTest } = lab;
   return {
-    lab: lab.createCheckoutLab(labOptions),
+    lab: lab.createCheckoutLab(labOptions(opts.env, dirname(defaultManifestPath()))),
     resolveManifest: lab.resolveManifest ?? null,
-    repair: isUnavailable(repair) ? null : (req) => repair.runRepair(req, {}),
+    repair:
+      isUnavailable(repair) || !runRegressionTest
+        ? null
+        : createRepairAdapter({ runRepair: repair.runRepair, runRegressionTest, env: opts.env }),
+    gate: isUnavailable(sonar) ? null : createGateAdapter(createSonarClient(sonarConfigFromEnv(opts.env))),
     report: isUnavailable(report) ? null : report,
   };
 }
