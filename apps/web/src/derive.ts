@@ -86,6 +86,12 @@ export function noDecisionsText(cases: readonly CaseRecord[]): string {
     : `No finding or repair is waiting for you, but ${plural(n.withoutResult, "case")} gave no valid result ${n.reasons}.`;
 }
 
+/** `CaseRecord.reason` says why the case was planned; only the move to `blocked` says why it stopped. */
+export function blockedCaseText(c: CaseRecord): string {
+  const why = c.transitions.findLast((t) => t.to === "blocked")?.reason;
+  return `Case ${c.caseId} is blocked. ${why ? `Reason: ${why}` : "No reason is recorded."}`;
+}
+
 export type RunStateText = "Live" | "Historical" | "Crashed" | "Resumed" | "Partial" | "Completed" | "Blocked";
 
 function lastInterruptionMarker(events: readonly EventRecord[]): "crashed" | "resumed" | null {
