@@ -259,10 +259,20 @@ describe("T10 queue or database temporarily unavailable", () => {
         repoRoot: REPO_ROOT,
         labRoot: root,
         portBase: PORT_BASE + 4,
+        // Always boot a private Postgres and Redis: never inherit the shared CI services.
+        env: { ...process.env, ENCORE_CI_PG_URL: "", ENCORE_CI_REDIS_URL: "" },
         caseTimeoutMs: 15_000,
         faults: {
           onEvent: async (e, ctx) => {
             if (e.action !== "worker.restarted" || broken) return;
+            // Fault injection must only target services this lab owns.
+            const ownRedisPort = PORT_BASE + 4 + 1;
+            if (target === "redis" && Number(new URL(ctx.redisUrl).port) !== ownRedisPort) {
+              throw new Error(`refusing to stop a service the lab does not own: redis at ${ctx.redisUrl} is not on port ${ownRedisPort}`);
+            }
+            if (target === "postgres" && !existsSync(join(root, "pg"))) {
+              throw new Error(`refusing to stop a service the lab does not own: no postgres cluster at ${join(root, "pg")}`);
+            }
             broken = true;
             if (target === "redis") {
               const r = new Redis(ctx.redisUrl, { maxRetriesPerRequest: 1 });
