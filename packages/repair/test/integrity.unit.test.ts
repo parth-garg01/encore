@@ -1,8 +1,9 @@
-// The committed candidate must be exactly the patch the policy checked, whatever the candidate's own test did.
+// The committed candidate must be exactly the patch the policy checked, and the replay must run on exactly that commit.
 import fs from "node:fs";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { RepairRequest } from "@encore/contracts";
+import { assertCleanCheckout } from "../src/git.ts";
 import { runRepair } from "../src/repair.ts";
 import type { RepairDeps, RepairOutcome } from "../src/repair.ts";
 import { FAKE_TIRION, gitSync, makeFixtureRepo } from "./helpers.ts";
@@ -151,13 +152,13 @@ describe("only the policy-checked patch is committed", () => {
   });
 
   it("never touches the main checkout when Tirion removes the worktree's .git file", async () => {
-    const { fx, worktree, repair } = setup();
+    const { fx, runDir, repair } = setup();
     const own = path.join(fx.sourceDir, "src/worker.ts");
     fs.appendFileSync(own, "// the user's uncommitted work\n");
     const out = await repair({ tirionExtra: 'fs.rmSync(path.join(cwd, ".git"));' });
-    expect(["rejected", "needs_human"]).toContain(out.candidate.state);
-    expect(out.candidate.candidateSha).toBeNull();
-    expect(fs.existsSync(worktree)).toBe(false);
+    // The checkout is rebuilt from the checked tree, so the candidate itself is still sound.
+    expect(out.candidate.state).toBe("replaying");
+    expectCheckedCommit(fx, runDir, out);
     expect(fs.readFileSync(own, "utf8")).toContain("the user's uncommitted work");
     expect(gitSync(fx.repoTop, ["diff", "--cached", "--name-only"])).toBe("");
   });
@@ -173,5 +174,86 @@ describe("only the policy-checked patch is committed", () => {
     expect(out.candidate.state).toBe("rejected");
     expect(out.candidate.candidateSha).toBeNull();
     expect(out.candidate.policyViolations.some((v) => v.startsWith("not-a-regular-file:"))).toBe(true);
+  });
+});
+
+describe("the replay directory is a clean checkout of the candidate commit", () => {
+  const SHADOW = "node_modules/pg/index.js";
+  const LEAVE_SHADOW = `fs.mkdirSync(path.join(src, "node_modules/pg"), { recursive: true });
+fs.writeFileSync(path.join(src, ${JSON.stringify(SHADOW)}), "module.exports = {};\\n");`;
+
+  function expectCleanCheckout(worktree: string, out: RepairOutcome): void {
+    expect(out.candidate.state).toBe("replaying");
+    expect(out.worktree).toBe(worktree);
+    expect(gitSync(worktree, ["rev-parse", "HEAD"])).toBe(out.candidate.candidateSha);
+    expect(gitSync(worktree, ["rev-parse", "--abbrev-ref", "HEAD"])).toBe(BRANCH);
+    expect(gitSync(worktree, ["status", "--porcelain", "--ignored", "--untracked-files=all"])).toBe("");
+    expect(fs.existsSync(path.join(worktree, SOURCE, "src/worker.ts"))).toBe(true);
+  }
+
+  it("drops git-ignored files left by Tirion before the test runs and before the replay", async () => {
+    const { fx, runDir, worktree, repair } = setup();
+    let seenByTest: boolean | null = null;
+    const out = await repair({
+      tirionExtra: LEAVE_SHADOW,
+      duringTest: (dir) => {
+        seenByTest = fs.existsSync(path.join(dir, SHADOW));
+      },
+    });
+    expect(seenByTest).toBe(false);
+    expect(fs.existsSync(path.join(worktree, SOURCE, SHADOW))).toBe(false);
+    expectCleanCheckout(worktree, out);
+    expectCheckedCommit(fx, runDir, out);
+  });
+
+  it("drops git-ignored files written by the candidate's test", async () => {
+    const { fx, runDir, worktree, repair } = setup();
+    const out = await repair({
+      duringTest: (dir) => {
+        fs.mkdirSync(path.join(dir, "node_modules/pg"), { recursive: true });
+        fs.writeFileSync(path.join(dir, SHADOW), "module.exports = {};\n");
+        fs.writeFileSync(path.join(dir, "test.log"), "output\n");
+      },
+    });
+    expectCleanCheckout(worktree, out);
+    expectCheckedCommit(fx, runDir, out);
+  });
+
+  it("repeats an interrupted repair from a clean state", async () => {
+    const { fx, runDir, worktree, repair } = setup();
+    // What a killed process leaves: a registered worktree on the attempt branch with a stray commit, edits and ignored files.
+    fs.mkdirSync(path.dirname(worktree), { recursive: true });
+    gitSync(fx.repoTop, ["worktree", "add", "-q", "-b", BRANCH, worktree, fx.baseSha]);
+    const src = path.join(worktree, SOURCE);
+    fs.writeFileSync(path.join(src, "src/lab-hooks.ts"), "export const hooks = null;\n");
+    gitSync(worktree, ["commit", "-q", "-a", "-m", "interrupted"]);
+    fs.writeFileSync(path.join(src, "src/half.ts"), "half an edit\n");
+    fs.mkdirSync(path.join(src, "node_modules/pg"), { recursive: true });
+    fs.writeFileSync(path.join(src, SHADOW), "module.exports = {};\n");
+
+    const out = await repair();
+    expectCleanCheckout(worktree, out);
+    expectCheckedCommit(fx, runDir, out);
+    // Reconciliation in the runner reads candidate.json and expects the worktree at the same path.
+    const stored = JSON.parse(fs.readFileSync(path.join(runDir, "repairs/cand_test0001/candidate.json"), "utf8")) as {
+      candidateSha: string;
+      state: string;
+    };
+    expect(stored).toMatchObject({ candidateSha: out.candidate.candidateSha, state: "replaying" });
+  });
+
+  it("assertCleanCheckout refuses an edited, polluted or moved checkout", async () => {
+    const { fx, worktree, repair } = setup();
+    const sha = (await repair()).candidate.candidateSha ?? "";
+    await expect(assertCleanCheckout(worktree, sha)).resolves.toBeUndefined();
+    await expect(assertCleanCheckout(worktree, fx.baseSha)).rejects.toThrow(/not at/);
+    const log = path.join(worktree, "ignored.log");
+    fs.writeFileSync(log, "x");
+    await expect(assertCleanCheckout(worktree, sha)).rejects.toThrow(/ignored\.log/);
+    fs.rmSync(log);
+    fs.appendFileSync(path.join(worktree, SOURCE, "src/worker.ts"), "// late\n");
+    await expect(assertCleanCheckout(worktree, sha)).rejects.toThrow(/worker\.ts/);
+    fs.rmSync(path.join(worktree, ".git"));
+    await expect(assertCleanCheckout(worktree, sha)).rejects.toThrow(/not a git worktree/);
   });
 });

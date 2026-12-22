@@ -171,10 +171,25 @@ export async function changedPaths(repoTop: string, from: string, to: string): P
   return r.stdout.split("\n").filter((l) => l !== "");
 }
 
+/** Make the index and files of a worktree equal `tree`. Ignored files are not touched: start from a new worktree. */
+export async function checkOutTree(gitDir: string, worktree: string, tree: string): Promise<void> {
+  await git(worktree, [...pinned(gitDir, worktree), "read-tree", "--reset", "-u", tree]);
+}
+
+/** Throw unless `worktree` is a checkout of `sha` with no modified, untracked or git-ignored file. */
+export async function assertCleanCheckout(worktree: string, sha: string): Promise<void> {
+  const gitDir = await worktreeGitDir(worktree);
+  const head = await headCommit(gitDir, worktree);
+  if (head !== sha) throw new Error(`${worktree} is at ${head}, not at ${sha}`);
+  const r = await git(worktree, [...pinned(gitDir, worktree), "status", "--porcelain", "--ignored", "--untracked-files=all"]);
+  const extra = r.stdout.split("\n").filter((l) => l !== "");
+  if (extra.length > 0) throw new Error(`${worktree} is not a clean checkout of ${sha}: ${extra.slice(0, 5).join(", ")}`);
+}
+
 /**
- * Commit exactly `tree` on `branch` with parent `startSha`, using the repository's existing identity and signing
- * configuration. Commits made in the worktree meanwhile are dropped. Returns the new HEAD SHA (`startSha` when `tree`
- * holds no change against it).
+ * Commit exactly `tree` in a new worktree of `branch` at `startSha` that already holds it (see checkOutTree), using the
+ * repository's existing identity and signing configuration. Returns the new HEAD SHA (`startSha` when `tree` holds no
+ * change against it).
  */
 export async function commitTree(
   repoTop: string,
@@ -185,22 +200,18 @@ export async function commitTree(
   message: string,
   branch: string,
 ): Promise<string> {
-  const at = pinned(gitDir, worktree);
-  // HEAD may have been switched; resetting then would move someone else's branch.
-  await git(worktree, [...at, "symbolic-ref", "HEAD", `refs/heads/${branch}`]);
-  await git(worktree, [...at, "reset", "-q", startSha]);
-  await git(worktree, [...at, "read-tree", "--reset", "-u", tree]);
   const start = await git(repoTop, ["rev-parse", "--verify", `${startSha}^{tree}`]);
   const changed = start.stdout.trim() !== tree;
   // `git commit`, not `commit-tree`: the user's signing configuration must apply.
-  if (changed) await git(worktree, [...at, "commit", "-m", message]);
+  if (changed) await git(worktree, [...pinned(gitDir, worktree), "commit", "-m", message]);
 
   // Hooks run during the commit, so check what actually landed.
   const sha = await revParse(repoTop, `refs/heads/${branch}`);
   const landed = await git(repoTop, ["rev-parse", "--verify", `${sha}^{tree}`]);
   const parents = changed ? (await git(repoTop, ["rev-list", "--parents", "-n", "1", sha])).stdout.trim() : "";
   const parentOk = changed ? parents === `${sha} ${startSha}` : sha === startSha;
-  if (landed.stdout.trim() !== tree || !parentOk || (await headCommit(gitDir, worktree)) !== sha)
+  if (landed.stdout.trim() !== tree || !parentOk)
     throw new Error("the committed candidate is not the checked tree on top of the start revision");
+  await assertCleanCheckout(worktree, sha);
   return sha;
 }
