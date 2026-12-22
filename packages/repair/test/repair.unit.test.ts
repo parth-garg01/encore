@@ -166,6 +166,52 @@ describe("runRepair", () => {
     expect(out.worktree).toBeNull();
   });
 
+  it("T16: a refusal is rejected with its outcome kept, and nothing is committed or tested", async () => {
+    const { fx, calls, request, deps, candDir } = setup();
+    const out = await runRepair(request(), deps("refusal"));
+    expect(out.tirion?.classification).toBe("refusal");
+    expect(out.candidate.state).toBe("rejected");
+    expect(out.candidate.candidateSha).toBeNull();
+    expect(out.candidate.limitations.join("\n")).toContain("Tirion refusal");
+    expect(out.worktree).toBeNull();
+    expect(calls).toEqual([]);
+    expect(fs.existsSync(path.join(candDir, "tirion-result.json"))).toBe(true);
+    expect(fs.existsSync(path.join(candDir, "candidate.json"))).toBe(true);
+    expect(gitSync(fx.repoTop, ["worktree", "list"])).not.toContain("cand_test0001");
+    expect(gitSync(fx.repoTop, ["rev-parse", "main"])).toBe(fx.baseSha);
+  });
+
+  it("T16: a Tirion timeout (exit 143) keeps the partial edit as evidence and never commits it", async () => {
+    const { fx, calls, request, deps, candDir } = setup();
+    // Tirion stand-in: half an edit, no JSON, and the exit code of a process ended by its own time limit.
+    const bin = path.join(fx.runDir, "timeout-tirion.mjs");
+    fs.writeFileSync(
+      bin,
+      `#!/usr/bin/env node
+import fs from "node:fs";
+import path from "node:path";
+const cwd = process.argv[process.argv.indexOf("-C") + 1];
+fs.appendFileSync(path.join(cwd, "examples/shop/src/worker.ts"), "// partial-edit-marker\\n");
+process.exit(143);
+`,
+      { mode: 0o755 },
+    );
+    const out = await runRepair(request(), deps("good", { tirionBin: bin }));
+    expect(out.tirion?.classification).toBe("timeout");
+    expect(out.candidate.state).toBe("rejected");
+    expect(out.candidate.candidateSha).toBeNull();
+    expect(out.worktree).toBeNull();
+    expect(calls).toEqual([]);
+    expect(fs.readFileSync(path.join(candDir, "patch.diff"), "utf8")).toContain("partial-edit-marker");
+    expect(fs.existsSync(path.join(fx.sandboxRoot, "cand_test0001-a1"))).toBe(false);
+    expect(fs.readFileSync(path.join(fx.sourceDir, "src/worker.ts"), "utf8")).not.toContain("partial-edit-marker");
+
+    // The second attempt is the last one: the same failure goes to a person.
+    const last = await runRepair(request({ attempt: 2 }), deps("good", { tirionBin: bin }));
+    expect(last.candidate.state).toBe("needs_human");
+    expect(last.retryable).toBe(false);
+  });
+
   it("a spawn failure is rejected and leaves no worktree", async () => {
     const { fx, request, deps } = setup();
     const out = await runRepair(request(), deps("good", { tirionBin: path.join(fx.sandboxRoot, "missing") }));
