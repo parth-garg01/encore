@@ -14,7 +14,20 @@ import {
   sha256,
 } from "@encore/contracts";
 import type { RepairRequest, RepairResult, RepairState } from "@encore/contracts";
-import { addDetachedWorktree, addWorktree, commitAll, diffAgainst, gitTopLevel, removeWorktree, repairBranch, resetHard } from "./git.ts";
+import {
+  addDetachedWorktree,
+  addWorktree,
+  changedPaths,
+  checkOutTree,
+  commitTree,
+  diffTrees,
+  gitTopLevel,
+  headCommit,
+  removeWorktree,
+  repairBranch,
+  snapshotTree,
+  worktreeGitDir,
+} from "./git.ts";
 import { validateDiff } from "./policy.ts";
 import type { DiffPolicyResult } from "./policy.ts";
 import { buildRepairRequestMarkdown } from "./request.ts";
@@ -160,17 +173,45 @@ export async function runRepair(req: RepairRequest, deps: RepairDeps): Promise<R
 
   const cleanupWorktree = async (): Promise<void> => {
     if (!worktreeCreated) return;
-    try {
-      await resetHard(worktreeDir, start);
-    } catch {
-      /* the worktree is removed next */
-    }
+    // No git command runs inside the worktree: without its `.git` file it would act on the main checkout.
     try {
       await removeWorktree(repoTop, worktreeDir);
     } catch {
       /* best effort */
     }
     worktreeCreated = false;
+  };
+
+  /**
+   * A new worktree at the same path that holds exactly `tree`. Rebuilding is the only way to be rid of git-ignored files
+   * (a shadowed node_modules, for example): no diff shows them, so the policy never saw them. Returns its git dir.
+   */
+  const rebuildWorktree = async (tree: string): Promise<string> => {
+    await addWorktree(repoTop, worktreeDir, branch, start);
+    const dir = await worktreeGitDir(worktreeDir);
+    await checkOutTree(dir, worktreeDir, tree);
+    return dir;
+  };
+
+  /** What differs from the checkout as it was checked (empty when nothing does). A failing check counts as a change. */
+  const checkoutChanges = async (gitDir: string, head: string, tree: string): Promise<string[]> => {
+    const changes: string[] = [];
+    try {
+      if ((await headCommit(gitDir, worktreeDir)) !== head) changes.push("HEAD");
+      const dotGit = fs.lstatSync(path.join(worktreeDir, ".git"), { throwIfNoEntry: false });
+      const sameGitDir =
+        dotGit?.isFile() === true &&
+        (await worktreeGitDir(worktreeDir).then(
+          (d) => d === gitDir,
+          () => false,
+        ));
+      if (!sameGitDir) changes.push(".git");
+      const now = await snapshotTree(gitDir, worktreeDir, req.baseSha);
+      if (now !== tree) changes.push(...(await changedPaths(repoTop, tree, now)).slice(0, 5));
+    } catch (e) {
+      changes.push(`the check failed: ${plainText(e instanceof Error ? e.message : String(e), 200)}`);
+    }
+    return changes;
   };
 
   /** Terminal failure of this attempt: rejected while attempts remain, needs_human at the budget. */
@@ -197,6 +238,7 @@ export async function runRepair(req: RepairRequest, deps: RepairDeps): Promise<R
     await addWorktree(repoTop, worktreeDir, branch, start);
     worktreeCreated = true;
     cand = { ...cand, branch };
+    let gitDir = await worktreeGitDir(worktreeDir);
 
     // --- Tirion ----------------------------------------------------------------------------------------
     tirion = await runTirion({
@@ -227,7 +269,9 @@ export async function runRepair(req: RepairRequest, deps: RepairDeps): Promise<R
     });
 
     // Whatever Tirion did, keep the actual diff as evidence (a partial diff is useful after a failure).
-    const patch = await diffAgainst(worktreeDir, req.baseSha);
+    // The policy, patch.diff and the commit all come from this one tree.
+    const checked = await snapshotTree(gitDir, worktreeDir, req.baseSha);
+    const patch = await diffTrees(repoTop, req.baseSha, checked);
     writeAtomic(path.join(evidenceDir, "patch.diff"), patch);
 
     if (tirion.classification !== "success") {
@@ -261,9 +305,12 @@ export async function runRepair(req: RepairRequest, deps: RepairDeps): Promise<R
       } else {
         // --- regression test: passes on the candidate, fails on the baseline for the business reason ----------
         const testRel = policy.regressionTests[0] ?? "";
+        gitDir = await rebuildWorktree(checked);
         const candidateRun = await deps.runRegressionTest(path.join(worktreeDir, sourcePrefix), testRel);
+        // The test had write access to the checkout; nothing it wrote may reach the commit or the baseline.
+        const changes = await checkoutChanges(gitDir, start, checked);
         let baselineRun: RegressionRunResult | null = null;
-        if (candidateRun.passed) {
+        if (changes.length === 0 && candidateRun.passed) {
           try {
             await addDetachedWorktree(repoTop, baselineDir, req.baseSha);
             for (const t of policy.regressionTests) {
@@ -297,7 +344,23 @@ export async function runRepair(req: RepairRequest, deps: RepairDeps): Promise<R
           failsOnBaseline,
         });
 
-        if (!candidateRun.passed) {
+        if (changes.length > 0) {
+          const violation = `worktree-changed: the checkout was changed during the regression test run: ${changes.join(", ")}`;
+          cand = {
+            ...cand,
+            policyViolations: [violation],
+            changedFiles: policy.files.map((f) => f.path),
+            linesChanged: policy.linesChanged,
+          };
+          await cleanupWorktree();
+          cand = advanceCandidate(cand, "rejected", violation, clock);
+          emit("repair.rejected", "blocked", {
+            candidateId: req.candidateId,
+            attempt: req.attempt,
+            reason: "worktree-changed",
+            retryable: false,
+          });
+        } else if (!candidateRun.passed) {
           await cleanupWorktree();
           retryableFailure("regression test fails on the candidate", `The regression test ${testRel} does not pass on the candidate.`);
         } else if (failsOnBaseline !== true) {
@@ -312,9 +375,15 @@ export async function runRepair(req: RepairRequest, deps: RepairDeps): Promise<R
         } else {
           // --- success: commit and hand over for the independent replay ------------------------------------
           const summaryLines = tirion.summary.split("\n").slice(0, 20).join("\n");
-          const candidateSha = await commitAll(
+          gitDir = await rebuildWorktree(checked);
+          const candidateSha = await commitTree(
+            repoTop,
             worktreeDir,
+            gitDir,
+            checked,
+            start,
             `fix(checkout): repair ${req.findingId} attempt ${req.attempt}\n\n${summaryLines}`,
+            branch,
           );
           const patchCopy = path.join(candidateDir, "patch.diff");
           writeAtomic(patchCopy, patch);
