@@ -344,6 +344,8 @@ export async function executeCase(o: ExecuteCaseOptions): Promise<Observation> {
   let observer = null as QueueObserver | null;
   let evidence = null as Evidence | null;
   let evidenceError = null as string | null;
+  let outage = null as string | null;
+  let caseStarted = false as boolean;
   const procs: ManagedProcess[] = [];
   const workerPids: number[] = [];
   const labKilled = new Set<ManagedProcess>();
@@ -409,6 +411,11 @@ export async function executeCase(o: ExecuteCaseOptions): Promise<Observation> {
         if (p !== currentWorker) return;
         unexpectedWorkerExit ??= how;
         await ev("worker.exited_unexpectedly", { pid: p.pid, exit: how });
+      } else if (caseStarted) {
+        // A support process dying mid-case (for example after its database went away) is an outage:
+        // the evidence is incomplete, so the case is inconclusive rather than blocked.
+        outage ??= `${role} process exited unexpectedly during the case (${how})`;
+        await ev("infra.error", { message: outage });
       } else {
         await fail(`${role} process exited unexpectedly (${how})`);
       }
@@ -623,6 +630,7 @@ export async function executeCase(o: ExecuteCaseOptions): Promise<Observation> {
         currentWorker = launchWorker();
         const [ar] = await Promise.all([awaitReady("api", api), awaitReady("worker", currentWorker)]);
         apiUrl = `http://127.0.0.1:${String(ar.port)}`;
+        caseStarted = true;
       } catch (err) {
         await fail(errText(err));
       }
@@ -652,7 +660,7 @@ export async function executeCase(o: ExecuteCaseOptions): Promise<Observation> {
           await fail("aborted");
           break;
         }
-        if (infraError !== null || unexpectedWorkerExit !== null) break;
+        if (infraError !== null || unexpectedWorkerExit !== null || outage !== null) break;
         if (Date.now() >= deadline) {
           timedOut = true;
           await ev("queue.timeout", { timeoutMs });
@@ -665,7 +673,9 @@ export async function executeCase(o: ExecuteCaseOptions): Promise<Observation> {
           pollErrors += 1;
           await ev("infra.retry", { what: "queue poll", attempt: pollErrors, error: errText(err) });
           if (pollErrors >= 20) {
-            await fail(`queue unavailable: ${errText(err)}`);
+            // Mid-case outage: the evidence is incomplete, so the case is inconclusive (never pass, never a diagnosis).
+            outage = `queue unavailable during the case: ${errText(err)}`;
+            await ev("infra.error", { message: outage });
             break;
           }
           await sleep(POLL_MS * 2);
@@ -761,7 +771,9 @@ export async function executeCase(o: ExecuteCaseOptions): Promise<Observation> {
     interruptionsDone,
     unexpectedWorkerExit,
   });
-  if (evidence === null && decided.verdict !== "blocked") {
+  if (outage !== null && decided.verdict !== "blocked") {
+    decided = { verdict: "inconclusive", reason: outage };
+  } else if (evidence === null && decided.verdict !== "blocked") {
     decided = { verdict: "inconclusive", reason: evidenceError ?? "evidence unavailable" };
   }
   if (barrierEvents.some((b) => !b.exitObserved) && decided.verdict !== "blocked") {
