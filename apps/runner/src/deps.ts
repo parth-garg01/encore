@@ -247,3 +247,29 @@ export async function loadReport(): Promise<ReportModule | Unavailable> {
   );
   return mod as unknown as ReportModule | Unavailable;
 }
+
+/**
+ * Path-policy check for a candidate. The repair worker reports changed files relative to the git checkout
+ * (`examples/checkout/src/orders.ts`), while the manifest's paths are relative to the target source (`src/orders.ts`).
+ * With a prefix, every file must sit inside the target source, and is then checked relative to it.
+ */
+export function pathPolicyViolations(
+  changedFiles: readonly string[],
+  prefix: string | null,
+  editablePaths: readonly string[],
+  protectedPaths: readonly string[],
+): string[] {
+  const within = (file: string, paths: readonly string[]): boolean => paths.some((p) => file === p || file.startsWith(`${p}/`));
+  const base = prefix === null || prefix === "" ? null : `${prefix.replace(/\/+$/, "")}/`;
+  const out: string[] = [];
+  for (const file of changedFiles) {
+    if (base !== null && !file.startsWith(base)) {
+      out.push(`outside the target source: ${file}`);
+      continue;
+    }
+    const rel = base === null ? file : file.slice(base.length);
+    if (!within(rel, editablePaths)) out.push(`outside editablePaths: ${file}`);
+    if (within(rel, protectedPaths)) out.push(`touches protectedPaths: ${file}`);
+  }
+  return out;
+}

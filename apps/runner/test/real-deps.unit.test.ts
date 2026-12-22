@@ -6,6 +6,7 @@ import { newCandidate } from "@encore/repair";
 import type { RepairDeps } from "@encore/repair";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
+  pathPolicyViolations,
   candidateSourceDir,
   createGateAdapter,
   createRepairAdapter,
@@ -145,5 +146,42 @@ describe("candidate worktree paths", () => {
     expect(candidateSourceDir(tmp, null, true)).toBe(tmp);
     expect(candidateSourceDir(tmp, prefix, true)).toBe(tmp);
     expect(() => candidateSourceDir(tmp, null, false)).toThrow(/not in a git checkout/);
+  });
+});
+
+describe("pathPolicyViolations (D-007)", () => {
+  const editable = ["src/worker.ts", "src/orders.ts", "test/regression"];
+  const protectedPaths = ["src/lab-hooks.ts", "provider"];
+  it("accepts checkout-relative files inside the target's editable paths", () => {
+    expect(
+      pathPolicyViolations(
+        ["examples/checkout/src/orders.ts", "examples/checkout/test/regression/x.test.ts"],
+        "examples/checkout",
+        editable,
+        protectedPaths,
+      ),
+    ).toEqual([]);
+  });
+  it("rejects files outside the target source, outside editable paths, or in protected paths", () => {
+    expect(
+      pathPolicyViolations(
+        ["package.json", "examples/checkout/src/api.ts", "examples/checkout/src/lab-hooks.ts", "examples/checkoutx/src/orders.ts"],
+        "examples/checkout",
+        editable,
+        protectedPaths,
+      ),
+    ).toEqual([
+      "outside the target source: package.json",
+      "outside editablePaths: examples/checkout/src/api.ts",
+      "outside editablePaths: examples/checkout/src/lab-hooks.ts",
+      "touches protectedPaths: examples/checkout/src/lab-hooks.ts",
+      "outside the target source: examples/checkoutx/src/orders.ts",
+    ]);
+  });
+  it("checks paths as given when there is no prefix (fixture source)", () => {
+    expect(pathPolicyViolations(["src/orders.ts", "provider/x.ts"], null, editable, protectedPaths)).toEqual([
+      "outside editablePaths: provider/x.ts",
+      "touches protectedPaths: provider/x.ts",
+    ]);
   });
 });

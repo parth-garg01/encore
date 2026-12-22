@@ -18,7 +18,7 @@ import { writeFileAtomic } from "@encore/state";
 import { tool } from "@future-agi/omega-core";
 import type { JsonObject, ToolDefinition } from "@future-agi/omega-core";
 import type { Coordinator } from "./coordinator.ts";
-import { candidateSourceDir, repairWorktreePath, sourcePrefixOf } from "./deps.ts";
+import { candidateSourceDir, pathPolicyViolations, repairWorktreePath, sourcePrefixOf } from "./deps.ts";
 import { journalKey, runJournaled } from "./journaled.ts";
 import { ordersFor } from "./seed.ts";
 
@@ -637,11 +637,11 @@ export function createTools(c: Coordinator): ToolMap {
     }
     const r = result.candidate;
     const manifest = c.resolved.manifest;
-    const within = (file: string, paths: string[]): boolean => paths.some((p) => file === p || file.startsWith(`${p}/`));
+    // The repair worker reports files relative to the git checkout; the manifest is relative to the target source.
+    const filePrefix = c.deps.fixture ? null : sourcePrefixOf(c.resolved.sourceDir);
     const violations = [
       ...r.policyViolations,
-      ...r.changedFiles.filter((f) => !within(f, manifest.editablePaths)).map((f) => `outside editablePaths: ${f}`),
-      ...r.changedFiles.filter((f) => within(f, manifest.protectedPaths)).map((f) => `touches protectedPaths: ${f}`),
+      ...pathPolicyViolations(r.changedFiles, filePrefix, manifest.editablePaths, manifest.protectedPaths),
     ];
     c.store.candidates.put({
       ...cand,
