@@ -600,6 +600,29 @@ function checkRepairs(run: LoadedRun): Check {
   return c;
 }
 
+/** Ready, with a passed gate for exactly this revision, and every execution of the attempt it is on now passed. */
+function isVerifiedRepair(run: LoadedRun, x: Candidate): boolean {
+  const files = finalFiles(run, x);
+  return (
+    x.state === "ready_for_review" &&
+    x.candidateSha !== null &&
+    x.gate?.status === "passed" &&
+    x.gate.revision === x.candidateSha &&
+    files.some((f) => f.observation.kind === "replay") &&
+    files.every((f) => f.observation.revision === "candidate" && f.observation.verdict === "pass")
+  );
+}
+
+/** Judges the report total from the replay files. Older report code leaves out repairs that needed a second attempt. */
+export function compareVerifiedRepairs(run: LoadedRun, total: number): { problems: string[]; warnings: string[] } {
+  const verified = run.snapshot.candidates.filter((x) => isVerifiedRepair(run, x));
+  if (total === verified.length) return { problems: [], warnings: [] };
+  const firstTry = verified.filter((x) => x.verification.every((v) => v.verdict === "pass")).length;
+  return total === firstTry
+    ? { problems: [], warnings: [`${verified.length - firstTry} repair(s) that passed after a failed attempt are not counted in verifiedRepairs`] }
+    : { problems: [`report total verifiedRepairs is ${total}, the records give ${verified.length}`], warnings: [] };
+}
+
 function checkReport(run: LoadedRun): Check {
   const c = new Check("report");
   const { snapshot, runDir } = run;
@@ -633,12 +656,9 @@ function checkReport(run: LoadedRun): Check {
     t.casesReproduced + t.casesPassed + t.casesInconclusive + t.casesBlocked === t.casesFinished && t.casesFinished === t.casesPlanned,
     `the case totals do not add up: ${t.casesFinished} of ${t.casesPlanned} finished`,
   );
-  // checkRepairs has already tied each of these to its revision, replay and quality result.
-  const ready = snapshot.candidates.filter((x) => x.state === "ready_for_review" && x.gate?.status === "passed");
-  const firstTry = ready.filter((x) => x.verification.every((v) => v.verdict === "pass")).length;
-  c.ok(t.verifiedRepairs === firstTry, `report total verifiedRepairs is ${t.verifiedRepairs}, the records give ${firstTry}`);
-  if (firstTry < ready.length)
-    c.warn(`${ready.length - firstTry} repair(s) that passed after a failed attempt are not counted in verifiedRepairs`);
+  const repairs = compareVerifiedRepairs(run, t.verifiedRepairs);
+  c.problems.push(...repairs.problems);
+  c.warnings.push(...repairs.warnings);
   c.ok(!expected.partial, "the report is partial");
   c.ok(
     expected.endedAt !== null && expected.activeIntervalMs === ms(expected.endedAt) - ms(expected.startedAt),

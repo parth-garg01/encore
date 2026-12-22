@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { verifyRun } from "../../../../scripts/evidence/checks.ts";
+import { compareVerifiedRepairs, verifyRun } from "../../../../scripts/evidence/checks.ts";
 import type { VerifyOptions, VerifyResult } from "../../../../scripts/evidence/checks.ts";
 import { loadRun } from "../../../../scripts/evidence/load.ts";
 import { BASE_SHA, NOW, coverTracks, editDb, editRows, editText, writeSyntheticRun } from "./synthetic-run.ts";
@@ -131,16 +131,32 @@ describe("differences that are warnings", () => {
     expect(text(r)).toMatch(/3 ms earlier than the event before it \(clock step\)/);
   });
 
-  it("points out a second-attempt repair that the report does not count", () => {
+  it("accepts a report that counts a second-attempt repair, and warns about one that does not", () => {
     const dir = copy();
     editRows(dir, "candidates", (x) => {
       const [passed] = x.verification as object[];
       Object.assign(x, { verification: [{ ...passed, verdict: "fail" }, passed] });
     });
     coverTracks(dir);
+    // The whole run verifies with either version of the report code.
     const r = verify(dir);
     expect(failed(r), text(r)).toEqual([]);
-    expect(text(r)).toMatch(/1 repair\(s\) that passed after a failed attempt are not counted/);
+    const run = loadRun(dir);
+    expect(compareVerifiedRepairs(run, 1)).toEqual({ problems: [], warnings: [] });
+    expect(compareVerifiedRepairs(run, 0)).toMatchObject({ problems: [], warnings: [expect.stringMatching(/1 repair\(s\) that passed after/)] });
+    expect(compareVerifiedRepairs(run, 2).problems).toEqual(["report total verifiedRepairs is 2, the records give 1"]);
+  });
+
+  it("does not accept a missing first-attempt repair as an old count", () => {
+    expect(compareVerifiedRepairs(loadRun(copy()), 0).problems).toEqual(["report total verifiedRepairs is 0, the records give 1"]);
+  });
+
+  it("does not count a repair with a failed replay or a gate for another revision", () => {
+    const failing = build({ durationMin: 30, run: { profile: "smoke" }, replays: [{}, { dir: "extra", replay: "fail" }] });
+    expect(compareVerifiedRepairs(loadRun(failing), 1).problems).toHaveLength(1);
+    const stale = copy();
+    editRows(stale, "candidates", (x) => void Object.assign(x.gate as object, { revision: BASE_SHA }));
+    expect(compareVerifiedRepairs(loadRun(stale), 1).problems).toHaveLength(1);
   });
 });
 
