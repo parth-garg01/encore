@@ -1,6 +1,6 @@
 import { HOOK_DESCRIPTIONS, finalVerification } from "@encore/contracts";
 import type { Candidate, Finding, GateEvidence, ReportRecord } from "@encore/contracts";
-import { isVerified } from "./build.ts";
+import { isVerified, noFindingsText } from "./build.ts";
 
 export const LINKS = {
   event: "https://www.wemakedevs.org/hackathons/nightshift",
@@ -170,8 +170,7 @@ function buildDoc(report: ReportRecord): Doc {
     },
   ];
 
-  const broke: Block[] =
-    report.findings.length === 0 ? [{ t: "p", c: ["No defects were found."] }] : report.findings.flatMap(findingBlocks);
+  const broke: Block[] = report.findings.length === 0 ? [{ t: "p", c: [noFindingsText(t)] }] : report.findings.flatMap(findingBlocks);
   const repaired: Block[] =
     report.candidates.length === 0 ? [{ t: "p", c: ["No repairs were attempted."] }] : report.candidates.flatMap(candidateBlocks);
 
