@@ -28,7 +28,7 @@ The installer was also easy to trust. It works at user level, needs no admin rig
 
 **Sandbox limits for integration work.** Tirion could not start Postgres or Redis in its sandbox, and Chromium was blocked too. We ran every integration and browser test outside Tirion. A documented way to allow named local services would have let it check much more of its own work.
 
-**Quota and stream failures.** Tirion shared our Claude plan with the other agents. Work stopped on the plan limit at about 18:40 and 21:00 IST on 21 December, and a product repair hit it the next day. That is our plan's limit, not a Tirion fault. The error did give the reset time, which was useful. Three other sessions ended with a "provider stream failed" error.
+**Quota and stream failures.** Tirion shared our Claude plan with the other agents. Work stopped on the plan limit at about 18:40 and 21:00 IST on 21 December, and a product repair hit it the next day. That is our plan's limit, not a Tirion fault. The error did give the reset time, which was useful. Three other Tirion runs, across two sessions, ended with a "provider stream failed" error.
 
 ### What we missed
 
@@ -52,7 +52,7 @@ We used Omega 1.9.0 to run three roles, Scout, Examiner and Maintainer, as check
 
 Checkpoint and resume held up under a hard kill. Before building on it, we killed a small workflow with SIGKILL during a tool step and resumed it in a new process. The finished model step was not called again, and the run succeeded.
 
-The same thing works in the product. In our recovery test, Scout is not asked again for a plan it already made. We killed Encore at four points on the real lab, and each resumed run passed all 9 checks. Those drills used our fixed-rule `policy` model, so they test recovery rather than model quality.
+The same thing works in the product. In our recovery test, Scout is not asked again for a plan it already made. We killed Encore at four points on the real lab, and the resumed runs passed all 9 checks. One drill had to be repeated because we committed during it and Encore refused the changed source. Those drills used our fixed-rule `policy` model, so they test recovery rather than model quality.
 
 The `workflow.checkpointed` event let us store checkpoints in our own format. `ModelProvider` let us add three things around model calls without changing Omega: a budget, a time limit and strict output checks.
 
