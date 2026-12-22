@@ -1,0 +1,81 @@
+# Sponsor feedback
+
+**Draft. This has not been submitted to anyone.** It covers what happened while building Encore on 21 and 22 December 2026. The incidents come from the build diary, the three handoffs, the defect register, the lead's run notes and saved run results.
+
+## Sonar: Tirion
+
+We used Tirion 0.5.0.983 in two ways. It wrote much of Encore, and Encore calls it to repair the app under test. Both used the `claude_code` profile with `claude-sonnet-5-5`.
+
+### What worked
+
+The headless mode was good enough to build a product on. `--format result-json` gave us an exit classification, a session ID and an error we could act on, so Encore could treat a permission stop differently from a success.
+
+Resuming a session worked well. Several build sessions stopped halfway, and we continued them with the same ID and kept the work. The state package stopped on quota after 310 seconds, then finished in a 75-second follow-up.
+
+The repairs were real. In `run_20261222T101217Z_2a4673`, two of three attempts produced a small patch with a regression test that failed on the original code and passed on the patch. Both then passed our independent replay. They changed 57 and 70 lines and took 56 and 42 seconds.
+
+`fail-on-ask` did what it says. Tirion never went ahead with something it had not been allowed to do, and we never loosened that mode.
+
+The installer was also easy to trust. It works at user level, needs no admin rights and checks the developer signature.
+
+### What broke or slowed us down
+
+**Provider profile flag.** Passing the profile as a CLI flag failed with "Build Provider profile ... not defined in the admitted settings". Setting `TIRION_BUILD_PROVIDER_PROFILE` worked. It would help if the flag accepted built-in profiles, or if the error named the variable.
+
+**Permission stops late in a task.** Several sessions wrote all their files, then ended as `permission_fail` because of a check at the end, such as a compound shell command or a background server. In unattended use, that turns nearly finished work into a failure. In one repair test, the patch was correct but Tirion then tried a shell command to prove the original failure, so we had to reject the result. It happened again in our main run: the third repair stopped after 23 seconds. We changed our prompt to say that our controller runs the tests. That helped but did not remove the problem.
+
+**`.env.example` treated as a secret.** Two sessions stopped when they tried to read it. The file holds only placeholders. Being careful here is reasonable, but it surprised us twice.
+
+**Sandbox limits for integration work.** Tirion could not start Postgres or Redis in its sandbox, and Chromium was blocked too. We ran every integration and browser test outside Tirion. A documented way to allow named local services would have let it check much more of its own work.
+
+**Quota and stream failures.** Tirion shared our Claude plan with the other agents. Work stopped on the plan limit at about 18:40 and 21:00 IST on 21 December, and a product repair hit it the next day. That is our plan's limit, not a Tirion fault. The error did give the reset time, which was useful. Three other sessions ended with a "provider stream failed" error.
+
+### What we missed
+
+- A way to list the permissions a task will need before it starts, or a dry check of the prompt against the current permissions.
+- A result that separates "the edits are complete, a later command was refused" from "the task failed".
+- An example of running Tirion from another program, covering result fields, exit codes and safe retries together.
+
+## Sonar: SonarQube Cloud
+
+**We cannot give useful product feedback yet.** We had no token or project during the work described here, so no analysis has run. The CI scan step was skipped each time, and our gate lookup has been tested only against HTTP test doubles.
+
+What we can say is about our own design. Encore needs a gate result tied to one exact commit, because a passing `main` says nothing about a repair on another branch. Our repair branches are local and are not pushed, so we still need to work out how a candidate gets analysed.
+
+`PENDING: setup experience, analysis time, issues found, whether candidate branches could be analysed on our plan, and the project link.`
+
+## Future AGI: Omega
+
+We used Omega 1.9.0 to run three roles, Scout, Examiner and Maintainer, as checkpointed workflows.
+
+### What worked
+
+Checkpoint and resume held up under a hard kill. Before building on it, we killed a small workflow with SIGKILL during a tool step and resumed it in a new process. The finished model step was not called again, and the run succeeded.
+
+The same thing works in the product. In our recovery test, Scout is not asked again for a plan it already made. We killed Encore at four points on the real lab, and each resumed run passed all 9 checks. Those drills used our fixed-rule `policy` model, so they test recovery rather than model quality.
+
+The `workflow.checkpointed` event let us store checkpoints in our own format. `ModelProvider` let us add three things around model calls without changing Omega: a budget, a time limit and strict output checks.
+
+Omega also warned us about a real risk. `OMEGA_WORKFLOW_TOOL_JOURNAL_ABSENT` told us that tool steps had no journal, and that shaped our design.
+
+### What broke or slowed us down
+
+**An interrupted tool step runs again on resume.** This is reasonable, but it matters a great deal when the tool charges a card, edits code or opens a pull request. We built our own journal to record each action before it starts and reconcile it after a crash. The warning was good. A full example of a safe journal beside the resume guide would have saved us work.
+
+**`agent()` and `agent.spec`.** The workflow runner's `agents` list needs `agent.spec`, not the value returned by `agent()`. It is easy to pass the wrong one.
+
+**Using a Claude plan.** We had no API keys, and Omega's supported route is to run the user's own `claude` program. We found that by reading Omega's source, then wrote a custom provider that uses the same arguments. A ready-made provider for `AgentWorkflowRunner`, or a documented example, would help.
+
+### What we missed
+
+- A tested example of a side effect that survives a crash, including the case where the result is unknown.
+- A clear list of which steps are reused and which run again on resume.
+- A crash-test helper. We wrote our own to kill the process at a chosen step.
+
+`PENDING: anything learned about Omega from the six-hour run.`
+
+## Before submitting
+
+- Fill in or remove each `PENDING` item.
+- Check the sponsor forms for required questions and length limits.
+- Get the owner's approval. Nothing here should be sent automatically.
