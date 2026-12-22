@@ -2,12 +2,16 @@
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { EventRecord } from "@encore/contracts";
 import type { ModelProvider } from "@future-agi/omega-core";
 import { PausedOperationError, createRun, journalKey, runJournaled, startRun } from "../src/index.ts";
 import { H2_SINGLE, makeHarness, scriptedScout } from "./helpers/harness.ts";
 import type { HarnessOptions } from "./helpers/harness.ts";
+
+// Each test runs a whole coordinator pipeline (several Omega workflows and fixture lab runs), which takes
+// 1-4 s alone and longer when vitest runs files in parallel; 5 s is too tight for that.
+vi.setConfig({ testTimeout: 30_000 });
 
 let root = "";
 beforeEach(() => {

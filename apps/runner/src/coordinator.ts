@@ -485,6 +485,8 @@ export class Coordinator {
 
   private noteAdmission(): void {
     if (this.admissionNoted || this.admissionOpen()) return;
+    // A Scout admitted before the close still proposes its plan; the event must come after it.
+    if ([...this.active.keys()].some((key) => key.startsWith("scout:"))) return;
     this.admissionNoted = true;
     this.emit({
       actor: "controller",
@@ -711,6 +713,8 @@ export class Coordinator {
       if (this.resumed) await this.recoverUnits();
       await Promise.all([this.lane(() => this.scoutStep()), this.lane(() => this.examinerStep()), this.lane(() => this.maintainerStep())]);
       if (this.fatal) throw this.fatal;
+      // When the drain expired under a running Scout, its lane exited without noting the close.
+      this.noteAdmission();
       if (this.drainExpired) {
         for (const w of this.store.workflows.list({ status: "running" }))
           this.store.workflows.finish(w.workflowKey, "paused", { reason: "drain grace expired" });
