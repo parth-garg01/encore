@@ -15,9 +15,51 @@ export interface GuardedProviderConfig {
   budget: CallBudget;
   timeoutMs: number;
   onEvent?: (event: AgentEvent) => void;
+  /** Wait for `ms`, resolving early when `signal` aborts. Defaults to a real timer; tests inject a fake. */
+  sleep?: (ms: number, signal?: AbortSignal) => Promise<void>;
+  /** Delay before transient retry number `retry` (1 = first retry). Defaults to 2 s, 6 s, 15 s with jitter, capped at 30 s. */
+  backoffMs?: (retry: number) => number;
 }
 
-const MAX_ATTEMPTS = 2;
+/** Total attempts for a transient provider failure (network, 5xx, overloaded, timeout). */
+const MAX_TRANSIENT_ATTEMPTS = 4;
+/** Total attempts for invalid model output. */
+const MAX_INVALID_ATTEMPTS = 2;
+const BACKOFF_SCHEDULE_MS = [2000, 6000, 15000];
+const BACKOFF_CAP_MS = 30_000;
+
+/** Default backoff: the schedule with +-20% jitter, never above the cap. */
+export function defaultBackoffMs(retry: number): number {
+  const base = BACKOFF_SCHEDULE_MS[Math.min(Math.max(retry, 1), BACKOFF_SCHEDULE_MS.length) - 1] ?? BACKOFF_CAP_MS;
+  const jittered = base * (0.8 + Math.random() * 0.4);
+  return Math.min(BACKOFF_CAP_MS, Math.round(jittered));
+}
+
+function defaultSleep(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise<void>((resolve) => {
+    if (signal?.aborted) {
+      resolve();
+      return;
+    }
+    const onAbort = (): void => {
+      clearTimeout(timer);
+      resolve();
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
+}
+
+/** A usage or rate limit that will not clear within a retry window (minutes to hours). */
+const QUOTA_PATTERN = /usage limit|quota|rate[ _-]?limit|limit reached|\bresets?\b|credit balance|billing/i;
+
+/** Classify a failed model call. Provider and network failures, timeouts, 5xx and 529 are transient; limits are quota. */
+export function classifyCallFailure(message: string): "transient" | "quota" {
+  return QUOTA_PATTERN.test(message) ? "quota" : "transient";
+}
 
 /**
  * Every role call goes through here. The model gets a bounded number of tries under the call budget; its output must
@@ -60,9 +102,12 @@ async function decide(
 
   if (config.inner === null) return policy(null, 0);
 
+  const sleep = config.sleep ?? defaultSleep;
+  const backoffMs = config.backoffMs ?? defaultBackoffMs;
+  const failures = { transient: 0, invalid: 0 };
   let modelCalls = 0;
-  let reason = "invalid-output";
-  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
+  let reason: string;
+  for (let attempt = 1; ; attempt += 1) {
     if (request.signal?.aborted) throw new ModelCallError("aborted");
     if (!config.budget.tryConsume()) {
       reason = "budget-exhausted";
@@ -75,16 +120,33 @@ async function decide(
     } catch (err) {
       if (request.signal?.aborted) throw new ModelCallError("aborted", { cause: err });
       const message = err instanceof Error ? err.message : String(err);
-      reason = message === "timeout" ? "timeout" : `call-failed: ${message.slice(0, 300)}`;
+      const kind = classifyCallFailure(message);
+      const detail = message.slice(0, 300);
+      if (kind === "quota") {
+        emit({ kind: "model.failed", role, attempt, reason: `quota: ${detail}` });
+        reason = "quota";
+        break;
+      }
+      failures.transient += 1;
+      reason = `transient: ${detail}`;
       emit({ kind: "model.failed", role, attempt, reason });
+      if (failures.transient >= MAX_TRANSIENT_ATTEMPTS) break;
+      // Do not wait for a retry the budget cannot pay for.
+      if (config.budget.remaining() <= 0) {
+        reason = "budget-exhausted";
+        break;
+      }
+      await sleep(backoffMs(failures.transient), request.signal);
       continue;
     }
     const parsed = parseDecision(role, text);
     if (parsed.ok) {
       return { decidedBy: "model", decision: parsed.decision, fallbackReason: null, modelCalls };
     }
+    failures.invalid += 1;
     reason = "invalid-output";
     emit({ kind: "model.invalid", role, attempt, reason: parsed.error });
+    if (failures.invalid >= MAX_INVALID_ATTEMPTS) break;
   }
   emit({ kind: "model.fallback", role, reason });
   return policy(reason, modelCalls);

@@ -2,6 +2,7 @@ import type { ScoutDecision } from "@encore/contracts";
 import type { ModelRequest } from "@future-agi/omega-core";
 import { describe, expect, it } from "vitest";
 import { ModelCallError, buildRolePrompt, createGuardedProvider, parseEnvelope, policyScout } from "../src/index.ts";
+import { defaultBackoffMs } from "../src/providers/guarded.ts";
 import type { AgentEvent, ScoutContext } from "../src/index.ts";
 import { budgetOf, scriptedProvider } from "./helpers.ts";
 
@@ -32,9 +33,21 @@ const validText = JSON.stringify(valid);
 async function run(answers: (string | Error)[], budget = 10, timeoutMs = 5000) {
   const inner = scriptedProvider(answers);
   const events: AgentEvent[] = [];
-  const guarded = createGuardedProvider({ id: "g", inner, budget: budgetOf(budget), timeoutMs, onEvent: (e) => events.push(e) });
+  const delays: number[] = [];
+  const guarded = createGuardedProvider({
+    id: "g",
+    inner,
+    budget: budgetOf(budget),
+    timeoutMs,
+    onEvent: (e) => events.push(e),
+    sleep: (ms) => {
+      delays.push(ms);
+      return Promise.resolve();
+    },
+    backoffMs: (retry) => retry * 100,
+  });
   const res = await guarded.generate(request());
-  return { inner, events, envelope: parseEnvelope("scout", res.content) };
+  return { inner, events, delays, envelope: parseEnvelope("scout", res.content) };
 }
 
 describe("guarded provider", () => {
@@ -80,23 +93,136 @@ describe("guarded provider", () => {
     expect(envelope).toMatchObject({ decidedBy: "policy", fallbackReason: "budget-exhausted", modelCalls: 1 });
   });
 
-  it("falls back with call-failed when the inner provider throws", async () => {
+  it("falls back with a transient reason when the inner provider keeps throwing", async () => {
     const { events, envelope } = await run([new ModelCallError("claude exited with code 1")]);
     expect(envelope.decidedBy).toBe("policy");
-    expect(envelope.fallbackReason).toMatch(/^call-failed: claude exited with code 1/);
+    expect(envelope.fallbackReason).toMatch(/^transient: claude exited with code 1/);
     expect(events.some((e) => e.kind === "model.failed")).toBe(true);
     expect(events.at(-1)?.kind).toBe("model.fallback");
   });
 
-  it("falls back with timeout when the inner provider hangs", async () => {
+  it("falls back as transient when the inner provider hangs", async () => {
     const hanging = {
       id: "hang",
       supports: ["text" as const],
       generate: () => new Promise<never>(() => {}),
     };
-    const guarded = createGuardedProvider({ id: "g", inner: hanging, budget: budgetOf(5), timeoutMs: 30 });
+    const guarded = createGuardedProvider({
+      id: "g",
+      inner: hanging,
+      budget: budgetOf(5),
+      timeoutMs: 30,
+      sleep: () => Promise.resolve(),
+    });
     const res = await guarded.generate(request());
-    expect(parseEnvelope("scout", res.content)).toMatchObject({ decidedBy: "policy", fallbackReason: "timeout", modelCalls: 2 });
+    expect(parseEnvelope("scout", res.content)).toMatchObject({
+      decidedBy: "policy",
+      fallbackReason: "transient: timeout",
+      modelCalls: 4,
+    });
+  });
+
+  it("retries a transient error with backoff and returns the model decision", async () => {
+    const boom = new ModelCallError("API error 529 overloaded");
+    const { inner, events, delays, envelope } = await run([boom, boom, validText]);
+    expect(envelope).toMatchObject({ decidedBy: "model", fallbackReason: null, modelCalls: 3 });
+    expect(inner.calls).toHaveLength(3);
+    expect(delays).toEqual([100, 200]);
+    expect(events.map((e) => e.kind)).toEqual(["model.failed", "model.failed"]);
+    expect(events.every((e) => e.reason.startsWith("transient: "))).toBe(true);
+  });
+
+  it("falls back after four transient errors", async () => {
+    const { inner, events, delays, envelope } = await run([new ModelCallError("ECONNRESET: connection lost")]);
+    expect(inner.calls).toHaveLength(4);
+    expect(delays).toEqual([100, 200, 300]);
+    expect(envelope).toMatchObject({ decidedBy: "policy", modelCalls: 4 });
+    expect(envelope.fallbackReason).toMatch(/transient/);
+    expect(events.map((e) => e.kind)).toEqual(["model.failed", "model.failed", "model.failed", "model.failed", "model.fallback"]);
+  });
+
+  it("falls back at once on a quota error", async () => {
+    const { inner, events, delays, envelope } = await run([
+      new ModelCallError("claude reported an error: Claude usage limit reached. Your limit resets at 9pm"),
+    ]);
+    expect(inner.calls).toHaveLength(1);
+    expect(delays).toEqual([]);
+    expect(envelope).toMatchObject({ decidedBy: "policy", fallbackReason: "quota", modelCalls: 1 });
+    expect(events.map((e) => e.kind)).toEqual(["model.failed", "model.fallback"]);
+    expect(events[0]?.reason).toMatch(/^quota: /);
+  });
+
+  it("does not sleep between invalid-output attempts", async () => {
+    const { inner, delays, envelope } = await run(["nope", "still nope", validText]);
+    expect(inner.calls).toHaveLength(2);
+    expect(delays).toEqual([]);
+    expect(envelope).toMatchObject({ decidedBy: "policy", fallbackReason: "invalid-output", modelCalls: 2 });
+  });
+
+  it("counts every transient attempt against the budget and stops retrying when it runs out", async () => {
+    const { inner, delays, envelope } = await run([new ModelCallError("503 service unavailable")], 2);
+    expect(inner.calls).toHaveLength(2);
+    expect(delays).toEqual([100]);
+    expect(envelope).toMatchObject({ decidedBy: "policy", fallbackReason: "budget-exhausted", modelCalls: 2 });
+  });
+
+  it("never sleeps past an abort signal", async () => {
+    const controller = new AbortController();
+    const inner = scriptedProvider([new ModelCallError("503 service unavailable"), validText]);
+    const guarded = createGuardedProvider({
+      id: "g",
+      inner,
+      budget: budgetOf(10),
+      timeoutMs: 1000,
+      sleep: (_ms, signal) => {
+        controller.abort();
+        expect(signal).toBe(controller.signal);
+        return Promise.resolve();
+      },
+    });
+    await expect(guarded.generate(request("scout", controller.signal))).rejects.toThrow(/aborted/);
+    expect(inner.calls).toHaveLength(1);
+  });
+
+  it("the default sleep returns early on abort", async () => {
+    const controller = new AbortController();
+    const inner = scriptedProvider([new ModelCallError("503 service unavailable"), validText]);
+    const guarded = createGuardedProvider({ id: "g", inner, budget: budgetOf(10), timeoutMs: 1000, backoffMs: () => 60_000 });
+    const pending = guarded.generate(request("scout", controller.signal));
+    setTimeout(() => controller.abort(), 20);
+    await expect(pending).rejects.toThrow(/aborted/);
+  });
+
+  it("the default backoff follows the schedule with jitter and a 30 s cap", () => {
+    for (const [retry, base] of [
+      [1, 2000],
+      [2, 6000],
+      [3, 15000],
+      [9, 15000],
+    ] as const) {
+      const ms = defaultBackoffMs(retry);
+      expect(ms).toBeGreaterThanOrEqual(base * 0.8 - 1);
+      expect(ms).toBeLessThanOrEqual(Math.min(30_000, base * 1.2 + 1));
+    }
+  });
+
+  it("never retries or sleeps for the policy profile", async () => {
+    const delays: number[] = [];
+    const budget = budgetOf(5);
+    const guarded = createGuardedProvider({
+      id: "g",
+      inner: null,
+      budget,
+      timeoutMs: 1000,
+      sleep: (ms) => {
+        delays.push(ms);
+        return Promise.resolve();
+      },
+    });
+    const res = await guarded.generate(request());
+    expect(parseEnvelope("scout", res.content)).toMatchObject({ decidedBy: "policy", fallbackReason: null, modelCalls: 0 });
+    expect(delays).toEqual([]);
+    expect(budget.used).toBe(0);
   });
 
   it("rejects model JSON with an unknown key such as command", async () => {
