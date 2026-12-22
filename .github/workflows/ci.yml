@@ -41,9 +41,12 @@ jobs:
           key: redis-8.12.2-${{ runner.os }}-${{ runner.arch }}
       - name: Provide private lab binaries (Postgres from the runner image, Redis 8.12.2 built from source)
         run: |
-          echo "ENCORE_PG_BIN=$(ls -d /usr/lib/postgresql/*/bin | sort -V | tail -1)" >> "$GITHUB_ENV"
+          PGBIN="$(ls -d /usr/lib/postgresql/*/bin | sort -V | tail -1)"
+          test -x "$PGBIN/initdb" || { echo "initdb not found under /usr/lib/postgresql"; exit 1; }
+          export ENCORE_PG_BIN="$PGBIN"
+          echo "ENCORE_PG_BIN=$PGBIN" >> "$GITHUB_ENV"
           if [ ! -x .encore/cache/redis-binaries/8.12.2/redis-server ]; then
-            REDISMS_VERSION=8.12.2 node ops/bootstrap.ts --build-redis --json > /tmp/bootstrap.json
+            REDISMS_VERSION=8.12.2 node ops/bootstrap.ts --build-redis --json > /tmp/bootstrap.json || { cat /tmp/bootstrap.json; exit 1; }
             mkdir -p .encore/cache/redis-binaries/8.12.2
             cp "$(node -e 'const r=require("/tmp/bootstrap.json").find(x=>x.name==="redis");if(!r||!r.ok)process.exit(1);console.log(r.path)')" .encore/cache/redis-binaries/8.12.2/redis-server
           fi
