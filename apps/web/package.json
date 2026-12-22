@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "build": "tsc -p tsconfig.json --noEmit && vite build",
-    "dev": "vite"
+    "dev": "vite",
+    "test:unit": "vitest run"
   },
   "dependencies": {
     "@encore/contracts": "0.1.0",
