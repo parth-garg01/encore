@@ -1,7 +1,10 @@
 // The committed candidate must be exactly the patch the policy checked, and the replay must run on exactly that commit.
 import fs from "node:fs";
 import path from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+// Each test drives real git worktrees and child processes; 5 s is too tight under parallel load (D-027).
+vi.setConfig({ testTimeout: 20_000 });
 import type { RepairRequest } from "@encore/contracts";
 import { assertCleanCheckout } from "../src/git.ts";
 import { runRepair } from "../src/repair.ts";
