@@ -9,3 +9,4 @@ export * from "./pending-store.ts";
 export * from "./sonar.ts";
 export * from "./pr.ts";
 export * from "./review-package.ts";
+export * from "./verdict.ts";
