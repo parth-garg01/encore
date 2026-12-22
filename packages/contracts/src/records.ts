@@ -250,7 +250,13 @@ export const Candidate = Meta.extend({
     failsOnBaseline: z.boolean().nullable(),
     passesOnCandidate: z.boolean().nullable(),
   }),
-  verification: z.array(z.object({ caseId: CaseId, verdict: z.enum(["pass", "fail", "inconclusive", "blocked"]) })),
+  verification: z.array(
+    z.object({
+      caseId: CaseId,
+      attempt: z.number().int().min(1).max(2).optional(),
+      verdict: z.enum(["pass", "fail", "inconclusive", "blocked"]),
+    }),
+  ),
   gate: GateEvidence.nullable(),
   gateHistory: z.array(GateEvidence).default([]),
   prUrl: z.string().nullable(),
@@ -258,6 +264,21 @@ export const Candidate = Meta.extend({
   recommendedAction: z.string().max(500).nullable(),
 });
 export type Candidate = z.infer<typeof Candidate>;
+
+/**
+ * The replay verdicts of the attempt the candidate is on now; earlier entries are history. Records from before entries
+ * had an attempt number hold one entry per attempt, in order. An empty result means the attempt was not replayed.
+ */
+export function finalVerification(c: Pick<Candidate, "attempt" | "verification">): Candidate["verification"] {
+  if (c.verification.some((v) => v.attempt !== undefined)) return c.verification.filter((v) => v.attempt === c.attempt);
+  return c.verification.slice(c.attempt - 1, c.attempt);
+}
+
+/** True when the current attempt was replayed and every one of its replays passed. */
+export function finalReplayPassed(c: Pick<Candidate, "attempt" | "verification">): boolean {
+  const final = finalVerification(c);
+  return final.length > 0 && final.every((v) => v.verdict === "pass");
+}
 
 // ---------------------------------------------------------------------------
 // Event (append-only stream, one monotonically increasing sequence per run)

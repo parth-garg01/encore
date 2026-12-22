@@ -3,7 +3,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { ATTRIBUTION } from "@encore/contracts";
-import type { ReportRecord, RunSnapshot } from "@encore/contracts";
+import type { Candidate, CaseRecord, ReportRecord, RunSnapshot } from "@encore/contracts";
 import {
   buildReport,
   businessTotals,
@@ -22,8 +22,10 @@ import {
   emptySnapshot,
   fixtureSnapshot,
   makeCandidate,
+  makeCase,
   makeFinding,
   makeGate,
+  makeObservation,
   partialSnapshot,
 } from "./fixtures.ts";
 
@@ -53,9 +55,9 @@ describe("totals", () => {
     const r = buildReport(emptySnapshot());
     expect(Object.values(r.totals).every((v) => v === 0)).toBe(true);
     expect(r.headline).toBe("No cases ran in this run, so there is nothing to report yet.");
-    expect(renderMarkdown(r)).toContain("No defects were found.");
+    expect(renderMarkdown(r)).toContain("No cases ran, so nothing was checked.");
     expect(renderMarkdown(r)).toContain("No repairs were attempted.");
-    expect(renderHtml(r)).toContain("No defects were found.");
+    expect(renderHtml(r)).toContain("No cases ran, so nothing was checked.");
     expect(r.nextActions).toEqual(["No action needed."]);
   });
 
@@ -74,6 +76,51 @@ describe("totals", () => {
     expect(r.partial).toBe(false);
     expect(r.qualifying).toBe(true);
     expect(r.at).toBe(r.endedAt);
+  });
+
+  describe("cases without a valid result (D-016)", () => {
+    const reportOf = (...phases: CaseRecord["phase"][]) =>
+      buildReport({ ...allClearSnapshot(), observations: [], cases: phases.map((phase, i) => makeCase(i + 1, phase)) });
+    const formats = (r: ReportRecord) => [renderJson(r), renderMarkdown(r), renderHtml(r)];
+
+    it.each([
+      ["blocked", ["blocked", "blocked"], "2 of 2 planned cases, but none gave a valid result (2 blocked, 0 inconclusive)"],
+      [
+        "blocked and inconclusive",
+        ["blocked", "inconclusive"],
+        "2 of 2 planned cases, but none gave a valid result (1 blocked, 1 inconclusive)",
+      ],
+    ] as const)("a run with only %s cases never claims there are no defects", (_name, phases, text) => {
+      const r = reportOf(...phases);
+      expect(r.headline).toBe(`Encore finished ${text}, so this run cannot rule out defects.`);
+      expect(r.nextActions).toEqual(["Find out why 2 cases gave no valid result, then run them again."]);
+      for (const out of formats(r)) {
+        expect(out).toContain(r.headline);
+        expect(out).not.toMatch(/no defects/i);
+      }
+      for (const out of [renderMarkdown(r), renderHtml(r)])
+        expect(out).toContain("No case gave a valid result, so defects cannot be ruled out.");
+    });
+
+    it("limits the claim to the cases that passed", () => {
+      const r = reportOf("passed", "passed", "blocked", "exercising");
+      expect(r.headline).toBe(
+        "Encore finished 3 of 4 planned cases; 2 gave a valid result and showed no defects (1 blocked, 0 inconclusive).",
+      );
+      for (const out of [renderMarkdown(r), renderHtml(r)])
+        expect(out).toContain("No defects were found in the 2 cases that gave a valid result. 1 case gave none.");
+    });
+
+    it("makes no claim before the first case finishes", () => {
+      const r = reportOf("exercising");
+      expect(r.headline).toBe("Encore finished 0 of 1 planned cases, so there is no result yet.");
+      for (const out of formats(r)) expect(out).not.toMatch(/no defects/i);
+    });
+
+    it("does not say no defects when attempts failed without a finding", () => {
+      const r = buildReport({ ...allClearSnapshot(), observations: [makeObservation(1, "fail")] });
+      for (const out of formats(r)) expect(out).not.toMatch(/no defects/i);
+    });
   });
 
   it("defect run: arithmetic, failed attempts counted apart from distinct findings", () => {
@@ -122,6 +169,77 @@ describe("totals", () => {
       c.state === "ready_for_review" ? { ...c, verification: [{ caseId: "case_0001", verdict: "fail" as const }] } : c,
     );
     expect(buildReport(s2).totals.verifiedRepairs).toBe(0);
+  });
+
+  it.each([
+    ["with attempt numbers", { attempt: 1 }, { attempt: 2 }],
+    ["in an old record", {}, {}],
+  ])("counts a repair that passes on its second attempt and shows the failed one, %s (D-024)", (_name, first, second) => {
+    const s = defectSnapshot();
+    const verification = [
+      { caseId: "case_0001", ...first, verdict: "fail" as const },
+      { caseId: "case_0001", ...second, verdict: "pass" as const },
+    ];
+    s.candidates = s.candidates.map((c) => (c.state === "ready_for_review" ? { ...c, attempt: 2, verification } : c));
+    const r = buildReport(s);
+    expect(r.totals.verifiedRepairs).toBe(1);
+    expect(r.headline).toContain("1 repair is ready for review.");
+    for (const text of [renderMarkdown(r), renderHtml(r)]) {
+      expect(text).toContain("(verified)");
+      expect(text.replaceAll("\\", "")).toContain("Verification: case_0001 pass · earlier attempts: attempt 1: case_0001 fail");
+    }
+  });
+
+  it("does not count a repair when only its first attempt passed or a final replay failed (D-024)", () => {
+    const s = defectSnapshot();
+    const total = (...verification: Candidate["verification"]) => {
+      const candidates = s.candidates.map((c) => (c.state === "ready_for_review" ? { ...c, attempt: 2, verification } : c));
+      return buildReport({ ...s, candidates }).totals.verifiedRepairs;
+    };
+    expect(total({ caseId: "case_0001", attempt: 1, verdict: "pass" })).toBe(0);
+    expect(total({ caseId: "case_0001", attempt: 2, verdict: "pass" }, { caseId: "case_0002", attempt: 2, verdict: "inconclusive" })).toBe(
+      0,
+    );
+  });
+
+  it("shortens long text in the next actions and keeps it in full elsewhere (D-023)", () => {
+    const s = defectSnapshot();
+    const long = (label: string, n = 500) => `${label} `.padEnd(n, "x");
+    const limitation = long("limitation");
+    const violation = long("violation", 900);
+    s.candidates = [
+      ...s.candidates.map((c) => (c.state === "rejected" ? { ...c, limitations: [limitation] } : { ...c, branch: long("branch", 700) })),
+      makeCandidate("cand_20261221T132000Z_eeee03", "fnd_20261221T120500Z_aaaa01", {
+        state: "needs_human",
+        policyViolations: [violation],
+      }),
+    ];
+    s.capabilities = [{ name: long("capability", 300), status: "unavailable", detail: "d", fix: long("fix") }];
+    const r = buildReport(s);
+    for (const start of [
+      "Inspect rejected repair cand_20261221T131000Z_dddd02: limitation x",
+      "Inspect rejected repair cand_20261221T132000Z_eeee03: violation x",
+      "Enable capability x",
+      "Review candidate",
+    ]) {
+      const action = r.nextActions.find((a) => a.startsWith(start));
+      expect(action?.length, start).toBeLessThanOrEqual(500);
+      expect(action, start).toMatch(/\.\.\.$/);
+    }
+    for (const out of [renderJson(r), renderMarkdown(r), renderHtml(r)])
+      for (const full of [limitation, violation, long("fix"), long("branch", 700)]) expect(out).toContain(full);
+  });
+
+  it("never cuts a shortened action inside a character (D-023)", () => {
+    for (const pad of [0, 1]) {
+      const s = defectSnapshot();
+      s.candidates = s.candidates.map((c) =>
+        c.state === "rejected" ? { ...c, limitations: ["x".repeat(pad) + "\u{1F4B3}".repeat(249)] } : c,
+      );
+      const action = buildReport(s).nextActions.find((a) => a.startsWith("Inspect")) ?? "";
+      expect(action).toMatch(/\.\.\.$/);
+      expect(action.isWellFormed()).toBe(true);
+    }
   });
 
   it("next actions for the defect run", () => {
