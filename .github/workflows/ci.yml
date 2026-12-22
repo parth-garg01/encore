@@ -48,7 +48,7 @@ jobs:
           if [ ! -x .encore/cache/redis-binaries/8.12.2/redis-server ]; then
             REDISMS_VERSION=8.12.2 node ops/bootstrap.ts --build-redis --json > /tmp/bootstrap.json || { cat /tmp/bootstrap.json; exit 1; }
             mkdir -p .encore/cache/redis-binaries/8.12.2
-            cp "$(node -e 'const r=require("/tmp/bootstrap.json").find(x=>x.name==="redis");if(!r||!r.ok)process.exit(1);console.log(r.path)')" .encore/cache/redis-binaries/8.12.2/redis-server
+            cp "$(node -e 'const t=require("fs").readFileSync("/tmp/bootstrap.json","utf8");const i=t.lastIndexOf("\n[\n");const r=JSON.parse(i<0?t:t.slice(i+1)).find(x=>x.name==="redis");if(!r||!r.ok)process.exit(1);console.log(r.path)')" .encore/cache/redis-binaries/8.12.2/redis-server
           fi
           echo "ENCORE_REDIS_BIN=$PWD/.encore/cache/redis-binaries/8.12.2/redis-server" >> "$GITHUB_ENV"
       - name: Check lab prerequisites
