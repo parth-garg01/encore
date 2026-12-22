@@ -64,7 +64,9 @@ describe("recovery drills", () => {
 
     readStore(runDir, (store) => {
       const candidate = store.candidates.get(candidateId);
-      expect(candidate?.verification.map((v) => v.verdict)).toEqual(["pass"]);
+      const verification = candidate?.verification ?? [];
+      expect(verification.length).toBeGreaterThanOrEqual(2);
+      expect(verification.every((v) => v.attempt === 1 && v.verdict === "pass")).toBe(true);
       expect(candidate?.state).toBe("quality_pending");
       const reconciled = store.events
         .after(0, 100_000)

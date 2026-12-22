@@ -65,9 +65,12 @@ describe("coordinator with the policy model and fixture dependencies", () => {
     const baseline = obs.filter((o) => o.revision === "baseline");
     expect(baseline.filter((o) => o.kind === "control")).toHaveLength(1);
     expect(baseline.filter((o) => o.kind === "exercise").map((o) => o.attempt)).toEqual([1, 2, 3]);
-    // The candidate is verified separately: the same failing recipe (replay) plus a no-fault control, both on the candidate revision.
-    const onCandidate = obs.filter((o) => o.revision === "candidate");
-    expect(onCandidate.map((o) => o.kind).sort()).toEqual(["control", "replay"]);
+    // The candidate is verified separately: the failing recipe and new inputs, each as a replay plus a no-fault control.
+    const own = store.candidates
+      .list()
+      .find((x) => x.findingId === store.findings.list().find((f) => f.caseId === first.caseId)?.findingId);
+    const onCandidate = obs.filter((o) => o.revision === "candidate" && o.sourceSha === own?.candidateSha);
+    expect(onCandidate.map((o) => o.kind).sort()).toEqual(["control", "control", "replay", "replay"]);
     expect(onCandidate.every((o) => o.verdict === "pass")).toBe(true);
     const executions = readFileSync(join(r.runDir, "cases", first.caseId, "executions.jsonl"), "utf8")
       .trim()
@@ -94,7 +97,8 @@ describe("coordinator with the policy model and fixture dependencies", () => {
       expect(cand.state).toBe("quality_pending");
       expect(cand.gate?.status).toBe("unverified");
       expect(cand.recommendedAction).toContain("unverified");
-      expect(cand.verification.map((v) => v.verdict)).toEqual(["pass"]);
+      expect(cand.verification.length).toBeGreaterThanOrEqual(2);
+      expect(cand.verification.every((v) => v.attempt === 1 && v.verdict === "pass")).toBe(true);
     }
     expect(findings.every((f) => f.status === "repair-proposed")).toBe(true);
     expect(candidates.map((c) => c.state)).not.toContain("ready_for_review");
@@ -214,7 +218,7 @@ describe("coordinator with the policy model and fixture dependencies", () => {
     expect(r.repairCalls.map((q) => q.attempt)).toEqual([1, 2]);
     expect(cand?.state).toBe("ready_for_review");
     expect(cand?.attempt).toBe(2);
-    expect(cand?.verification.map((v) => v.verdict)).toEqual(["fail", "pass"]);
+    expect(cand?.verification.map((v) => `${v.attempt} ${v.verdict}`)).toEqual(["1 fail", "1 fail", "2 pass", "2 pass"]);
   });
 
   it("records the candidate SHA, not the baseline SHA, on candidate replays and their controls", async () => {
@@ -226,7 +230,11 @@ describe("coordinator with the policy model and fixture dependencies", () => {
     const shas = actions(r.store.events.after(0, 100_000), "repair.completed").map((e) => e.detail["candidateSha"]);
     expect(new Set(shas).size).toBe(2);
     expect(shas).not.toContain(baseSha);
-    const expected = shas.flatMap((sha, i) => [`replay ${i + 1} ${String(sha)}`, `control ${i + 1} ${String(sha)}`]).sort();
+    // Two replay cases per attempt (new inputs and the original), each with a control.
+    const expected = shas
+      .flatMap((sha, i) => [`replay ${i + 1} ${String(sha)}`, `control ${i + 1} ${String(sha)}`])
+      .flatMap((line) => [line, line])
+      .sort();
 
     const passedToLab = runCase.mock.calls
       .map(([input]) => input)
