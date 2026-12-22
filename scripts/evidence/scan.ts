@@ -78,6 +78,9 @@ function git(key: string): string {
   }
 }
 
+/** Shared machine accounts, such as `runner` on GitHub. They name nobody, and the words are common in the evidence. */
+const GENERIC_ACCOUNTS = new Set(["runner", "root", "user", "admin", "ubuntu", "node"]);
+
 /** What must never be published from this machine. Values stay in memory. */
 export function localPrivateTerms(env: NodeJS.ProcessEnv, envFiles: string[], extraIdentity: string[] = []): PrivateTerms {
   const secrets = new Set<string>();
@@ -87,6 +90,8 @@ export function localPrivateTerms(env: NodeJS.ProcessEnv, envFiles: string[], ex
   collect(env);
   for (const file of envFiles) if (existsSync(file)) collect(parseEnv(readFileSync(file, "utf8")) as Record<string, string>);
   const host = hostname();
-  const identity = [userInfo().username, basename(homedir()), host, host.split(".")[0] ?? "", git("user.name"), git("user.email"), ...extraIdentity];
+  // Only account names can be generic. Paths of these accounts are still caught by the path rule.
+  const accounts = [userInfo().username, basename(homedir())].filter((name) => !GENERIC_ACCOUNTS.has(name.toLowerCase()));
+  const identity = [...accounts, host, host.split(".")[0] ?? "", git("user.name"), git("user.email"), ...extraIdentity];
   return { identity: [...new Set(identity.filter(Boolean))], secrets: [...secrets] };
 }
