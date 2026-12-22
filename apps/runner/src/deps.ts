@@ -98,6 +98,32 @@ export async function loadRepair(): Promise<RepairModule | Unavailable> {
   return mod as unknown as RepairModule | Unavailable;
 }
 
+export interface RealDeps {
+  lab: LabAdapter;
+  resolveManifest: LabModule["resolveManifest"] | null;
+  repair: CoordinatorDeps["repair"];
+  report: ReportDeps | null;
+}
+
+/**
+ * The real lab, repair worker and report builder.
+ * integration point for the lead: adjust the signatures of the other packages here and nowhere else.
+ * Only the lab is mandatory; a missing repair or report package is recorded as an unavailable capability.
+ */
+export async function loadRealDeps(opts: { runsRoot: string; env: NodeJS.ProcessEnv }): Promise<RealDeps | Unavailable> {
+  const lab = await loadLab();
+  if (isUnavailable(lab)) return lab;
+  const repair = await loadRepair();
+  const report = await loadReport();
+  const labOptions = { runsRoot: opts.runsRoot, portBase: Number(opts.env.ENCORE_PORT_BASE) || 14000 };
+  return {
+    lab: lab.createCheckoutLab(labOptions),
+    resolveManifest: lab.resolveManifest ?? null,
+    repair: isUnavailable(repair) ? null : (req) => repair.runRepair(req, {}),
+    report: isUnavailable(report) ? null : report,
+  };
+}
+
 export async function loadReport(): Promise<ReportModule | Unavailable> {
   const mod = await loadOptional(
     "@encore/report",
