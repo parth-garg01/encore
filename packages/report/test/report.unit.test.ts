@@ -217,6 +217,29 @@ describe.each(SNAPSHOTS)("rendering: %s", (_name, make) => {
     expect(businessTotals(report)).toEqual(json.totals);
   });
 
+  it("T23: evidence paths and digests in md and html equal the JSON evidence exactly", () => {
+    const json = JSON.parse(renderJson(report)) as ReportRecord;
+    expect(json.evidence.length).toBeGreaterThan(0);
+    const expected = json.evidence.map((e) => [e.label, e.path, e.digest ?? "none"]);
+    const mdRows = md
+      .split("\n")
+      .filter((line) => line.startsWith("| "))
+      .map((line) =>
+        line
+          .split("|")
+          .slice(1, -1)
+          .map((cell) => cell.trim().replace(/`|\\(?=[^\w\s])|\\(?=_)/g, "")),
+      )
+      .filter((cells) => cells.length === 3)
+      .slice(-expected.length);
+    const htmlRows = [...html.matchAll(/<tr>(.*?)<\/tr>/gs)]
+      .map((row) => [...(row[1] ?? "").matchAll(/<td[^>]*>(.*?)<\/td>/gs)].map((cell) => (cell[1] ?? "").replace(/<[^>]+>/g, "")))
+      .filter((cells) => cells.length === 3)
+      .slice(-expected.length);
+    expect(mdRows).toEqual(expected);
+    expect(htmlRows).toEqual(expected);
+  });
+
   it("sections appear in order in md and html", () => {
     let last = -1;
     for (const title of SECTION_TITLES) {
