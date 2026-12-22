@@ -1,5 +1,6 @@
 import { execFile } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { redact } from "@encore/contracts";
 
@@ -13,6 +14,8 @@ export interface GitOptions {
   /** Return non-zero exits instead of throwing. Spawn errors, timeouts and buffer overflows always throw. */
   allowFail?: boolean;
   timeoutMs?: number;
+  /** Added to the process environment. */
+  env?: Record<string, string>;
 }
 
 const MAX_BUFFER = 32 * 1024 * 1024;
@@ -23,7 +26,13 @@ export function git(cwd: string, args: string[], opts: GitOptions = {}): Promise
     execFile(
       "git",
       args,
-      { cwd, maxBuffer: MAX_BUFFER, timeout: opts.timeoutMs, encoding: "utf8", env: { ...process.env, GIT_TERMINAL_PROMPT: "0" } },
+      {
+        cwd,
+        maxBuffer: MAX_BUFFER,
+        timeout: opts.timeoutMs,
+        encoding: "utf8",
+        env: { ...process.env, ...opts.env, GIT_TERMINAL_PROMPT: "0" },
+      },
       (err, stdout, stderr) => {
         const out = String(stdout ?? "");
         const errText = String(stderr ?? "");
@@ -90,6 +99,9 @@ export async function addDetachedWorktree(repoTop: string, dir: string, sha: str
 }
 
 export async function removeWorktree(repoTop: string, dir: string): Promise<void> {
+  // A locked registration survives both `remove --force` and `prune`.
+  await git(repoTop, ["worktree", "unlock", dir], { allowFail: true });
+  // `remove` refuses a worktree whose `.git` file is gone; deleting the directory and pruning covers that.
   await git(repoTop, ["worktree", "remove", "--force", dir], { allowFail: true });
   fs.rmSync(dir, { recursive: true, force: true });
   await git(repoTop, ["worktree", "prune"], { allowFail: true });
@@ -100,38 +112,95 @@ export async function deleteBranch(repoTop: string, branch: string): Promise<voi
 }
 
 /**
- * Full patch of the working tree against `baseSha`, including new untracked files and binary changes.
- * `git add -N` (intent-to-add) records new paths in the index without staging their content, so they show up in `git diff`.
+ * The per-worktree git dir. Read it while the worktree is known good and pass it explicitly afterwards: without its
+ * `.git` file, a git command run in the worktree silently acts on the repository that contains the directory.
  */
-export async function diffAgainst(cwd: string, baseSha: string): Promise<string> {
-  await git(cwd, ["add", "-N", "."]);
-  const r = await git(cwd, [
+export async function worktreeGitDir(cwd: string): Promise<string> {
+  const top = await gitTopLevel(cwd);
+  if (fs.realpathSync(top) !== fs.realpathSync(cwd)) throw new Error(`${cwd} is not a git worktree of its own (top level: ${top})`);
+  const r = await git(cwd, ["rev-parse", "--absolute-git-dir"]);
+  return r.stdout.trim();
+}
+
+function pinned(gitDir: string, worktree: string): string[] {
+  return [`--git-dir=${gitDir}`, `--work-tree=${worktree}`];
+}
+
+export async function headCommit(gitDir: string, worktree: string): Promise<string> {
+  const r = await git(worktree, [...pinned(gitDir, worktree), "rev-parse", "--verify", "HEAD^{commit}"]);
+  return r.stdout.trim();
+}
+
+/**
+ * Write the working tree as a tree object and return its SHA. A private index starting from `baseSha` makes the result
+ * independent of what is staged or flagged (assume-unchanged) in the worktree's own index.
+ */
+export async function snapshotTree(gitDir: string, worktree: string, baseSha: string): Promise<string> {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "encore-index-"));
+  try {
+    const opts = { env: { GIT_INDEX_FILE: path.join(tmp, "index") } };
+    await git(worktree, [...pinned(gitDir, worktree), "read-tree", baseSha], opts);
+    await git(worktree, [...pinned(gitDir, worktree), "add", "-A"], opts);
+    const r = await git(worktree, [...pinned(gitDir, worktree), "write-tree"], opts);
+    return r.stdout.trim();
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
+/** Full patch from `baseSha` to `tree`, including new files and binary changes. */
+export async function diffTrees(repoTop: string, baseSha: string, tree: string): Promise<string> {
+  const r = await git(repoTop, [
     "-c",
     "core.quotepath=off",
     "diff",
     "--binary",
     "--no-color",
     "--no-ext-diff",
+    "--no-textconv",
     "--src-prefix=a/",
     "--dst-prefix=b/",
     baseSha,
+    tree,
   ]);
   return r.stdout;
 }
 
-/** Discard every change (tracked and untracked, keeping node_modules) and return to `sha`. */
-export async function resetHard(cwd: string, sha: string): Promise<void> {
-  await git(cwd, ["reset", "--hard", sha]);
-  await git(cwd, ["clean", "-fdx", "-e", "node_modules"]);
+export async function changedPaths(repoTop: string, from: string, to: string): Promise<string[]> {
+  const r = await git(repoTop, ["-c", "core.quotepath=off", "diff", "--name-only", "--no-renames", from, to]);
+  return r.stdout.split("\n").filter((l) => l !== "");
 }
 
 /**
- * Stage everything and commit with the repository's existing identity and signing configuration.
- * Returns the new HEAD SHA (the current HEAD when there was nothing to commit).
+ * Commit exactly `tree` on `branch` with parent `startSha`, using the repository's existing identity and signing
+ * configuration. Commits made in the worktree meanwhile are dropped. Returns the new HEAD SHA (`startSha` when `tree`
+ * holds no change against it).
  */
-export async function commitAll(cwd: string, message: string): Promise<string> {
-  await git(cwd, ["add", "-A"]);
-  const staged = await git(cwd, ["diff", "--cached", "--quiet"], { allowFail: true });
-  if (staged.code !== 0) await git(cwd, ["commit", "-m", message]);
-  return revParse(cwd, "HEAD");
+export async function commitTree(
+  repoTop: string,
+  worktree: string,
+  gitDir: string,
+  tree: string,
+  startSha: string,
+  message: string,
+  branch: string,
+): Promise<string> {
+  const at = pinned(gitDir, worktree);
+  // HEAD may have been switched; resetting then would move someone else's branch.
+  await git(worktree, [...at, "symbolic-ref", "HEAD", `refs/heads/${branch}`]);
+  await git(worktree, [...at, "reset", "-q", startSha]);
+  await git(worktree, [...at, "read-tree", "--reset", "-u", tree]);
+  const start = await git(repoTop, ["rev-parse", "--verify", `${startSha}^{tree}`]);
+  const changed = start.stdout.trim() !== tree;
+  // `git commit`, not `commit-tree`: the user's signing configuration must apply.
+  if (changed) await git(worktree, [...at, "commit", "-m", message]);
+
+  // Hooks run during the commit, so check what actually landed.
+  const sha = await revParse(repoTop, `refs/heads/${branch}`);
+  const landed = await git(repoTop, ["rev-parse", "--verify", `${sha}^{tree}`]);
+  const parents = changed ? (await git(repoTop, ["rev-list", "--parents", "-n", "1", sha])).stdout.trim() : "";
+  const parentOk = changed ? parents === `${sha} ${startSha}` : sha === startSha;
+  if (landed.stdout.trim() !== tree || !parentOk || (await headCommit(gitDir, worktree)) !== sha)
+    throw new Error("the committed candidate is not the checked tree on top of the start revision");
+  return sha;
 }
