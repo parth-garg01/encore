@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { EventRecord } from "@encore/contracts";
 import type { ModelProvider } from "@future-agi/omega-core";
-import { PausedOperationError, createRun, journalKey, runJournaled, startRun } from "../src/index.ts";
+import { PausedOperationError, createRun, journalKey, resumeRun, runJournaled, startRun } from "../src/index.ts";
 import { H2_SINGLE, makeHarness, scriptedScout } from "./helpers/harness.ts";
 import type { HarnessOptions } from "./helpers/harness.ts";
 
@@ -217,6 +217,49 @@ describe("coordinator with the policy model and fixture dependencies", () => {
     expect(cand?.verification.map((v) => v.verdict)).toEqual(["fail", "pass"]);
   });
 
+  it("records the candidate SHA, not the baseline SHA, on candidate replays and their controls", async () => {
+    const h = makeHarness({ failFirstAttempt: true, gate: "passed", scripted: scriptedScout(H2_SINGLE) });
+    const runCase = vi.spyOn(h.lab, "runCase");
+    const r = await startRun({ profile: "smoke", seed: 42, deps: h.deps, runsRoot: root, env: {}, limits: { maxCases: 1 } });
+    const baseSha = r.store.runs.get()?.baseSha;
+    // One SHA per repair attempt; both attempts are replayed.
+    const shas = actions(r.store.events.after(0, 100_000), "repair.completed").map((e) => e.detail["candidateSha"]);
+    expect(new Set(shas).size).toBe(2);
+    expect(shas).not.toContain(baseSha);
+    const expected = shas.flatMap((sha, i) => [`replay ${i + 1} ${String(sha)}`, `control ${i + 1} ${String(sha)}`]).sort();
+
+    const passedToLab = runCase.mock.calls
+      .map(([input]) => input)
+      .filter((input) => input.caseRecord.revision === "candidate")
+      .map((input) => `${input.kind} ${input.caseRecord.attempt} ${input.caseRecord.sourceSha}`);
+    expect(passedToLab.sort()).toEqual(expected);
+
+    const observations = r.store.observations.list();
+    const recorded = observations.filter((o) => o.revision === "candidate").map((o) => `${o.kind} ${o.attempt} ${o.sourceSha}`);
+    expect(recorded.sort()).toEqual(expected);
+    expect(observations.filter((o) => o.revision === "baseline").every((o) => o.sourceSha === baseSha)).toBe(true);
+  });
+
+  it("does not replay a candidate that has no commit: it goes to needs_human", async () => {
+    const h = makeHarness({ scripted: scriptedScout(H2_SINGLE) });
+    const repair = h.deps.repair;
+    if (!repair) throw new Error("no repair");
+    h.deps.repair = async (req) => {
+      const result = await repair(req);
+      return { ...result, candidate: { ...result.candidate, candidateSha: null } };
+    };
+    const runCase = vi.spyOn(h.lab, "runCase");
+    const r = await startRun({ profile: "smoke", seed: 42, deps: h.deps, runsRoot: root, env: {}, limits: { maxCases: 1 } });
+
+    expect(r.status).toBe("completed");
+    const cand = r.store.candidates.list()[0];
+    expect(cand?.state).toBe("needs_human");
+    expect(cand?.transitions.at(-1)?.reason).toBe("candidate has no commit to replay");
+    expect(r.store.findings.list()[0]?.status).toBe("needs-human");
+    expect(runCase.mock.calls.filter(([input]) => input.caseRecord.revision === "candidate")).toHaveLength(0);
+    expect(r.store.observations.list().filter((o) => o.revision === "candidate")).toHaveLength(0);
+  });
+
   it("skips repair with an explicit event when the repair capability is missing", async () => {
     const r = await run({ repair: false });
     expect(r.store.candidates.list()).toHaveLength(0);
@@ -280,6 +323,87 @@ describe("model budget and guarded fallback", () => {
     expect(fallback[0]?.detail["reason"]).toBe("invalid-output");
     expect(actions(r.events, "plan.proposed")[0]?.detail["decidedBy"]).toBe("policy");
     expect(r.status).toBe("completed");
+  });
+});
+
+describe("qualifying follows who actually decided", () => {
+  const ANSWERS: Record<string, Record<string, unknown>> = {
+    scout: H2_SINGLE,
+    examiner: { summary: "charged twice", minimizeTo: [], suspectedCause: "no idempotency key", businessImpact: "double charge" },
+    maintainer: {
+      strategy: "provider-idempotency-key",
+      rationale: "reuse one key per order",
+      filesToTouch: ["src/worker.ts"],
+      regressionTestIdea: "deliver twice",
+      risks: [],
+    },
+  };
+
+  /** Answers every role validly, except that the first `invalid` calls of `badRole` return garbage. */
+  function scriptedRoles(calls: string[], badRole?: string, invalid = 0): ModelProvider {
+    let left = invalid;
+    return {
+      id: "scripted-roles",
+      supports: ["text"],
+      async generate(request) {
+        const role = request.agent?.id ?? "unknown";
+        calls.push(role);
+        if (role === badRole && left > 0) {
+          left -= 1;
+          return { content: "this is not json" };
+        }
+        return { content: JSON.stringify(ANSWERS[role]) };
+      },
+    };
+  }
+
+  const reportJson = (runDir: string): { qualifying: boolean } =>
+    JSON.parse(readFileSync(join(runDir, "report.json"), "utf8")) as { qualifying: boolean };
+
+  it.each(["scout", "examiner", "maintainer"])("disqualifies the run once when a %s decision falls back to policy", async (role) => {
+    // Two invalid answers exhaust the guard's retry, so exactly one decision is made by the policy.
+    const r = await run({ startQualifying: true, scripted: scriptedRoles([], role, 2) }, { maxCases: 2 });
+    expect(actions(r.events, "run.started")[0]?.detail["qualifying"]).toBe(true);
+    expect(r.status).toBe("completed");
+    expect(r.store.runs.get()?.qualifying).toBe(false);
+    expect(r.store.snapshot().run.qualifying).toBe(false);
+    expect(reportJson(r.runDir).qualifying).toBe(false);
+    const disqualified = actions(r.events, "run.disqualified");
+    expect(disqualified).toHaveLength(1);
+    expect(disqualified[0]).toMatchObject({
+      status: "info",
+      detail: { reason: "policy fallback", role, fallbackReason: "invalid-output" },
+    });
+  });
+
+  it("emits run.disqualified only once when every later decision also falls back", async () => {
+    const r = await run({ startQualifying: true, scripted: scriptedScout(H2_SINGLE) }, { maxCases: 3 });
+    expect(r.store.runs.get()?.qualifying).toBe(false);
+    expect(actions(r.events, "run.disqualified")).toHaveLength(1);
+  });
+
+  it("stays qualifying when the model made every decision", async () => {
+    const calls: string[] = [];
+    const r = await run({ startQualifying: true, scripted: scriptedRoles(calls) }, { maxCases: 2 });
+    expect(r.status).toBe("completed");
+    expect(new Set(calls)).toEqual(new Set(["scout", "examiner", "maintainer"]));
+    expect(actions(r.events, "model.fallback")).toHaveLength(0);
+    expect(r.store.runs.get()?.qualifying).toBe(true);
+    expect(reportJson(r.runDir).qualifying).toBe(true);
+    expect(actions(r.events, "run.disqualified")).toHaveLength(0);
+  });
+
+  it("keeps a disqualified run disqualified on resume", async () => {
+    const h = makeHarness({ startQualifying: true, scripted: scriptedRoles([]) });
+    const created = await createRun({ profile: "smoke", seed: 42, deps: h.deps, runsRoot: root, env: {}, limits: { maxCases: 1 } });
+    created.coordinator.noteDecision("scout", "policy", "timeout");
+    created.store.lease.release();
+    created.store.close();
+    const resumed = await resumeRun({ runId: created.runId, deps: h.deps, runsRoot: root, env: {} });
+    expect(resumed.status).toBe("completed");
+    expect(resumed.store.runs.get()?.qualifying).toBe(false);
+    expect(reportJson(resumed.runDir).qualifying).toBe(false);
+    expect(actions(resumed.store.events.after(0, 100_000), "run.disqualified")).toHaveLength(1);
   });
 });
 

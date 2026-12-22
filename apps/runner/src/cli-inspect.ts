@@ -2,6 +2,7 @@
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { TERMINAL_REPAIR_STATES } from "@encore/contracts";
 import type { Candidate, Finding, Observation, TargetManifestResolved } from "@encore/contracts";
 import { openRunStore, writeFileAtomic } from "@encore/state";
 import type { RunStore } from "@encore/state";
@@ -103,8 +104,17 @@ export async function replayCommand(flags: Flags): Promise<number> {
       let sourceDir = manifest.sourceDir;
       let candidateId: string | null = null;
       let findingId: string | null = null;
+      let sourceSha = record.sourceSha;
       if (revision === "candidate") {
         const found = candidateFor(store, caseId);
+        const { candidateSha, state } = found.candidate;
+        if (candidateSha === null) {
+          const reason = "candidate has no commit to replay";
+          if (!TERMINAL_REPAIR_STATES.includes(state))
+            store.candidates.transition(found.candidate.candidateId, "needs_human", reason, found.candidate.attempt);
+          throw new SourceMismatchError(reason);
+        }
+        sourceSha = candidateSha;
         sourceDir = found.worktree;
         candidateId = found.candidate.candidateId;
         findingId = found.finding.findingId;
@@ -122,7 +132,7 @@ export async function replayCommand(flags: Flags): Promise<number> {
           store.counters.incr("labExecutions");
           return await lab.runCase({
             runId,
-            caseRecord: { ...record, attempt, revision, candidateId: candidateId ?? record.candidateId },
+            caseRecord: { ...record, attempt, revision, sourceSha, candidateId: candidateId ?? record.candidateId },
             kind: "replay",
             sourceDir,
             artifactDir,

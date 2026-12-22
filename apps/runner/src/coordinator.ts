@@ -13,6 +13,7 @@ import type {
   TargetManifestResolved,
 } from "@encore/contracts";
 import { readApprovedSource } from "@encore/agents";
+import type { DecidedBy, Role } from "@encore/agents";
 import { openRunStore, writeFileAtomic } from "@encore/state";
 import type { EventInput, RunStore } from "@encore/state";
 import { AgentWorkflowRunner } from "@future-agi/omega-core";
@@ -139,7 +140,9 @@ export class Coordinator {
   private target: number;
   private fatal: Error | null = null;
   private busy = 0;
-  private wakeUp: (() => void) | null = null;
+  /** Wake callbacks of the idle lanes: at most one per lane, removed when its poll timer or `wake()` resolves it. */
+  private readonly waiters = new Set<() => void>();
+  private readonly idlePollMs: number;
   private admissionNoted = false;
   private drainExpired = false;
 
@@ -152,6 +155,7 @@ export class Coordinator {
     this.env = init.env;
     this.resumed = init.resumed === true;
     this.clock = init.deps.clock ?? Date.now;
+    this.idlePollMs = init.deps.idlePoll?.ms ?? 50;
     this.labSlots = new Semaphore(this.config.limits.maxActiveLabs);
     this.jctx = { store: this.store, emit: (e) => this.emit(e) };
     const batches = this.store.events.after(0, Number.MAX_SAFE_INTEGER).filter((e) => e.action === "batch.started").length;
@@ -179,6 +183,23 @@ export class Coordinator {
 
   emit(e: EmitInput) {
     return this.store.events.append({ ...e, correlationId: e.correlationId ?? this.run().runId, fixture: this.deps.fixture });
+  }
+
+  /**
+   * Call when an agent decision is recorded. One that the real model did not make disqualifies the run for good:
+   * `qualifying` only ever goes from true to false, and the first such change is reported once.
+   */
+  noteDecision(role: Role, decidedBy: DecidedBy, fallbackReason: string | null): void {
+    if (decidedBy === "model" || !this.run().qualifying) return;
+    this.store.transaction(() => {
+      this.store.runs.update({ qualifying: false });
+      this.emit({
+        actor: "controller",
+        action: "run.disqualified",
+        status: "info",
+        detail: { reason: "policy fallback", role, fallbackReason },
+      });
+    });
   }
 
   now(): string {
@@ -248,6 +269,8 @@ export class Coordinator {
   async labOp(spec: LabOpSpec): Promise<Observation> {
     const { c, kind, attempt, revision } = spec;
     const op = { scenario: spec.scenario, phase: spec.phase, operation: `lab.runCase.${kind}`, attempt };
+    // Neither the key (journalKey hashes the run's baseSha) nor the intent below includes c.sourceSha, so passing a case
+    // with the candidate's SHA keeps the operation key that resume looks up.
     const key = journalKey(this.store, op);
     const record: CaseRecord = { ...c, attempt, revision, candidateId: spec.candidateId ?? c.candidateId };
     const obs = await runJournaled<Observation>(
@@ -603,22 +626,28 @@ export class Coordinator {
       if (this.fatal || this.drainExpired) return;
       if (progressed) continue;
       if (this.isFinished()) return;
-      await new Promise<void>((resolve) => {
-        const timer = setTimeout(resolve, 50);
-        const prev = this.wakeUp;
-        this.wakeUp = () => {
-          clearTimeout(timer);
-          prev?.();
-          resolve();
-        };
-      });
+      await this.idleWait();
     }
   }
 
+  /** Resolves after the poll interval or at the next `wake()`, whichever comes first. */
+  private idleWait(): Promise<void> {
+    return new Promise<void>((resolve) => {
+      const waiter = (): void => {
+        clearTimeout(timer);
+        this.waiters.delete(waiter);
+        resolve();
+      };
+      const timer = setTimeout(waiter, this.idlePollMs);
+      this.waiters.add(waiter);
+      this.deps.idlePoll?.onWait?.(this.waiters.size);
+    });
+  }
+
   private wake(): void {
-    const w = this.wakeUp;
-    this.wakeUp = null;
-    w?.();
+    const waiting = [...this.waiters];
+    this.waiters.clear();
+    for (const waiter of waiting) waiter();
   }
 
   // ---------------------------------------------------------------------------------------------
@@ -632,6 +661,7 @@ export class Coordinator {
           fn();
         } catch (err) {
           this.fatal ??= toError(err);
+          this.wake();
         }
       }, ms);
       t.unref();
