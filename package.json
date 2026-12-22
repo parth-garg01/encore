@@ -29,7 +29,8 @@
     "test:sponsors": "node scripts/test-sponsors.ts",
     "test:coverage": "vitest run --project unit --project integration --project recovery --coverage",
     "verify": "node scripts/verify.ts",
-    "verify:evidence": "node scripts/verify-evidence.ts"
+    "verify:evidence": "node scripts/verify-evidence.ts",
+    "export:evidence": "node scripts/export-evidence.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
