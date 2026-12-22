@@ -14,7 +14,9 @@ import type { SyntheticOptions } from "./synthetic-run.ts";
 const SLOW = 60_000;
 const SCRIPT = fileURLToPath(new URL("../../../../scripts/verify-evidence.ts", import.meta.url));
 // A synthetic run commits several hundred durable events.
-vi.setConfig({ testTimeout: SLOW });
+// The synthetic runs are throwaway files, so waiting for the disk on every event only costs time.
+vi.mock("node:fs", async (original) => ({ ...(await original<object>()), fsyncSync: () => {} }));
+vi.setConfig({ testTimeout: SLOW, hookTimeout: SLOW });
 
 let root = "";
 let template = "";

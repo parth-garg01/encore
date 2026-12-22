@@ -418,7 +418,9 @@ export function writeSyntheticRun(root: string, opts: SyntheticOptions = {}): st
 export function editDb(runDir: string, edit: (db: DatabaseSync) => void): void {
   const db = new DatabaseSync(join(runDir, "state.sqlite"));
   try {
+    db.exec("BEGIN");
     edit(db);
+    db.exec("COMMIT");
     db.exec("PRAGMA wal_checkpoint(TRUNCATE)");
   } finally {
     db.close();

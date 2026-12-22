@@ -14,7 +14,9 @@ import type { PrivateTerms } from "../../../../scripts/evidence/scan.ts";
 import { HOME, NOW, coverTracks, editRows, editText, writeSyntheticRun } from "./synthetic-run.ts";
 
 const SLOW = 60_000;
-vi.setConfig({ testTimeout: SLOW });
+// The synthetic runs are throwaway files, so waiting for the disk on every event only costs time.
+vi.mock("node:fs", async (original) => ({ ...(await original<object>()), fsyncSync: () => {} }));
+vi.setConfig({ testTimeout: SLOW, hookTimeout: SLOW });
 
 const SCRIPT = fileURLToPath(new URL("../../../../scripts/export-evidence.ts", import.meta.url));
 const TERMS: PrivateTerms = { identity: ["janedoe", "Jane Doe", "janes-laptop"], secrets: ["correct-horse-battery"] };
