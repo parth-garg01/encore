@@ -72,6 +72,52 @@ describe("a consistent overnight run", () => {
   });
 });
 
+describe("candidate replays", () => {
+  const short = (opts: SyntheticOptions): VerifyResult => verify(build({ durationMin: 30, run: { profile: "smoke" }, ...opts }));
+
+  it("accepts several passing replays in their own directories", () => {
+    const r = short({ replays: [{ twin: false }, { dir: "case_extra_1" }, { dir: "case_extra_2" }] });
+    expect(failed(r), text(r)).toEqual([]);
+    expect(r.workload.candidateExecutions).toBe(6);
+  });
+
+  it.each([
+    ["replay", { dir: "extra", replay: "fail" as const }],
+    ["control", { dir: "extra", control: "fail" as const }],
+  ])("rejects one failed extra %s", (kind, extra) => {
+    rejects(short({ replays: [{}, extra] }), "repairs-and-quality", new RegExp(`extra/observation-${kind}-1.json has verdict fail`));
+  });
+
+  it("rejects replays that never include twin orders", () => {
+    rejects(short({ replays: [{ twin: false }, { twin: false, dir: "extra" }] }), "repairs-and-quality", /no replay has two orders with the same/);
+  });
+
+  it("only warns about missing twin orders in a run from before the candidate SHA was recorded", () => {
+    const r = short({ replays: [{ twin: false }], replaySha: "baseline" });
+    expect(failed(r), text(r)).toEqual([]);
+    expect(text(r)).toMatch(/no replay has two orders with the same/);
+  });
+
+  it("recounts the orders that a replay added to its case", () => {
+    const dir = build({ durationMin: 30, run: { profile: "smoke" } });
+    editRows(dir, "observations", (o) => {
+      if (o.revision !== "candidate") return;
+      const counts = o.counts as { orderId: string; orders: number }[];
+      for (const n of counts) if (n.orderId === "A2") n.orders = 0;
+      writeFileSync(join(dir, `repairs/cand_test_0001/replay/1/observation-${String(o.kind)}-1.json`), JSON.stringify(o));
+    });
+    coverTracks(dir);
+    rejects(verify(dir), "cases", /verdict pass, but order A2 has 1\/0\/1/);
+  });
+
+  it("rejects a verification without a replay behind it", () => {
+    const dir = copy();
+    editRows(dir, "candidates", (x) => void (x.verification as object[]).unshift({ caseId: "case_test_0002", verdict: "pass" }));
+    coverTracks(dir);
+    rejects(verify(dir), "repairs-and-quality", /verification of case_test_0002 has no replay observation/);
+  });
+});
+
 describe("differences that are warnings", () => {
   it("allows a clock step of a few milliseconds, but shows it", () => {
     const dir = copy();
@@ -261,7 +307,11 @@ describe("tampered evidence", () => {
     [
       "a failure rewritten as a pass",
       (d) => {
-        editRows(d, "observations", (o) => void (o.verdict === "fail" && Object.assign(o, { verdict: "pass" })));
+        editRows(d, "observations", (o) => {
+          if (o.verdict !== "fail") return;
+          Object.assign(o, { verdict: "pass" });
+          writeFileSync(join(d, "cases", String(o.caseId), `observation-exercise-${String(o.attempt)}.json`), JSON.stringify(o));
+        });
         coverTracks(d);
       },
       "cases",
@@ -271,8 +321,9 @@ describe("tampered evidence", () => {
       "a pass whose counts show two charges",
       (d) => {
         editRows(d, "observations", (o) => {
-          if (o.verdict !== "pass") return;
+          if (o.kind !== "exercise" || o.verdict !== "pass") return;
           for (const n of o.counts as { successfulCharges: number }[]) n.successfulCharges = 2;
+          writeFileSync(join(d, "cases", String(o.caseId), "observation-exercise-1.json"), JSON.stringify(o));
         });
         coverTracks(d);
       },

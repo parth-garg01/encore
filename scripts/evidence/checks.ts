@@ -2,11 +2,11 @@
 // same fact: the SQLite store, events.jsonl, the files the lab wrote and the rendered report.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
-import { CASE_TRANSITIONS, EvidenceBundle, REPAIR_TRANSITIONS, TERMINAL_CASE_STATES, canonicalJson, sha256 } from "@encore/contracts";
+import { CASE_TRANSITIONS, EvidenceBundle, OrderInput, REPAIR_TRANSITIONS, TERMINAL_CASE_STATES, canonicalJson, sha256 } from "@encore/contracts";
 import type { Candidate, CaseRecord, EventRecord, Observation } from "@encore/contracts";
 import { buildReport, renderHtml, renderJson, renderMarkdown } from "@encore/report";
 import { digestFile, errText, insideRun, isObject, readJson, same } from "./load.ts";
-import type { Json, LoadedRun } from "./load.ts";
+import type { Json, LoadedRun, ObservationFile } from "./load.ts";
 
 export type Expectation = "overnight" | "recovery";
 
@@ -74,6 +74,7 @@ const WORK_ACTIONS = new Set([
 
 export const isWork = (e: EventRecord): boolean => WORK_ACTIONS.has(e.action) && e.actor !== "health" && !e.fixture;
 
+const OrderInputs = OrderInput.array().min(1);
 const ms = (iso: string): number => Date.parse(iso);
 const minutes = (n: number): string => `${(n / 60_000).toFixed(1)} min`;
 const obsKey = (o: { caseId: string | null; kind: unknown; attempt: unknown; revision: unknown }): string =>
@@ -286,15 +287,49 @@ function checkManifestSummary(run: LoadedRun): Check {
   return c;
 }
 
+/** The dataset one execution really used: a replay may add orders to those of its case. */
+function datasetOf(f: ObservationFile): Json {
+  try {
+    const dataset = readJson(join(f.dir, "exec", `${f.observation.kind}-${f.observation.attempt}`, "dataset.json"));
+    return isObject(dataset) ? dataset : {};
+  } catch {
+    return {}; // checkArtifacts reports the missing file
+  }
+}
+
+function inputsOf(f: ObservationFile): OrderInput[] | null {
+  const parsed = OrderInputs.safeParse(datasetOf(f).inputs);
+  return parsed.success ? parsed.data : null;
+}
+
+/** Two accepted orders that only their order ID tells apart: a repair that deduplicates by customer and amount drops one (T06). */
+function hasTwins(inputs: readonly OrderInput[]): boolean {
+  const accepted = inputs.filter((i) => i.paymentToken === "tok_ok");
+  return accepted.some((a, n) =>
+    accepted
+      .slice(n + 1)
+      .some((b) => a.orderId !== b.orderId && a.customerId === b.customerId && a.amountPaise === b.amountPaise && a.currency === b.currency),
+  );
+}
+
+/** Every candidate execution that belongs to the attempt the candidate is on now. */
+function finalFiles(run: LoadedRun, x: Candidate): ObservationFile[] {
+  return run.observationFiles.filter(
+    (f) =>
+      f.candidateId === x.candidateId &&
+      (f.path.startsWith(`repairs/${x.candidateId}/replay/${x.attempt}/`) || f.observation.sourceSha === x.candidateSha),
+  );
+}
+
 /** Order-level recount of a passing observation, independent of the lab's own verdict. */
-function recount(o: Observation, rec: CaseRecord): string | null {
+function recount(o: Observation, rec: CaseRecord, inputs: readonly OrderInput[]): string | null {
   if (o.invariants.length === 0) return "it has no invariant results";
   const broken = o.invariants.filter((i) => !i.ok).length;
   if (o.verdict === "fail") return broken > 0 ? null : "verdict fail without a violated invariant";
   if (o.verdict !== "pass") return null;
   if (broken > 0) return `verdict pass with ${broken} violated invariants`;
   if (rec.expectedInvariants.includes("conflicting-reuse-rejected")) return null;
-  for (const input of rec.inputs) {
+  for (const input of inputs) {
     const want = input.paymentToken === "tok_decline" ? 0 : 1;
     const n = o.counts.find((x) => x.orderId === input.orderId);
     if (!n || n.successfulCharges !== want || n.orders !== want || n.receipts !== want)
@@ -353,11 +388,18 @@ function checkCases(run: LoadedRun): Check {
       );
   }
   const byId = new Map(cases.map((x) => [x.caseId, x]));
+  for (const f of run.observationFiles) {
+    const owner = byId.get(f.observation.caseId);
+    const inputs = inputsOf(f);
+    if (inputs === null) c.problems.push(`${f.path}: its dataset has no valid orders`);
+    else if (owner) {
+      const why = recount(f.observation, owner, inputs);
+      if (why !== null) c.problems.push(`${f.path}: ${why}`);
+      if (f.candidateId === null) c.ok(same(inputs, owner.inputs), `${f.path}: the dataset has other orders than the case`);
+    }
+  }
   const chargeOwner = new Map<string, string>();
   for (const o of observations) {
-    const owner = byId.get(o.caseId);
-    const why = owner ? recount(o, owner) : null;
-    if (why !== null) c.problems.push(`observation ${obsKey(o)}: ${why}`);
     if (o.revision === "baseline") c.ok(o.sourceSha === rec.baseSha, `observation ${obsKey(o)} ran source ${o.sourceSha}`);
     // The mock provider gives every charge a random ID, so a repeated ID means copied evidence. Order and receipt IDs do
     // not work here: a repair may derive them from the order.
@@ -517,25 +559,39 @@ function checkRepairs(run: LoadedRun): Check {
       x.regressionTest.failsOnBaseline === true && x.regressionTest.passesOnCandidate === true,
       `${id}: the regression test does not fail on the baseline and pass on the candidate`,
     );
-    const files = run.observationFiles.filter((f) => f.candidateId === id && f.path.startsWith(`repairs/${id}/replay/${x.attempt}/`));
+    const files = finalFiles(run, x);
     for (const kind of ["replay", "control"])
       c.ok(
-        files.some((f) => f.observation.kind === kind && f.observation.verdict === "pass" && f.observation.revision === "candidate"),
-        `${id}: no passing candidate ${kind} observation`,
+        files.some((f) => f.observation.kind === kind),
+        `${id}: no candidate ${kind} observation`,
       );
+    for (const f of files) {
+      c.ok(f.observation.revision === "candidate", `${f.path} is a ${f.observation.revision} observation`);
+      c.ok(f.observation.verdict === "pass", `${id}: ${x.state}, but ${f.path} has verdict ${f.observation.verdict}`);
+    }
+    const all = run.observationFiles.filter((f) => f.candidateId === id);
+    for (const v of x.verification)
+      c.ok(
+        all.some((f) => f.observation.caseId === v.caseId && f.observation.kind === "replay"),
+        `${id}: verification of ${v.caseId} has no replay observation`,
+      );
+    for (const caseId of new Set(files.map((f) => f.observation.caseId))) {
+      const last = x.verification.findLast((v) => v.caseId === caseId);
+      c.ok(last === undefined || last.verdict === "pass", `${id}: the last verification of ${caseId} is ${last?.verdict}`);
+    }
+    if (!files.some((f) => f.observation.kind === "replay" && hasTwins(inputsOf(f) ?? []))) {
+      const problem = `${id}: no replay has two orders with the same customer and amount`;
+      // Replays name the candidate commit since D-010; runs recorded before that did not have to add the twin order.
+      if (files.some((f) => f.observation.sourceSha === x.candidateSha)) c.problems.push(problem);
+      else c.warn(problem);
+    }
     for (const f of files) {
       if (f.observation.sourceSha === x.candidateSha) continue;
       if (f.observation.sourceSha !== rec.baseSha) {
         c.problems.push(`${f.path} ran source ${f.observation.sourceSha}, the candidate is ${x.candidateSha}`);
         continue;
       }
-      let sourceDir = "";
-      try {
-        const dataset = readJson(join(f.dir, "exec", `${f.observation.kind}-${f.observation.attempt}`, "dataset.json"));
-        sourceDir = isObject(dataset) ? String(dataset.sourceDir) : "";
-      } catch {
-        // reported below
-      }
+      const sourceDir = String(datasetOf(f).sourceDir);
       if (sourceDir.includes(`/repairs/${id}/${id}-a${x.attempt}/`))
         c.warn(`${f.path} records the baseline SHA; only its source directory ties it to the candidate`);
       else c.problems.push(`${f.path} ran the baseline source, not the candidate`);

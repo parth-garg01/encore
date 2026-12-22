@@ -79,6 +79,8 @@ function listObservationFiles(runDir: string): ObservationFile[] {
           .sort()
       : [];
   const add = (dir: string, candidateId: string | null): void => {
+    // Extra replays of a candidate may have their own directories; exec/ and logs/ belong to one execution.
+    if (candidateId !== null) for (const d of subdirs(dir)) if (d !== "exec" && d !== "logs") add(join(dir, d), candidateId);
     for (const name of readdirSync(dir).sort()) {
       if (!/^observation-(control|exercise|replay)-\d+\.json$/.test(name)) continue;
       const path = toPosix(relative(runDir, join(dir, name)));

@@ -31,6 +31,9 @@ export interface SyntheticOptions {
   monotonic?: (elapsedMs: number) => number;
   resumeAtMin?: number;
   patchExtra?: string;
+  /** Candidate executions of the final attempt. Default: the failing recipe with a twin order. */
+  replays?: { twin?: boolean; replay?: "pass" | "fail"; control?: "pass" | "fail"; dir?: string }[];
+  replaySha?: "candidate" | "baseline";
   caseReason?: string;
 }
 
@@ -164,6 +167,7 @@ export function writeSyntheticRun(root: string, opts: SyntheticOptions = {}): st
       [`exec/${label}/events.jsonl`]: `{"seq":1,"action":"case.started"}\n`,
       [`exec/${label}/dataset.json`]: json({
         seed: c.seed,
+        inputs: c.inputs,
         sourceDir: candidate
           ? `${HOME}/encore/runs/${runId}/repairs/${candidate.candidateId}/${candidate.candidateId}-a1/examples/checkout`
           : `${HOME}/encore/examples/checkout`,
@@ -181,7 +185,7 @@ export function writeSyntheticRun(root: string, opts: SyntheticOptions = {}): st
       attempt,
       kind,
       revision,
-      sourceSha: candidate?.candidateSha ?? BASE_SHA,
+      sourceSha: opts.replaySha === "baseline" ? BASE_SHA : (candidate?.candidateSha ?? BASE_SHA),
       workerIdentity: "lab_test pids=4242",
       barrierEvents: hook === null ? [] : [{ hook, at: iso(now - 1000), workerPid: 4242, exitObserved: true }],
       hookReached: hook === null ? null : true,
@@ -370,8 +374,12 @@ export function writeSyntheticRun(root: string, opts: SyntheticOptions = {}): st
     put(join(dir, "tirion-result.json"), json({ bin: `${HOME}/.local/bin/tirion`, raw: { session_id: "sess_private" } }));
     emit("maintainer", "repair.completed", { status: "ok", findingId, candidateId });
     store.candidates.transition(candidateId, "replaying", "replaying the recipe", 1);
-    observe(c, join(dir, "replay", "1"), "replay", 1, "pass", edited);
-    observe(c, join(dir, "replay", "1"), "control", 1, "pass", edited);
+    for (const r of opts.replays ?? [{}]) {
+      const inputs = r.twin === false ? c.inputs : c.inputs.flatMap((i) => [i, { ...i, orderId: `${i.orderId}2` }]);
+      const target = join(dir, "replay", "1", r.dir ?? "");
+      observe({ ...c, inputs }, target, "replay", 1, r.replay ?? "pass", edited);
+      observe({ ...c, inputs }, target, "control", 1, r.control ?? "pass", edited);
+    }
     store.candidates.put({ ...(store.candidates.get(candidateId) as Candidate), verification: [{ caseId: c.caseId, verdict: "pass" }] });
     emit("maintainer", "replay.finished", { status: "ok", findingId, candidateId, caseId: c.caseId });
     store.candidates.transition(candidateId, "quality_pending", "replay passed", 1);
