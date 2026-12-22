@@ -28,8 +28,27 @@ export const connectionText = (s: ConnectionState): string => {
   }
 };
 
-const FINISHED_PHASES: readonly CaseRecord["phase"][] = ["passed", "reproduced", "inconclusive", "blocked"];
+const RUN_NAMES: Record<RunRecord["profile"], string> = {
+  smoke: "Smoke run",
+  standard: "Standard run",
+  overnight: "Overnight run",
+  drill: "Drill run",
+};
 
+function caseCounts(cases: readonly CaseRecord[]) {
+  const count = (phase: CaseRecord["phase"]): number => cases.filter((c) => c.phase === phase).length;
+  const [passed, reproduced, blocked, inconclusive] = [count("passed"), count("reproduced"), count("blocked"), count("inconclusive")];
+  const withoutResult = blocked + inconclusive;
+  return {
+    passed,
+    reproduced,
+    withoutResult,
+    finished: passed + reproduced + withoutResult,
+    reasons: `(${blocked} blocked, ${inconclusive} inconclusive)`,
+  };
+}
+
+/** Makes the same claim as the report headline: only a passed case shows that a defect is absent (D-016). */
 export function nightSentence(
   run: RunRecord | null,
   cases: readonly CaseRecord[],
@@ -37,13 +56,34 @@ export function nightSentence(
   candidates: readonly Candidate[],
 ): string {
   if (!run) return NO_RUNS_SENTENCE;
-  const finished = cases.filter((c) => FINISHED_PHASES.includes(c.phase)).length;
+  const n = caseCounts(cases);
+  const done = run.status === "completed";
+  const name = `${RUN_NAMES[run.profile]} ${run.runId}`;
+  if (cases.length === 0)
+    return done
+      ? `${name} finished without any cases, so nothing was checked.`
+      : `${name} is ${run.status} with no cases yet, so there is no result yet.`;
+
+  const progress = `${n.finished} of ${plural(cases.length, "case")}`;
+  const out = [done ? `${name} finished ${progress}.` : `${name} is ${run.status} with ${progress} finished.`];
+  const defects = new Set(findings.map((f) => f.fingerprint)).size;
   const waiting = candidates.filter((c) => c.state === "ready_for_review").length;
-  const tail = `${plural(findings.length, "defect")} reproduced and ${plural(waiting, "repair")} waiting for your review`;
-  if (run.status === "completed") {
-    return `Overnight run ${run.runId} finished ${finished} of ${cases.length} cases, reproduced ${plural(findings.length, "defect")} and has ${plural(waiting, "repair")} waiting for your review.`;
-  }
-  return `Overnight run ${run.runId} is ${run.status} with ${finished} of ${cases.length} cases finished, ${tail}.`;
+  if (defects > 0) out.push(`It reproduced ${plural(defects, "defect")} and has ${plural(waiting, "repair")} waiting for your review.`);
+  else if (n.reproduced > 0) out.push(`${plural(n.reproduced, "case")} reproduced a failure, but no finding is recorded.`);
+  else if (n.finished === 0) out.push("There is no result yet.");
+  else if (n.passed === 0) return `${out[0]} No case gave a valid result ${n.reasons}, so this run cannot rule out defects.`;
+  else if (n.withoutResult > 0) out.push(`The ${plural(n.passed, "case")} that passed showed no defects.`);
+  else out.push(done ? "It found no defects." : "It found no defects so far.");
+  if (n.withoutResult > 0) out.push(`${plural(n.withoutResult, "case")} gave no valid result ${n.reasons}.`);
+  return out.join(" ");
+}
+
+/** An empty decision list must not hide that some cases showed nothing. */
+export function noDecisionsText(cases: readonly CaseRecord[]): string {
+  const n = caseCounts(cases);
+  return n.withoutResult === 0
+    ? "Nothing is waiting for you."
+    : `No finding or repair is waiting for you, but ${plural(n.withoutResult, "case")} gave no valid result ${n.reasons}.`;
 }
 
 export type RunStateText = "Live" | "Historical" | "Crashed" | "Resumed" | "Partial" | "Completed" | "Blocked";
