@@ -237,6 +237,47 @@ describe("cli with a fixture run", { timeout: 30_000 }, () => {
     expect(attempts.length).toBeGreaterThanOrEqual(3);
   });
 
+  it("records the candidate SHA on a candidate replay and refuses a candidate with no commit", async () => {
+    const view = await status();
+    const caseId = view.cases.find((c) => c.phase === "reproduced")?.caseId ?? "";
+    const args = ["replay", "--run", runId, "--case", caseId, "--revision", "candidate"];
+    const read = () => {
+      const store = openRunStore(runDir, { readOnly: true });
+      const finding = store.findings.list().find((f) => f.reproductionCaseIds.includes(caseId));
+      const candidate = store.candidates.list(finding?.findingId).at(-1);
+      const observations = store.observations.list(caseId);
+      const baseSha = store.runs.get()?.baseSha;
+      store.close();
+      if (!candidate) throw new Error("no candidate");
+      return { candidate, observations, baseSha };
+    };
+
+    expect((await cli(args, env())).code).toBe(EXIT.ok);
+    const { candidate, observations, baseSha } = read();
+    const latest = observations.filter((o) => o.kind === "replay" && o.revision === "candidate").sort((a, b) => b.attempt - a.attempt)[0];
+    expect(candidate.candidateSha).not.toBe(baseSha);
+    expect(latest?.sourceSha).toBe(candidate.candidateSha);
+
+    const put = (next: typeof candidate): void => {
+      const store = openRunStore(runDir);
+      store.lease.acquire({ owner: "cli-test", ttlMs: 60_000 });
+      store.candidates.put(next);
+      store.lease.release();
+      store.close();
+    };
+    put({ ...candidate, candidateSha: null });
+    try {
+      const refused = await cli(args, env());
+      expect(refused.code).toBe(EXIT.refused);
+      expect(refused.stderr).toContain("candidate has no commit to replay");
+      const after = read();
+      expect(after.observations).toHaveLength(observations.length);
+      expect(after.candidate.state).toBe("needs_human");
+    } finally {
+      put(candidate);
+    }
+  });
+
   it("exits 6 for an unknown case and 4 while another controller holds the lease", async () => {
     expect((await cli(["replay", "--case", "case_unknown_0000"], env())).code).toBe(EXIT.notFound);
     expect((await cli(["replay", "--case", "nonsense"], env())).code).toBe(EXIT.notFound);

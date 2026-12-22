@@ -147,6 +147,7 @@ export function createTools(c: Coordinator): ToolMap {
       decidedBy = "policy";
       fallbackReason = "hook-not-in-manifest";
     }
+    c.noteDecision("scout", decidedBy, fallbackReason);
     const run = c.run();
     const at = c.now();
     const inputs = ordersFor(decision, seed);
@@ -453,6 +454,7 @@ export function createTools(c: Coordinator): ToolMap {
     const ev = readEvidence(caseId);
     if (ev.analysis !== null) return "exists";
     const { decision, decidedBy, fallbackReason } = parseEnvelope("examiner", argStr(a, "envelope"));
+    c.noteDecision("examiner", decidedBy, fallbackReason);
     writeFileAtomic(evidencePath(caseId), `${JSON.stringify({ ...ev, analysis: decision, decidedBy }, null, 2)}\n`);
     const finding = c.store.findings.list().find((f) => f.reproductionCaseIds.includes(caseId));
     if (finding && finding.businessImpact === "") {
@@ -521,6 +523,7 @@ export function createTools(c: Coordinator): ToolMap {
     const finding = c.store.findings.get(cand.findingId);
     if (!finding) throw new Error(`unknown finding ${cand.findingId}`);
     const { decision, decidedBy, fallbackReason } = parseEnvelope("maintainer", argStr(a, "envelope"));
+    c.noteDecision("maintainer", decidedBy, fallbackReason);
     const op = repairOp(cand, attempt);
     const first = !c.store.journal.get(journalKey(c.store, op));
     if (cand.state === "proposed") {
@@ -691,10 +694,16 @@ export function createTools(c: Coordinator): ToolMap {
       c.store.candidates.transition(cand.candidateId, "needs_human", "no candidate worktree to replay on", attempt);
       return "no-worktree";
     }
+    // The replay observations must name the commit that ran, not the baseline the case was planned on.
+    const sourceSha = cand.candidateSha;
+    if (sourceSha === null) {
+      c.store.candidates.transition(cand.candidateId, "needs_human", "candidate has no commit to replay", attempt);
+      return "no-commit";
+    }
     const base = needCase(finding.reproductionCaseIds[0] ?? finding.caseId);
     const artifactDir = join(c.runDir, "repairs", cand.candidateId, "replay", String(attempt));
     const common = {
-      c: base,
+      c: { ...base, sourceSha },
       attempt,
       revision: "candidate" as const,
       sourceDir: candidateSourceDir(

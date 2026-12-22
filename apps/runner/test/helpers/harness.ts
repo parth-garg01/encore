@@ -16,6 +16,11 @@ export interface HarnessOptions {
   gate?: GateStatus;
   report?: boolean;
   scripted?: ModelProvider;
+  /**
+   * Test-only: start the run as a real-model, real-lab run would (qualifying=true). The model and lab stay fixtures;
+   * no production code path can do this.
+   */
+  startQualifying?: boolean;
   timeoutS?: number;
   toolHook?: CoordinatorDeps["toolHook"];
 }
@@ -50,8 +55,8 @@ export function makeHarness(opts: HarnessOptions = {}): Harness {
           },
     gate: createFixtureGate(opts.gate ?? "unverified"),
     report: opts.report === false ? null : createFixtureReport(),
-    omega,
-    fixture: true,
+    omega: opts.startQualifying ? { ...omega, qualifying: true } : omega,
+    fixture: opts.startQualifying !== true,
     modelHooks: hooks,
     ...(opts.toolHook ? { toolHook: opts.toolHook } : {}),
   };

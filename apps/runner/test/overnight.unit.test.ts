@@ -6,7 +6,7 @@ import { vi, afterEach, beforeEach, describe, expect, it } from "vitest";
 import { TERMINAL_CASE_STATES } from "@encore/contracts";
 import type { EventRecord } from "@encore/contracts";
 import type { ModelProvider } from "@future-agi/omega-core";
-import { startRun } from "../src/index.ts";
+import { createRun, startRun } from "../src/index.ts";
 import { H2_SINGLE, makeHarness, scriptedScout } from "./helpers/harness.ts";
 import type { HarnessOptions } from "./helpers/harness.ts";
 
@@ -141,4 +141,91 @@ describe("overnight scheduling", () => {
     expectAdmissionClosedOnceAtDeadline(r.events);
     expect(r.status).toBe("completed");
   }, 20_000);
+});
+
+describe("idle lanes between batches", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  /** An overnight run whose deadline is far away; `onWait` sees every idle poll. */
+  async function idleRun(ms: number, onWait: (waiters: number) => void, env: NodeJS.ProcessEnv, maxCases: number) {
+    const h = makeHarness();
+    h.deps.idlePoll = { ms, onWait };
+    return createRun({
+      profile: "overnight",
+      seed: 42,
+      durationMs: 3_600_000,
+      // The batch test fakes the heartbeat interval, so the lease must outlive the real idle time.
+      leaseTtlMs: 3_600_000,
+      limits: { maxCases },
+      deps: h.deps,
+      runsRoot: root,
+      env,
+    });
+  }
+
+  it("still starts a batch and completes after far more idle polls than the stack could chain", async () => {
+    // Only intervals are faked, so the test decides when the batch timer fires; the idle polls use real timeouts.
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    const IDLE_POLLS = 30_000;
+    const batchIntervalMs = 600_000;
+    let polls = 0;
+    let maxWaiters = 0;
+    let idled = (): void => {};
+    const longIdle = new Promise<void>((resolve) => {
+      idled = resolve;
+    });
+    const onWait = (waiters: number): void => {
+      maxWaiters = Math.max(maxWaiters, waiters);
+      polls += 1;
+      if (polls === IDLE_POLLS) idled();
+    };
+    const env = { ENCORE_BATCH_INTERVAL_MS: String(batchIntervalMs), ENCORE_HEALTH_INTERVAL_MS: String(batchIntervalMs) };
+    const { coordinator, store, runDir } = await idleRun(1, onWait, env, 2 * CASES_PER_BATCH);
+    const done = coordinator.runToCompletion();
+
+    await Promise.race([longIdle, done]);
+    expect(store.cases.list()).toHaveLength(CASES_PER_BATCH);
+    for (const c of store.cases.list()) expect(TERMINAL_CASE_STATES).toContain(c.phase);
+    vi.advanceTimersByTime(batchIntervalMs);
+
+    expect((await done).status).toBe("completed");
+    const events = store.events.after(0, 100_000);
+    expect(actions(events, "batch.started")).toHaveLength(1);
+    expect(actions(events, "plan.proposed")).toHaveLength(2 * CASES_PER_BATCH);
+    expect(store.cases.list()).toHaveLength(2 * CASES_PER_BATCH);
+    for (const c of store.cases.list()) expect(TERMINAL_CASE_STATES).toContain(c.phase);
+    expect(existsSync(join(runDir, "report.json"))).toBe(true);
+    expect(maxWaiters).toBe(3);
+  }, 120_000);
+
+  it("fails the run, without hanging, when a timer callback throws while every lane is idle", async () => {
+    let allIdle = false;
+    // The poll interval outlasts the test timeout: only the wake after the failure can end the run.
+    const { coordinator, store } = await idleRun(
+      600_000,
+      (waiters) => {
+        if (waiters === 3) allIdle = true;
+      },
+      { ENCORE_HEALTH_INTERVAL_MS: "20" },
+      10,
+    );
+    const append = store.events.append.bind(store.events);
+    let thrown = false;
+    vi.spyOn(store.events, "append").mockImplementation((e) => {
+      if (e.action === "health.tick" && allIdle && !thrown) {
+        thrown = true;
+        throw new Error("health tick boom");
+      }
+      return append(e);
+    });
+
+    await expect(coordinator.runToCompletion()).rejects.toThrow("health tick boom");
+    expect(store.runs.get()?.status).toBe("failed");
+    const failed = actions(store.events.after(0, 100_000), "run.failed");
+    expect(failed).toHaveLength(1);
+    expect(failed[0]?.detail["reason"]).toBe("health tick boom");
+  }, 15_000);
 });
