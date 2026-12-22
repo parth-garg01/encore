@@ -17,16 +17,17 @@ export interface GuardedProviderConfig {
   onEvent?: (event: AgentEvent) => void;
   /** Wait for `ms`, resolving early when `signal` aborts. Defaults to a real timer; tests inject a fake. */
   sleep?: (ms: number, signal?: AbortSignal) => Promise<void>;
-  /** Delay before transient retry number `retry` (1 = first retry). Defaults to 2 s, 6 s, 15 s with jitter, capped at 30 s. */
+  /** Delay before transient retry number `retry` (1 = first retry). Defaults to 5 s, 15 s, 45 s, 60 s with jitter, capped at 60 s. */
   backoffMs?: (retry: number) => number;
 }
 
 /** Total attempts for a transient provider failure (network, 5xx, overloaded, timeout). */
-const MAX_TRANSIENT_ATTEMPTS = 4;
+const MAX_TRANSIENT_ATTEMPTS = 5;
 /** Total attempts for invalid model output. */
 const MAX_INVALID_ATTEMPTS = 2;
-const BACKOFF_SCHEDULE_MS = [2000, 6000, 15000];
-const BACKOFF_CAP_MS = 30_000;
+// About two minutes of waiting in total: a short network or provider outage must not void a long run.
+const BACKOFF_SCHEDULE_MS = [5000, 15000, 45000, 60000];
+const BACKOFF_CAP_MS = 60_000;
 
 /** Default backoff: the schedule with +-20% jitter, never above the cap. */
 export function defaultBackoffMs(retry: number): number {
@@ -53,11 +54,18 @@ function defaultSleep(ms: number, signal?: AbortSignal): Promise<void> {
   });
 }
 
-/** A usage or rate limit that will not clear within a retry window (minutes to hours). */
-const QUOTA_PATTERN = /usage limit|quota|rate[ _-]?limit|limit reached|\bresets?\b|credit balance|billing/i;
+/** Short-lived throttling that says so: it clears after a delay, so it is retried. Checked before the quota pattern. */
+const TEMPORARY_PATTERN = /temporarily limiting|not your usage limit/i;
+/**
+ * A plan or billing limit that will not clear within a retry window (hours). Bare words such as "reset" or "rate limit"
+ * are deliberately absent: "connection reset by peer" and a short 429 are transient.
+ */
+const QUOTA_PATTERN =
+  /hit your .{0,30}limit|usage limit reached|(?:session|weekly|daily|5-hour|five-hour) limit|credit balance|billing|quota/i;
 
-/** Classify a failed model call. Provider and network failures, timeouts, 5xx and 529 are transient; limits are quota. */
+/** Classify a failed model call. Provider and network failures, timeouts, 5xx, 429 and 529 are transient; plan limits are quota. */
 export function classifyCallFailure(message: string): "transient" | "quota" {
+  if (TEMPORARY_PATTERN.test(message)) return "transient";
   return QUOTA_PATTERN.test(message) ? "quota" : "transient";
 }
 

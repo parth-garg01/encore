@@ -2,7 +2,7 @@ import type { ScoutDecision } from "@encore/contracts";
 import type { ModelRequest } from "@future-agi/omega-core";
 import { describe, expect, it } from "vitest";
 import { ModelCallError, buildRolePrompt, createGuardedProvider, parseEnvelope, policyScout } from "../src/index.ts";
-import { defaultBackoffMs } from "../src/providers/guarded.ts";
+import { classifyCallFailure, defaultBackoffMs } from "../src/providers/guarded.ts";
 import type { AgentEvent, ScoutContext } from "../src/index.ts";
 import { budgetOf, scriptedProvider } from "./helpers.ts";
 
@@ -118,7 +118,7 @@ describe("guarded provider", () => {
     expect(parseEnvelope("scout", res.content)).toMatchObject({
       decidedBy: "policy",
       fallbackReason: "transient: timeout",
-      modelCalls: 4,
+      modelCalls: 5,
     });
   });
 
@@ -132,13 +132,13 @@ describe("guarded provider", () => {
     expect(events.every((e) => e.reason.startsWith("transient: "))).toBe(true);
   });
 
-  it("falls back after four transient errors", async () => {
+  it("falls back after five transient errors", async () => {
     const { inner, events, delays, envelope } = await run([new ModelCallError("ECONNRESET: connection lost")]);
-    expect(inner.calls).toHaveLength(4);
-    expect(delays).toEqual([100, 200, 300]);
-    expect(envelope).toMatchObject({ decidedBy: "policy", modelCalls: 4 });
+    expect(inner.calls).toHaveLength(5);
+    expect(delays).toEqual([100, 200, 300, 400]);
+    expect(envelope).toMatchObject({ decidedBy: "policy", modelCalls: 5 });
     expect(envelope.fallbackReason).toMatch(/transient/);
-    expect(events.map((e) => e.kind)).toEqual(["model.failed", "model.failed", "model.failed", "model.failed", "model.fallback"]);
+    expect(events.map((e) => e.kind)).toEqual([...Array<string>(5).fill("model.failed"), "model.fallback"]);
   });
 
   it("falls back at once on a quota error", async () => {
@@ -193,17 +193,36 @@ describe("guarded provider", () => {
     await expect(pending).rejects.toThrow(/aborted/);
   });
 
-  it("the default backoff follows the schedule with jitter and a 30 s cap", () => {
+  it("the default backoff follows the schedule with jitter and a 60 s cap", () => {
     for (const [retry, base] of [
-      [1, 2000],
-      [2, 6000],
-      [3, 15000],
-      [9, 15000],
+      [1, 5000],
+      [2, 15000],
+      [3, 45000],
+      [4, 60000],
+      [9, 60000],
     ] as const) {
       const ms = defaultBackoffMs(retry);
       expect(ms).toBeGreaterThanOrEqual(base * 0.8 - 1);
-      expect(ms).toBeLessThanOrEqual(Math.min(30_000, base * 1.2 + 1));
+      expect(ms).toBeLessThanOrEqual(Math.min(60_000, base * 1.2 + 1));
     }
+  });
+
+  it("classifies only real plan limits as quota", () => {
+    const cases: [string, "transient" | "quota"][] = [
+      ["Connection reset by peer", "transient"],
+      ["API Error: connection reset", "transient"],
+      ["read ECONNRESET", "transient"],
+      ["429 rate_limit_error", "transient"],
+      ["Server is temporarily limiting requests (not your usage limit) · Rate limited", "transient"],
+      ["529 overloaded_error", "transient"],
+      ["timeout", "transient"],
+      ["You've hit your 5-hour limit · resets 8:10pm (Asia/Calcutta)", "quota"],
+      ["You've hit your weekly limit · resets Friday", "quota"],
+      ["Claude usage limit reached. Your limit resets at 9pm", "quota"],
+      ["Credit balance is too low", "quota"],
+      ["quota exhausted; resets in 3h 31m", "quota"],
+    ];
+    for (const [message, kind] of cases) expect([message, classifyCallFailure(message)]).toEqual([message, kind]);
   });
 
   it("never retries or sleeps for the policy profile", async () => {
