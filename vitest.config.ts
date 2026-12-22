@@ -20,6 +20,7 @@ export default defineConfig({
             "apps/runner/test/**/*.unit.test.ts",
             "apps/web/test/**/*.unit.test.ts",
             "examples/*/test/**/*.unit.test.ts",
+            "scripts/test/**/*.unit.test.ts",
           ],
           environment: "node",
         },
