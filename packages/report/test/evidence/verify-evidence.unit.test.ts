@@ -72,6 +72,32 @@ describe("a consistent overnight run", () => {
   });
 });
 
+describe("differences that are warnings", () => {
+  it("allows a clock step of a few milliseconds, but shows it", () => {
+    const dir = copy();
+    editRows(dir, "events", (e) => {
+      if (e.action !== "control.passed") return;
+      Object.assign(e, { at: new Date(Date.parse(String(e.at)) - 3).toISOString(), elapsedMs: Number(e.elapsedMs) - 3 });
+    });
+    coverTracks(dir);
+    const r = verify(dir);
+    expect(failed(r), text(r)).toEqual([]);
+    expect(text(r)).toMatch(/3 ms earlier than the event before it \(clock step\)/);
+  });
+
+  it("points out a second-attempt repair that the report does not count", () => {
+    const dir = copy();
+    editRows(dir, "candidates", (x) => {
+      const [passed] = x.verification as object[];
+      Object.assign(x, { verification: [{ ...passed, verdict: "fail" }, passed] });
+    });
+    coverTracks(dir);
+    const r = verify(dir);
+    expect(failed(r), text(r)).toEqual([]);
+    expect(text(r)).toMatch(/1 repair\(s\) that passed after a failed attempt are not counted/);
+  });
+});
+
 describe("overnight rules", () => {
   it("rejects less than six hours", () => {
     rejects(verify(build({ durationMin: 355 })), "overnight", /lasted 355.0 min, less than 360/);

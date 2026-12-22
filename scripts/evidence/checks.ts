@@ -53,6 +53,7 @@ export const MAX_WORK_GAP_MS = 15 * 60_000;
 /** Health is emitted every minute; a longer silence means the process or the machine was suspended. */
 const HEALTH_WARN_MS = 3 * 60_000;
 const CLOCK_SLACK_MS = 5000;
+const CLOCK_STEP_MS = 1000;
 
 /**
  * Events that record finished or started agent work. Health ticks, checkpoints, batch markers, model failures and gate
@@ -208,7 +209,9 @@ function checkTime(run: LoadedRun, now: number): Check {
   let completed = false;
   for (const e of events) {
     const at = ms(e.at);
-    if (at < previous) c.problems.push(`event ${e.seq} is earlier than the event before it`);
+    // Time synchronisation may step the clock back by a few milliseconds; that is recorded, not hidden.
+    if (previous - at > CLOCK_STEP_MS) c.problems.push(`event ${e.seq} is earlier than the event before it`);
+    else if (at < previous) c.warn(`event ${e.seq} is ${previous - at} ms earlier than the event before it (clock step)`);
     if (Math.abs(e.elapsedMs - (at - start)) > 1) c.problems.push(`event ${e.seq} has elapsedMs ${e.elapsedMs}, its time gives ${at - start}`);
     if (e.action === "run.completed") {
       completed = true;
@@ -228,7 +231,7 @@ function checkTime(run: LoadedRun, now: number): Check {
     transitions.forEach((t, i) => {
       c.ok(inWindow(t.at), `${id}: transition to ${t.to} is outside the run window`);
       const before = transitions[i - 1];
-      c.ok(before === undefined || ms(before.at) <= ms(t.at), `${id}: transitions are not in time order`);
+      c.ok(before === undefined || ms(before.at) - ms(t.at) <= CLOCK_STEP_MS, `${id}: transitions are not in time order`);
     });
 
   // The wall clock can be moved; the monotonic value recorded with health ticks cannot.
@@ -565,7 +568,6 @@ function checkReport(run: LoadedRun): Check {
     casesBlocked: phase("blocked"),
     failedAttempts: run.observationFiles.filter((f) => f.observation.verdict === "fail").length,
     distinctFindings: new Set(snapshot.findings.map((f) => f.fingerprint)).size,
-    verifiedRepairs: snapshot.candidates.filter((x) => x.state === "ready_for_review" && x.gate?.status === "passed").length,
     modelCalls: run.counters.modelCalls ?? 0,
     resumes: interruptionsOf(run).controllerResumes,
   };
@@ -575,6 +577,12 @@ function checkReport(run: LoadedRun): Check {
     t.casesReproduced + t.casesPassed + t.casesInconclusive + t.casesBlocked === t.casesFinished && t.casesFinished === t.casesPlanned,
     `the case totals do not add up: ${t.casesFinished} of ${t.casesPlanned} finished`,
   );
+  // checkRepairs has already tied each of these to its revision, replay and quality result.
+  const ready = snapshot.candidates.filter((x) => x.state === "ready_for_review" && x.gate?.status === "passed");
+  const firstTry = ready.filter((x) => x.verification.every((v) => v.verdict === "pass")).length;
+  c.ok(t.verifiedRepairs === firstTry, `report total verifiedRepairs is ${t.verifiedRepairs}, the records give ${firstTry}`);
+  if (firstTry < ready.length)
+    c.warn(`${ready.length - firstTry} repair(s) that passed after a failed attempt are not counted in verifiedRepairs`);
   c.ok(!expected.partial, "the report is partial");
   c.ok(
     expected.endedAt !== null && expected.activeIntervalMs === ms(expected.endedAt) - ms(expected.startedAt),
