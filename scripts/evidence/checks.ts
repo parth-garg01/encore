@@ -523,7 +523,7 @@ function checkReferences(run: LoadedRun): Check {
   return c;
 }
 
-function checkRepairs(run: LoadedRun): Check {
+function checkRepairs(run: LoadedRun, expect?: Expectation): Check {
   const c = new Check("repairs-and-quality");
   const { candidates, run: rec } = run.snapshot;
   for (const x of candidates) {
@@ -592,9 +592,10 @@ function checkRepairs(run: LoadedRun): Check {
         continue;
       }
       const sourceDir = String(datasetOf(f).sourceDir);
-      if (sourceDir.includes(`/repairs/${id}/${id}-a${x.attempt}/`))
-        c.warn(`${f.path} records the baseline SHA; only its source directory ties it to the candidate`);
-      else c.problems.push(`${f.path} ran the baseline source, not the candidate`);
+      if (!sourceDir.includes(`/repairs/${id}/${id}-a${x.attempt}/`)) c.problems.push(`${f.path} ran the baseline source, not the candidate`);
+      // Runs from before D-010 was fixed have this; the qualifying run must not.
+      else if (expect === "overnight") c.problems.push(`${f.path} records the baseline SHA, not the candidate ${x.candidateSha}`);
+      else c.warn(`${f.path} records the baseline SHA; only its source directory ties it to the candidate`);
     }
   }
   return c;
@@ -809,7 +810,7 @@ export function verifyRun(run: LoadedRun, opts: VerifyOptions = {}): VerifyResul
   guarded("cases", () => checkCases(run));
   guarded("hashes", () => checkArtifacts(run));
   guarded("references", () => checkReferences(run));
-  guarded("repairs-and-quality", () => checkRepairs(run));
+  guarded("repairs-and-quality", () => checkRepairs(run, opts.expect));
   guarded("report", () => checkReport(run));
   guarded("qualifying", () => checkQualifying(run, reasons));
   // An overnight profile is held to the overnight rules even when the caller does not ask.

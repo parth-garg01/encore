@@ -88,6 +88,14 @@ describe("candidate replays", () => {
     rejects(short({ replays: [{}, extra] }), "repairs-and-quality", new RegExp(`extra/observation-${kind}-1.json has verdict fail`));
   });
 
+  it("rejects a replay with the baseline SHA in an overnight run, and only warns otherwise", () => {
+    const dir = build({ replaySha: "baseline" });
+    const r = verify(dir);
+    expect(failed(r), text(r)).toEqual([]);
+    expect(text(r)).toMatch(/records the baseline SHA; only its source directory/);
+    rejects(verify(dir, { expect: "overnight" }), "repairs-and-quality", /observation-replay-1.json records the baseline SHA, not the candidate/);
+  });
+
   it("rejects replays that never include twin orders", () => {
     rejects(short({ replays: [{ twin: false }, { twin: false, dir: "extra" }] }), "repairs-and-quality", /no replay has two orders with the same/);
   });
