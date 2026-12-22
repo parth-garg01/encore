@@ -9,7 +9,7 @@ import type { RunStore } from "@encore/state";
 import { CapabilityError, EXIT, integer, oneOf, print, printJson, text } from "./cli-args.ts";
 import type { Flags } from "./cli-args.ts";
 import { runLabKind } from "./cli-run.ts";
-import { isUnavailable, loadReport } from "./deps.ts";
+import { candidateSourceDir, isUnavailable, loadReport, sourcePrefixOf } from "./deps.ts";
 import type { ReportDeps } from "./deps.ts";
 import { ConfigError, RunNotFoundError, SourceMismatchError } from "./errors.ts";
 import { createFixtureLab } from "./fixtures/fixture-lab.ts";
@@ -115,7 +115,8 @@ export async function replayCommand(flags: Flags): Promise<number> {
           throw new SourceMismatchError(reason);
         }
         sourceSha = candidateSha;
-        sourceDir = found.worktree;
+        // The worktree is a checkout of the whole repository; the lab needs the target source inside it (D-020).
+        sourceDir = candidateSourceDir(found.worktree, sourcePrefixOf(manifest.sourceDir), kind === "fixture");
         candidateId = found.candidate.candidateId;
         findingId = found.finding.findingId;
       } else if (manifest.sourceSha !== run.baseSha || manifest.digest !== run.manifestDigest) {
