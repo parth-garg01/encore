@@ -145,6 +145,8 @@ export class Coordinator {
   private readonly idlePollMs: number;
   private admissionNoted = false;
   private drainExpired = false;
+  /** `performance.now()` when this controller process began `runToCompletion`; health ticks report time since then. */
+  private monotonicStart = performance.now();
 
   constructor(init: CoordinatorInit) {
     this.store = init.store;
@@ -744,8 +746,41 @@ export class Coordinator {
         activeLabs: this.labSlots.active,
         modelCalls: counters.modelCalls ?? 0,
         budgetRemaining: Math.max(0, this.config.limits.modelCallBudget - (counters.modelCalls ?? 0)),
+        // The wall clock can be moved; this cannot. A resumed controller starts a new monotonic clock, told apart by its pid.
+        monotonicMs: Math.max(0, performance.now() - this.monotonicStart),
+        controllerPid: process.pid,
       },
     });
+  }
+
+  /**
+   * Add the run's end, elapsed time, workload and interruptions to manifest.json, keeping every field already there.
+   * The names and counting rules are those of scripts/evidence (workloadOf, interruptionsOf).
+   */
+  private writeManifestSummary(): void {
+    const file = join(this.runDir, "manifest.json");
+    const existing = JSON.parse(readFileSync(file, "utf8")) as Record<string, unknown>;
+    const snap = this.store.snapshot();
+    const { startedAt, endedAt } = snap.run;
+    if (endedAt === null) return;
+    const count = (action: string): number => snap.events.filter((e) => e.action === action).length;
+    const next = {
+      ...existing,
+      endedAt,
+      elapsedMs: Date.parse(endedAt) - Date.parse(startedAt),
+      workload: {
+        cases: snap.cases.length,
+        labExecutions: snap.observations.length,
+        modelCalls: snap.counters.modelCalls,
+        // The sum of the candidates' attempt numbers, as the evidence verifier counts them.
+        repairAttempts: snap.candidates.reduce((n, c) => n + c.attempt, 0),
+      },
+      interruptions: {
+        workerStops: count("worker.stopped"),
+        controllerResumes: count("runner.resumed"),
+      },
+    };
+    writeFileAtomic(file, `${JSON.stringify(next, null, 2)}\n`);
   }
 
   // ---------------------------------------------------------------------------------------------
@@ -754,11 +789,16 @@ export class Coordinator {
 
   async runToCompletion(): Promise<RunSummary> {
     const run = this.run();
+    this.monotonicStart = performance.now();
     this.startTimers();
     try {
       if (run.status === "completed") {
         // Repeated delivery of a finished run does nothing; only an interrupted report is finished.
-        if (this.reportPending()) await this.writeReport();
+        if (this.reportPending()) {
+          // A crash between the summary and the report: write both again (both writes are idempotent).
+          this.writeManifestSummary();
+          await this.writeReport();
+        }
         return this.summary();
       }
       if (this.resumed) await this.recoverUnits();
@@ -780,6 +820,7 @@ export class Coordinator {
         this.store.runs.update({ status: "completed", endedAt: this.now() });
         this.emit({ actor: "controller", action: "run.completed", status: "ok", detail: { cases: this.store.cases.list().length } });
       }
+      this.writeManifestSummary();
       await this.writeReport();
       return this.summary();
     } catch (err) {

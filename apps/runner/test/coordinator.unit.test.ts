@@ -127,6 +127,52 @@ describe("coordinator with the policy model and fixture dependencies", () => {
     expect(store.checkpoints.list().length).toBeGreaterThan(0);
   });
 
+  it("records a monotonic clock in health ticks and the run's end, workload and interruptions in manifest.json", async () => {
+    const h = makeHarness({ lab: { delayMs: 30 } });
+    const r = await startRun({
+      profile: "smoke",
+      seed: 42,
+      deps: h.deps,
+      runsRoot: root,
+      env: { ENCORE_HEALTH_INTERVAL_MS: "20" },
+      limits: {},
+    });
+    const { store } = r;
+    const events = store.events.after(0, 100_000);
+
+    const ticks = actions(events, "health.tick");
+    expect(ticks.length).toBeGreaterThan(0);
+    let last = -1;
+    for (const t of ticks) {
+      expect(t.detail["monotonicMs"]).toEqual(expect.any(Number));
+      expect(t.detail["controllerPid"]).toBe(process.pid);
+      const mono = t.detail["monotonicMs"] as number;
+      expect(mono).toBeGreaterThanOrEqual(last); // one controller process: the clock never goes back
+      last = mono;
+    }
+
+    const run0 = store.runs.get();
+    const manifest = JSON.parse(readFileSync(join(r.runDir, "manifest.json"), "utf8")) as Record<string, unknown>;
+    expect(manifest["runId"]).toBe(r.runId); // existing fields are kept
+    expect(manifest["seed"]).toBe(42);
+    expect(manifest["endedAt"]).not.toBeNull();
+    expect(manifest["endedAt"]).toBe(run0?.endedAt);
+    expect(manifest["elapsedMs"]).toBeGreaterThanOrEqual(0);
+    expect(manifest["elapsedMs"]).toBe(Date.parse(run0?.endedAt ?? "") - Date.parse(run0?.startedAt ?? ""));
+    expect(manifest["workload"]).toEqual({
+      cases: store.cases.list().length,
+      labExecutions: store.observations.list().length,
+      modelCalls: store.counters.get()["modelCalls"] ?? 0,
+      repairAttempts: store.candidates.list().reduce((n, c) => n + c.attempt, 0),
+    });
+    expect((manifest["workload"] as { cases: number }).cases).toBe(3);
+    expect(manifest["interruptions"]).toEqual({
+      workerStops: actions(events, "worker.stopped").length,
+      controllerResumes: store.counters.get()["resumes"] ?? 0,
+    });
+    expect((manifest["interruptions"] as { controllerResumes: number }).controllerResumes).toBe(0);
+  });
+
   it("reaches ready_for_review when the quality gate passes", async () => {
     const r = await run({ gate: "passed" });
     const candidates = r.store.candidates.list();
