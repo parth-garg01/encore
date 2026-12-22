@@ -379,7 +379,10 @@ export class Coordinator {
   /** Run one Omega workflow unit to completion, or resume it from its newest checkpoint. */
   async runUnit(spec: UnitSpec, opts: { resume?: boolean } = {}): Promise<void> {
     const existing = this.store.workflows.get(spec.key);
-    if (existing && existing.status !== "running") return;
+    if (existing && existing.status !== "running") {
+      if (!opts.resume || existing.status === "succeeded") return;
+      this.store.workflows.finish(spec.key, "running", null);
+    }
     this.store.workflows.start(spec.key, spec.kind, spec.input);
     const built = buildWorkflow(spec.kind, this.tools, this.deps.omega);
     const unit: ActiveUnit = { key: spec.key, fingerprint: built.fingerprint, omegaId: null, error: null };
@@ -427,10 +430,28 @@ export class Coordinator {
     }
   }
 
-  /** Resume every workflow unit a previous process left running. */
+  /** Resume every workflow unit a previous process did not finish: still running, failed or paused. */
   private async recoverUnits(): Promise<void> {
-    for (const row of this.store.workflows.list({ status: "running" })) {
+    for (const row of unfinishedUnits(this.store)) {
+      if (this.drainExpired) return;
       await this.runUnit({ key: row.workflowKey, kind: row.kind as UnitKind, input: row.input as JsonObject }, { resume: true });
+    }
+    if (!this.drainExpired) this.closeUnownedCandidates();
+  }
+
+  /**
+   * The Scout waits for every open candidate. After recovery only the Maintainer can still move one, so a candidate that it
+   * would not pick up has no owner: it goes to a person instead of blocking the run.
+   */
+  private closeUnownedCandidates(): void {
+    if (!this.deps.repair) return;
+    for (const c of this.store.candidates.list()) {
+      if (c.state !== "proposed" && c.state !== "editing" && c.state !== "replaying") continue;
+      const startable = c.state === "proposed" ? c.attempt === 1 : c.state === "editing" && c.attempt === 2;
+      if (startable && !this.store.workflows.get(`repair:${c.candidateId}:${c.attempt}`)) continue;
+      const reason = `no workflow unit owns this repair, which stopped in ${c.state}`;
+      this.store.candidates.transition(c.candidateId, "needs_human", reason, c.attempt);
+      this.store.findings.update(c.findingId, { status: "needs-human" });
     }
   }
 
@@ -1003,6 +1024,11 @@ export interface ResumedRun {
   coordinator: Coordinator;
 }
 
+/** Units that a resume must run again. A failed or paused unit continues from its newest checkpoint, as a killed one does. */
+function unfinishedUnits(store: RunStore) {
+  return store.workflows.list().filter((w) => w.status !== "succeeded");
+}
+
 /** Open an existing run, take its lease and verify it is the same source and manifest. Does not run any work. */
 export async function prepareResume(opts: ResumeRunOptions): Promise<ResumedRun> {
   const env = opts.env ?? process.env;
@@ -1033,7 +1059,7 @@ export async function prepareResume(opts: ResumeRunOptions): Promise<ResumedRun>
       );
     }
     // Refuse before anything is recorded: a unit whose checkpoints cannot be trusted must stay as it is, not turn "failed".
-    for (const row of store.workflows.list({ status: "running" })) {
+    for (const row of run0.status === "completed" ? [] : unfinishedUnits(store)) {
       store.checkpoints.loadLatest(row.workflowKey, workflowFingerprint(row.kind as UnitKind));
     }
     const lease = store.lease.acquire({
@@ -1055,7 +1081,7 @@ export async function prepareResume(opts: ResumeRunOptions): Promise<ResumedRun>
       }
       store.counters.incr("resumes");
       const checkpoint = store.checkpoints.list().at(-1);
-      const running = store.workflows.list({ status: "running" })[0];
+      const unfinished = run0.status === "completed" ? undefined : unfinishedUnits(store)[0];
       coordinator.emit({
         actor: "controller",
         action: "runner.resumed",
@@ -1064,7 +1090,11 @@ export async function prepareResume(opts: ResumeRunOptions): Promise<ResumedRun>
           checkpointGeneration: checkpoint?.generation ?? null,
           lastDurableStep: checkpoint?.step ?? null,
           reusedOperations: store.counters.get().reusedOperations ?? 0,
-          nextAction: running ? `resume ${running.workflowKey}` : run0.status === "completed" ? "write the report" : "continue scheduling",
+          nextAction: unfinished
+            ? `resume ${unfinished.workflowKey}`
+            : run0.status === "completed"
+              ? "write the report"
+              : "continue scheduling",
         },
       });
       if (run0.status !== "completed") store.runs.update({ status: "running" });

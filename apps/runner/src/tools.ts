@@ -648,8 +648,10 @@ export function createTools(c: Coordinator): ToolMap {
         try {
           const stored = parseRecord(Candidate, readJson(join(sandboxRoot, "candidate.json")));
           const worktree = repairWorktreePath(sandboxRoot, cand.candidateId, attempt, c.deps.fixture);
-          if (stored.candidateId === cand.candidateId && stored.attempt === attempt && existsSync(worktree)) {
-            return { kind: "completed", result: { candidate: stored, worktree, error: null } };
+          // A failed repair has no worktree by design; its stored outcome is still the result of this attempt.
+          const failed = stored.state === "rejected" || stored.state === "needs_human";
+          if (stored.candidateId === cand.candidateId && stored.attempt === attempt && (failed || existsSync(worktree))) {
+            return { kind: "completed", result: { candidate: stored, worktree: failed ? null : worktree, error: null } };
           }
         } catch {
           // no durable result of this attempt
@@ -658,10 +660,28 @@ export function createTools(c: Coordinator): ToolMap {
       },
     );
     cand = needCandidate(a);
-    if (!result.candidate) {
-      c.store.candidates.transition(cand.candidateId, "needs_human", `repair failed: ${result.error ?? "no candidate returned"}`, attempt);
+    // No commit means nothing to replay. A second attempt is not possible either: the contract has no path from editing
+    // to a next attempt, so the candidate goes to a person with the real outcome.
+    const fail = (reason: string): string => {
+      c.emit({
+        actor: "maintainer",
+        action: "repair.completed",
+        status: "failed",
+        findingId: finding.findingId,
+        candidateId: cand.candidateId,
+        correlationId: cand.candidateId,
+        detail: { attempt, candidateSha: null, reason: clip(reason, 480) },
+      });
+      c.store.candidates.transition(cand.candidateId, "needs_human", clip(reason, 480), attempt);
       setFindingStatus(finding.findingId, "needs-human");
       return "failed";
+    };
+    if (!result.candidate) {
+      const reason = `repair failed: ${result.error ?? "no candidate returned"}`;
+      // Commit and patch fields still describe the previous attempt, if there was one.
+      const none = { candidateSha: null, branch: null, patchHash: null, patchPath: null, changedFiles: [], linesChanged: 0 };
+      cand = c.store.candidates.put({ ...cand, ...none, limitations: [...cand.limitations, clip(reason, 500)] });
+      return fail(reason);
     }
     const r = result.candidate;
     const manifest = c.resolved.manifest;
@@ -691,6 +711,9 @@ export function createTools(c: Coordinator): ToolMap {
       setFindingStatus(finding.findingId, "needs-human");
       return "rejected";
     }
+    if (r.state === "rejected" || r.state === "needs_human")
+      return fail(`repair failed: ${[r.transitions.at(-1)?.reason, r.limitations.at(-1)].filter(Boolean).join("; ") || r.state}`);
+    if (r.candidateSha === null) return fail("candidate has no commit to replay");
     c.emit({
       actor: "maintainer",
       action: "repair.completed",
