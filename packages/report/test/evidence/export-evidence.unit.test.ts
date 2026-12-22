@@ -2,14 +2,15 @@
 // Every credential below is made up for the test.
 import { spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { syncBuiltinESMExports } from "node:module";
+import os, { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { sha256 } from "@encore/contracts";
 import { ExportRefused, checkExport, exportRun } from "../../../../scripts/evidence/export.ts";
 import { loadRun } from "../../../../scripts/evidence/load.ts";
-import { scanFile } from "../../../../scripts/evidence/scan.ts";
+import { localPrivateTerms, scanFile } from "../../../../scripts/evidence/scan.ts";
 import type { PrivateTerms } from "../../../../scripts/evidence/scan.ts";
 import { HOME, NOW, coverTracks, editRows, editText, writeSyntheticRun } from "./synthetic-run.ts";
 
@@ -143,6 +144,36 @@ describe("planted secrets stop the export", () => {
   it("names the rule and place, but does not repeat the secret", () => {
     const hits = scanFile("events.jsonl", Buffer.from(`ok\n{"a":"${GITHUB_TOKEN}"}\n`), TERMS);
     expect(hits).toEqual([{ file: "events.jsonl", line: 2, rule: "GitHub token" }]);
+  });
+});
+
+describe("generic machine accounts", () => {
+  const account = { user: "", home: "" };
+  beforeEach(() => {
+    vi.spyOn(os, "userInfo").mockImplementation(() => ({ username: account.user }) as ReturnType<typeof os.userInfo>);
+    vi.spyOn(os, "homedir").mockImplementation(() => account.home);
+    syncBuiltinESMExports();
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    syncBuiltinESMExports();
+  });
+  const rules = (text: string, extra: string[] = []): string[] =>
+    scanFile("report.md", Buffer.from(text), localPrivateTerms({}, [], extra)).map((h) => h.rule);
+
+  it("a CI account name does not stop a clean export, but its home path does", () => {
+    Object.assign(account, { user: "runner", home: "/home/runner" });
+    expect(rules("The runner resumed the run.")).toEqual([]);
+    expect(rules("log at /home/runner/x")).toContain("home or temporary path");
+    const terms = localPrivateTerms({}, []);
+    expect(() => exportRun(loadRun(copy()), { kind: "overnight", outDir: out(), terms, now: NOW })).not.toThrow();
+  });
+
+  it("a real account name still stops it, and so does a generic word from the lease host", () => {
+    Object.assign(account, { user: "janedoe", home: "/home/jdoe-home" });
+    expect(rules("by janedoe")).toContain("user, host or Git identity");
+    expect(rules("in jdoe-home")).toContain("user, host or Git identity");
+    expect(rules("The runner resumed.", ["runner"])).toContain("user, host or Git identity");
   });
 });
 
