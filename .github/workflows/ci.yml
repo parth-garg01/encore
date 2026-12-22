@@ -39,9 +39,13 @@ jobs:
         with:
           path: .encore/cache/redis-binaries
           key: redis-8.12.2-${{ runner.os }}-${{ runner.arch }}
-      - name: Provide private lab binaries (Postgres from the runner image, Redis 8.12.2 built from source)
+      - name: Provide private lab binaries (Postgres 17, Redis 8.12.2 built from source)
         run: |
-          PGBIN="$(ls -d /usr/lib/postgresql/*/bin | sort -V | tail -1)"
+          # The lab pins Postgres 17; the runner image ships a newer major. Install 17 from the
+          # runner's PGDG repository without creating or starting a default cluster.
+          echo "create_main_cluster = false" | sudo tee -a /etc/postgresql-common/createcluster.conf > /dev/null
+          sudo apt-get install -y --no-install-recommends postgresql-17 > /dev/null
+          PGBIN=/usr/lib/postgresql/17/bin
           test -x "$PGBIN/initdb" || { echo "initdb not found under /usr/lib/postgresql"; exit 1; }
           export ENCORE_PG_BIN="$PGBIN"
           echo "ENCORE_PG_BIN=$PGBIN" >> "$GITHUB_ENV"
