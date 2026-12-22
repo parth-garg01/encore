@@ -1,4 +1,4 @@
-import { ATTRIBUTION, ReportRecord, SCHEMA_VERSION } from "@encore/contracts";
+import { ATTRIBUTION, ReportRecord, SCHEMA_VERSION, finalReplayPassed } from "@encore/contracts";
 import type { Candidate, EventRecord, Finding, GateEvidence, RunSnapshot } from "@encore/contracts";
 
 const TERMINAL_PHASES = new Set(["passed", "reproduced", "inconclusive", "blocked"]);
@@ -15,13 +15,8 @@ function byKey<T>(items: readonly T[], key: (t: T) => string): T[] {
   });
 }
 
-function isVerified(c: Candidate): boolean {
-  return (
-    c.state === "ready_for_review" &&
-    c.gate?.status === "passed" &&
-    c.verification.length > 0 &&
-    c.verification.every((v) => v.verdict === "pass")
-  );
+export function isVerified(c: Candidate): boolean {
+  return c.state === "ready_for_review" && c.gate?.status === "passed" && finalReplayPassed(c);
 }
 
 /** Relative, non-traversing paths only. */

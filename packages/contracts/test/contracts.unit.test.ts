@@ -4,9 +4,11 @@ import {
   assertCaseTransition,
   assertRepairTransition,
   assertCompatibleSchema,
+  Candidate,
   CaseRecord,
   canonicalJson,
   EventRecord,
+  finalVerification,
   findingFingerprint,
   ManifestError,
   OrderInput,
@@ -140,5 +142,31 @@ describe("sanitization", () => {
   });
   it("renders markup as inert text and strips control characters", () => {
     expect(plainText("<script>x</script>\u0007ok")).toBe("<script>x</script>ok");
+  });
+});
+
+describe("finalVerification (D-024)", () => {
+  const entry = (verdict: "pass" | "fail", attempt?: number) => ({
+    caseId: "case_0001",
+    verdict,
+    ...(attempt === undefined ? {} : { attempt }),
+  });
+  const verdicts = (attempt: number, verification: Candidate["verification"]) =>
+    finalVerification({ attempt, verification }).map((v) => v.verdict);
+
+  it("keeps the attempt number when a record is parsed", () => {
+    expect(Candidate.shape.verification.parse([entry("pass", 2)])).toEqual([entry("pass", 2)]);
+    expect(Candidate.shape.verification.safeParse([entry("pass", 3)]).success).toBe(false);
+  });
+  it("gives every entry of the current attempt and no earlier one", () => {
+    expect(verdicts(2, [entry("fail", 1), entry("pass", 2), entry("pass", 2)])).toEqual(["pass", "pass"]);
+    expect(verdicts(2, [entry("pass", 1), entry("pass", 2), entry("fail", 2)])).toEqual(["pass", "fail"]);
+    expect(verdicts(2, [entry("pass", 1)])).toEqual([]);
+  });
+  it("reads old records by position", () => {
+    expect(verdicts(1, [entry("pass")])).toEqual(["pass"]);
+    expect(verdicts(2, [entry("fail"), entry("pass")])).toEqual(["pass"]);
+    expect(verdicts(2, [entry("pass")])).toEqual([]);
+    expect(verdicts(1, [])).toEqual([]);
   });
 });

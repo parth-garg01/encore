@@ -1,4 +1,4 @@
-import { GateEvidence, MAX_REPAIR_ATTEMPTS } from "@encore/contracts";
+import { GateEvidence, MAX_REPAIR_ATTEMPTS, finalReplayPassed } from "@encore/contracts";
 import type { Candidate } from "@encore/contracts";
 import { advanceCandidate } from "./repair.ts";
 
@@ -15,7 +15,7 @@ export interface StepResult {
  */
 export function applyReplay(c: Candidate, verification: Candidate["verification"], clock: () => number = Date.now): StepResult {
   if (c.state !== "replaying") throw new Error(`replay results only apply in state replaying, not ${c.state}`);
-  const withV: Candidate = { ...c, verification: [...c.verification, ...verification] };
+  const withV: Candidate = { ...c, verification: [...c.verification, ...verification.map((v) => ({ ...v, attempt: c.attempt }))] };
   const ok = verification.length > 0 && verification.every((v) => v.verdict === "pass");
   if (ok) return { candidate: advanceCandidate(withV, "quality_pending", "independent replay passed", clock), followUpAllowed: false };
   const bad = verification.filter((v) => v.verdict !== "pass").map((v) => `${v.caseId}=${v.verdict}`);
@@ -25,7 +25,7 @@ export function applyReplay(c: Candidate, verification: Candidate["verification"
 
 /**
  * Record a quality-gate result for a candidate in `quality_pending` (T18). Only a `passed` gate for the exact
- * candidate SHA, with an all-pass independent replay, makes the candidate ready for review. Pending keeps waiting;
+ * candidate SHA, with an all-pass independent replay of the current attempt, makes the candidate ready for review. Pending keeps waiting;
  * stale or a different revision is kept in history and re-checked for the right SHA; unavailable or unverified
  * delivers the patch for a human with the gate labelled as such (never approved); failed may trigger one follow-up.
  */
@@ -43,8 +43,7 @@ export function applyGate(c: Candidate, gateInput: GateEvidence, clock: () => nu
     case "pending":
       return { candidate: withGate, followUpAllowed: false };
     case "passed": {
-      const replayOk = c.verification.length > 0 && c.verification.every((v) => v.verdict === "pass");
-      if (!replayOk) {
+      if (!finalReplayPassed(c)) {
         return {
           candidate: {
             ...advanceCandidate(withGate, "needs_human", "quality gate passed but no all-pass independent replay is recorded", clock),

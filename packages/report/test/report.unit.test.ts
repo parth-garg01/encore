@@ -3,7 +3,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { ATTRIBUTION } from "@encore/contracts";
-import type { ReportRecord, RunSnapshot } from "@encore/contracts";
+import type { Candidate, ReportRecord, RunSnapshot } from "@encore/contracts";
 import {
   buildReport,
   businessTotals,
@@ -122,6 +122,37 @@ describe("totals", () => {
       c.state === "ready_for_review" ? { ...c, verification: [{ caseId: "case_0001", verdict: "fail" as const }] } : c,
     );
     expect(buildReport(s2).totals.verifiedRepairs).toBe(0);
+  });
+
+  it.each([
+    ["with attempt numbers", { attempt: 1 }, { attempt: 2 }],
+    ["in an old record", {}, {}],
+  ])("counts a repair that passes on its second attempt and shows the failed one, %s (D-024)", (_name, first, second) => {
+    const s = defectSnapshot();
+    const verification = [
+      { caseId: "case_0001", ...first, verdict: "fail" as const },
+      { caseId: "case_0001", ...second, verdict: "pass" as const },
+    ];
+    s.candidates = s.candidates.map((c) => (c.state === "ready_for_review" ? { ...c, attempt: 2, verification } : c));
+    const r = buildReport(s);
+    expect(r.totals.verifiedRepairs).toBe(1);
+    expect(r.headline).toContain("1 repair is ready for review.");
+    for (const text of [renderMarkdown(r), renderHtml(r)]) {
+      expect(text).toContain("(verified)");
+      expect(text.replaceAll("\\", "")).toContain("Verification: case_0001 pass · earlier attempts: attempt 1: case_0001 fail");
+    }
+  });
+
+  it("does not count a repair when only its first attempt passed or a final replay failed (D-024)", () => {
+    const s = defectSnapshot();
+    const total = (...verification: Candidate["verification"]) => {
+      const candidates = s.candidates.map((c) => (c.state === "ready_for_review" ? { ...c, attempt: 2, verification } : c));
+      return buildReport({ ...s, candidates }).totals.verifiedRepairs;
+    };
+    expect(total({ caseId: "case_0001", attempt: 1, verdict: "pass" })).toBe(0);
+    expect(total({ caseId: "case_0001", attempt: 2, verdict: "pass" }, { caseId: "case_0002", attempt: 2, verdict: "inconclusive" })).toBe(
+      0,
+    );
   });
 
   it("next actions for the defect run", () => {

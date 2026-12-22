@@ -1,5 +1,6 @@
-import { HOOK_DESCRIPTIONS } from "@encore/contracts";
+import { HOOK_DESCRIPTIONS, finalVerification } from "@encore/contracts";
 import type { Candidate, Finding, GateEvidence, ReportRecord } from "@encore/contracts";
+import { isVerified } from "./build.ts";
 
 export const LINKS = {
   event: "https://www.wemakedevs.org/hackathons/nightshift",
@@ -77,13 +78,15 @@ function result(v: boolean | null, truthy: string, falsy: string): string {
   return v === null ? "not recorded" : v ? truthy : falsy;
 }
 
-function isVerified(c: Candidate): boolean {
-  return (
-    c.state === "ready_for_review" &&
-    c.gate?.status === "passed" &&
-    c.verification.length > 0 &&
-    c.verification.every((v) => v.verdict === "pass")
-  );
+/** The verdicts of the current attempt, then any earlier attempt as history. */
+function verificationText(c: Candidate): string {
+  const final = finalVerification(c).map((v) => `${v.caseId} ${v.verdict}`);
+  const earlier = c.verification
+    .map((v, i) => ({ ...v, attempt: v.attempt ?? i + 1 }))
+    .filter((v) => v.attempt !== c.attempt)
+    .map((v) => `attempt ${v.attempt}: ${v.caseId} ${v.verdict}`);
+  const text = final.length === 0 ? "none recorded" : final.join(", ");
+  return earlier.length === 0 ? text : `${text} · earlier attempts: ${earlier.join(", ")}`;
 }
 
 function findingBlocks(f: Finding): Block[] {
@@ -135,7 +138,7 @@ function candidateBlocks(c: Candidate): Block[] {
     ["Changed files: ", c.changedFiles.length === 0 ? "none" : c.changedFiles.join(", ")],
     ["Lines changed: ", String(c.linesChanged)],
     ["Patch: ", c.patchPath === null ? "none" : { code: c.patchPath }],
-    ["Verification: ", c.verification.length === 0 ? "none recorded" : c.verification.map((v) => `${v.caseId} ${v.verdict}`).join(", ")],
+    ["Verification: ", verificationText(c)],
     gateInline(c.gate),
   ];
   if (c.prUrl !== null) items.push(["Pull request: ", isSafeUrl(c.prUrl) ? { link: c.prUrl, text: c.prUrl } : c.prUrl]);
