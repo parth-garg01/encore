@@ -9,3 +9,5 @@ export * from "./barrier.ts";
 export * from "./evidence.ts";
 export * from "./case-runner.ts";
 export * from "./lab.ts";
+export * from "./scenario.ts";
+export * from "./regression.ts";
