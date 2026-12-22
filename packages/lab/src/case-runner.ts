@@ -224,7 +224,7 @@ function mapSubmissionStatus(raw: unknown, httpStatus: number): SubmissionResult
 function emptyReport(inputs: OrderInput[], expectedInvariants: CaseRecord["expectedInvariants"]): InvariantReport {
   const e = emptyEvidence();
   const full = checkInvariants({ inputs, submissions: [], ...e, expectedInvariants });
-  return { ...full, results: [], violated: [] };
+  return { ...full, results: [], violated: [], proven: [], unanswered: [] };
 }
 
 function repoRelative(p: string): string {
@@ -780,6 +780,7 @@ export async function executeCase(o: ExecuteCaseOptions): Promise<Observation> {
     interruptionsPlanned,
     interruptionsDone,
     unexpectedWorkerExit,
+    control: kind === "control",
   });
   if (outage !== null && decided.verdict !== "blocked") {
     decided = { verdict: "inconclusive", reason: outage };
