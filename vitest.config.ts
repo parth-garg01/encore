@@ -15,7 +15,12 @@ export default defineConfig({
       {
         test: {
           name: "unit",
-          include: ["packages/*/test/**/*.unit.test.ts", "apps/runner/test/**/*.unit.test.ts", "examples/*/test/**/*.unit.test.ts"],
+          include: [
+            "packages/*/test/**/*.unit.test.ts",
+            "apps/runner/test/**/*.unit.test.ts",
+            "apps/web/test/**/*.unit.test.ts",
+            "examples/*/test/**/*.unit.test.ts",
+          ],
           environment: "node",
         },
       },
