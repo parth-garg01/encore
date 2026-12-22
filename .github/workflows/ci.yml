@@ -26,17 +26,36 @@ jobs:
       ENCORE_MODEL: policy
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      - name: Restore Redis 8.12.2 build cache
+        uses: actions/cache@v4
+        with:
+          path: .encore/cache/redis-binaries
+          key: redis-8.12.2-${{ runner.os }}-${{ runner.arch }}
+      - name: Provide private lab binaries (Postgres from the runner image, Redis 8.12.2 built from source)
+        run: |
+          echo "ENCORE_PG_BIN=$(ls -d /usr/lib/postgresql/*/bin | sort -V | tail -1)" >> "$GITHUB_ENV"
+          if [ ! -x .encore/cache/redis-binaries/8.12.2/redis-server ]; then
+            REDISMS_VERSION=8.12.2 node ops/bootstrap.ts --build-redis --json > /tmp/bootstrap.json
+            mkdir -p .encore/cache/redis-binaries/8.12.2
+            cp "$(node -e 'const r=require("/tmp/bootstrap.json").find(x=>x.name==="redis");if(!r||!r.ok)process.exit(1);console.log(r.path)')" .encore/cache/redis-binaries/8.12.2/redis-server
+          fi
+          echo "ENCORE_REDIS_BIN=$PWD/.encore/cache/redis-binaries/8.12.2/redis-server" >> "$GITHUB_ENV"
+      - name: Check lab prerequisites
+        run: node ops/bootstrap.ts
       - run: npm run check
       - run: npm run test:coverage
       - run: npm run build
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
       - name: SonarQube Cloud scan
         if: ${{ env.SONAR_TOKEN != '' }}
         uses: SonarSource/sonarqube-scan-action@v5
