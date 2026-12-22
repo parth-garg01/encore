@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ApiRunResponse, EventRecord, RunRecord } from "@encore/contracts";
 import { createEventFeed, fetchRun, fetchRuns } from "./api.ts";
 import type { ConnectionState } from "./api.ts";
-import { isTerminalStatus, nightSentence, outstandingDecisions, runStateText, stateBanner } from "./derive.ts";
+import { isTerminalStatus, nightSentence, noDecisionsText, outstandingDecisions, runStateText, stateBanner } from "./derive.ts";
 import { About } from "./components/About.tsx";
 import { EventDetail } from "./components/EventDetail.tsx";
 import { EventList } from "./components/EventList.tsx";
@@ -247,7 +247,7 @@ function RunOverview({ runId }: { runId: string }) {
       <div className="two-col">
         <EventDetail event={selected} />
         <div>
-          <Decisions runId={run.runId} decisions={decisions} />
+          <Decisions runId={run.runId} decisions={decisions} emptyText={noDecisionsText(cases)} />
           <Capabilities capabilities={capabilities} />
           <ExportLinks runId={run.runId} />
         </div>
@@ -261,7 +261,7 @@ function Overview({ runs, selectedRunId, reloadRuns }: { runs: RunsState; select
   if (runs.status === "loading") {
     return (
       <main className="page" id="main">
-        <h1>The night’s result</h1>
+        <h1>Run result</h1>
         <p role="status">Loading runs…</p>
       </main>
     );
@@ -269,7 +269,7 @@ function Overview({ runs, selectedRunId, reloadRuns }: { runs: RunsState; select
   if (runs.status === "error") {
     return (
       <main className="page" id="main">
-        <h1>The night’s result</h1>
+        <h1>Run result</h1>
         <div role="alert" data-testid="api-error">
           <p className="tone-orange">Cannot reach the Encore API ({runs.message}).</p>
           <button type="button" onClick={reloadRuns}>
@@ -281,7 +281,7 @@ function Overview({ runs, selectedRunId, reloadRuns }: { runs: RunsState; select
   }
   return (
     <main className="page" id="main">
-      <h1>The night’s result</h1>
+      <h1>Run result</h1>
       {selectedRunId === null ? (
         <p className="lead" data-testid="night-sentence">
           {nightSentence(null, [], [], [])}
