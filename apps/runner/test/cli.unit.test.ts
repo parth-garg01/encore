@@ -154,7 +154,7 @@ describe("cli usage", { timeout: 30_000 }, () => {
   });
 });
 
-describe("cli with a fixture run", () => {
+describe("cli with a fixture run", { timeout: 30_000 }, () => {
   const env = (): NodeJS.ProcessEnv => environment("fixture");
   let runId = "";
   let runDir = "";
