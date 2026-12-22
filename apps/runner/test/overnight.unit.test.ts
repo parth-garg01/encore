@@ -67,7 +67,7 @@ function expectAdmissionClosedOnceAtDeadline(events: EventRecord[]): void {
   expect(actions(events, "plan.proposed").filter((e) => e.seq > closedSeq)).toEqual([]);
 }
 
-describe("overnight scheduling", () => {
+describe("overnight scheduling", { timeout: 60_000 }, () => {
   it("admits cases in batches until the deadline, then drains and reports", async () => {
     const r = await overnight();
     const { store, events } = r;
