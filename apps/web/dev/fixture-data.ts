@@ -61,7 +61,7 @@ export interface FixtureState {
   artifact(runId: string, relPath: string): string | null;
   hasRun(runId: string): boolean;
   /** Append the next synthetic event (seq = last + 1) to the fixture run and return it. */
-  append(input?: { action?: string; actor?: string; status?: string }): EventRecord;
+  append(input?: { action?: string; actor?: string; status?: string; detail?: Record<string, string> }): EventRecord;
   reset(): void;
 }
 
@@ -351,7 +351,7 @@ export function createFixtureState(): FixtureState {
     },
     report: (id) => (id === FIXTURE_RUN_ID ? report : null),
     artifact: (id, rel) => (id === FIXTURE_RUN_ID ? (artifacts.get(rel) ?? null) : null),
-    append(input = {}) {
+    append(input: { action?: string; actor?: string; status?: string; detail?: Record<string, string> } = {}) {
       const last = events[events.length - 1];
       const seq = (last?.seq ?? 0) + 1;
       const elapsedMs = (last?.elapsedMs ?? 0) + 5000;
@@ -368,7 +368,7 @@ export function createFixtureState(): FixtureState {
         findingId: null,
         candidateId: null,
         correlationId: "fixture",
-        detail: { synthetic: true, note: `synthetic fixture event ${seq}` },
+        detail: input.detail ?? { synthetic: true, note: `synthetic fixture event ${seq}` },
         fixture: true,
       });
       events = [...events, ev];

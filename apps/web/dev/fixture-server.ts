@@ -225,9 +225,18 @@ export function startFixtureServer(options: FixtureServerOptions): Promise<Runni
     switch (url.pathname) {
       case "/__fixture/append": {
         const pick = (k: string): string | undefined => (typeof body[k] === "string" ? (body[k] as string) : undefined);
+        const rawDetail = body["detail"];
+        let detail: Record<string, string> | undefined;
+        if (rawDetail !== undefined) {
+          if (!rawDetail || typeof rawDetail !== "object" || Array.isArray(rawDetail))
+            return sendError(res, 400, "detail must be an object");
+          const entries = Object.entries(rawDetail as Record<string, unknown>);
+          if (entries.some(([, v]) => typeof v !== "string")) return sendError(res, 400, "detail values must be strings");
+          detail = Object.fromEntries(entries as [string, string][]);
+        }
         let event: EventRecord;
         try {
-          event = state.append({ action: pick("action"), actor: pick("actor"), status: pick("status") });
+          event = state.append({ action: pick("action"), actor: pick("actor"), status: pick("status"), detail });
         } catch (err) {
           return sendError(res, 400, err instanceof Error ? err.message : "invalid event");
         }

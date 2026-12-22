@@ -205,7 +205,9 @@ export function verificationSteps(
       "tirion",
       "Tirion diff",
       findingId,
-      find((e) => e.actor === "tirion" || e.action.startsWith("tirion.") || e.action.startsWith("repair.")),
+      find(
+        (e) => e.actor === "tirion" || e.action.startsWith("tirion.") || e.action === "repair.committed" || e.action === "tirion.finished",
+      ),
     ),
     fromEvent(
       "replay",
