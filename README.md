@@ -99,10 +99,9 @@ If PostgreSQL is missing on macOS, run `brew install postgresql@17`, then set `E
 
 ```bash
 node ops/bootstrap.ts --build-redis
-export ENCORE_REDIS_BIN=/path/printed/by/bootstrap/redis-server
 ```
 
-Set `ENCORE_REDIS_BIN` to the path the command prints. The lab does not search the build tool's own cache. `TO CONFIRM: from 811eaac on, the build goes where the lab looks.`
+The build goes into `.encore/cache`, where the lab looks for it. This path has unit tests with a stand-in build, but we have not run the full Redis build since changing it. If the lab still cannot find Redis, set `ENCORE_REDIS_BIN` to the path the command prints.
 
 ### Configuration
 
@@ -193,7 +192,11 @@ It planned 76 cases and ran the lab 404 times: 280 times on the original code an
 
 The four passes are the H0 cases with a single delivery, where the worker stops before it has done anything. In the two inconclusive cases every attempt failed, but the attempts did not break the same set of rules, so Encore did not call the failure repeatable.
 
-The eight blocked cases are a bug in our lab, D-032. All eight combined a concurrent duplicate delivery with two worker stops. The lab received a signal from a worker it had already stopped and gave up on the case. That combination was therefore never tested at H0, H2, H3 or H4. A fix is in progress and was not part of this run.
+The eight blocked cases are a bug in our lab, D-032. All eight combined a concurrent duplicate delivery with two worker stops, at H0, H2, H3 and H4. The lab received a signal from a worker it had already stopped and gave up on the case.
+
+The same bug affected two H1 cases without blocking them, `case_20261222T193359Z_d858e9` and `case_20261222T212353Z_c74c38`. In all six of their interrupted attempts, the second stop was counted at H1 but happened before the new worker got there. The failures they recorded are real, and no patch replay was affected. It does mean that this combination was not tested as planned at any hook during the run.
+
+We fixed D-032 after the run, in `ce14377`. The same combination then passed 35 of 35 executions on the real lab, across H0 to H4. That is a test of the lab, and it does not change the results of the six-hour run.
 
 Tirion made 16 repair attempts, one for each finding, and all succeeded on the first try. Each patch came with a regression test that failed on the original code and passed on the patch. All 124 replays and controls passed.
 
@@ -236,7 +239,7 @@ Take a case ID from the report and replay it on the original code:
 npm run encore -- replay --run RUN_ID --case CASE_ID --revision baseline
 ```
 
-A replay that reproduces the failure prints `verdict fail` and still exits 0, since the command itself worked. The checkout must be at the commit the run started from.
+A replay that reproduces the failure prints `verdict fail` and still exits 0, since the command itself worked. The checkout must be at the commit the run started from, or Encore refuses. For the six-hour run that is `8adfbcd`.
 
 To replay the latest repair for the same case:
 
@@ -257,7 +260,9 @@ node packages/lab/src/cli.ts replay \
 
 It exits 0 for pass, 1 for fail, 2 for inconclusive and 3 for blocked. Use `-a2` for a second attempt.
 
-`TO CONFIRM: the two candidate replay commands above on the real lab.` We have no saved result of running either one by hand on a real candidate. The replays inside a run are tested and recorded.
+It does not check the commit, so it also works from newer code. Pass `--source examples/checkout` to replay on the original app.
+
+We ran both commands by hand on a copy of the six-hour run, for the H2 case above. `encore replay --revision candidate` passed. The lab command exited 1 on the original code, where order A had 2 charges, and 0 on the patch, where it had 1. A replay by hand uses only the orders in the case. It does not add order B, as the replays inside a run do.
 
 Review the patch at `runs/RUN_ID/repairs/CANDIDATE_ID/patch.diff`. The same change is on a local branch named `encore/repair/<finding-id>/a<attempt>`. Encore never merges or pushes it.
 
@@ -280,6 +285,8 @@ ENCORE_MODEL=policy npm run encore -- drill --kill-after case-active --lab fixtu
 The drill checks that finished work was not repeated, interrupted operations were recovered under their original IDs, every case appears once, the event log has no gaps, and the report matches the stored state. It writes the details to `runs/<run-id>/drill.json`.
 
 All four real-lab points passed 9 of 9 checks on 22 December 2026. **These drills used the `policy` model and are non-qualifying.** They ran on `6517d77` and `8dc93e7`, before later changes to the resume code. The six-hour run had no crash, so it does not test recovery.
+
+`PENDING: run ID and result of the real-lab drill on the current code.`
 
 | Point | Run |
 | --- | --- |
@@ -344,8 +351,6 @@ By default the roles and Tirion share your Claude plan, so one can exhaust the o
 
 ## Troubleshooting
 
-**`doctor` says Redis is unavailable, but bootstrap finds it.** `doctor` looks only at `ENCORE_REDIS_BIN` and `PATH`. Trust `node ops/bootstrap.ts`, or set the variable. `TO CONFIRM: fixed from 811eaac on.`
-
 **A setting in `.env` is ignored.** Load it into the shell as shown under Configuration.
 
 **Port already in use.** Set `ENCORE_PORT_BASE` to a free range, for example 15000.
@@ -354,7 +359,9 @@ By default the roles and Tirion share your Claude plan, so one can exhaust the o
 
 **Exit 5 on resume or baseline replay.** The commit or manifest changed. Check out the commit in `runs/<run-id>/manifest.json`.
 
-**A case is `blocked` with "barrier was reached by pid".** This is D-032, described under the six-hour run. It says nothing about your app.
+**A case is `blocked` with "barrier was reached by pid".** This is D-032, described under the six-hour run, and it says nothing about your app. Update to `ce14377` or later.
+
+**A good patch is `needs_human` after an H1 case with two stops.** This is D-034, which is open. A patch that charges only once reaches H1 only once, so the lab cannot make the second stop and reports `inconclusive`. Review that patch yourself.
 
 **A repair is `needs_human`.** Read `tirion-result.json` in its repair directory. The causes seen so far are an exhausted plan quota and Tirion asking for a permission. Encore keeps Tirion in `fail-on-ask` mode on purpose.
 
@@ -375,7 +382,11 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-`TO CONFIRM: npm run verify and npm run test:sponsors.` Up to `8adfbcd`, both print `BLOCKED` and exit 2. They work from `811eaac` on, where `verify` runs every local suite, and `test:sponsors` makes real Omega and Tirion calls and one SonarQube lookup.
+Two more commands run groups of checks. Add `-- --plan` to either one to see what it would do without running anything.
+
+`npm run verify` runs every local suite. The smoke suite makes one real Tirion edit, unless you set `ENCORE_SKIP_REAL_TIRION=1`. `TO CONFIRM: result of a full npm run verify on the current code.`
+
+`npm run test:sponsors` makes a real Omega handoff, a real Tirion edit and a SonarQube lookup, and uses your Claude plan. We ran it on `811eaac`. Omega passed, SonarQube was blocked because it is not configured, and Tirion failed by reaching its 600-second limit. The same Tirion test passed in 21 seconds when repeated alone.
 
 Test results and remaining work are in the [final report](docs/final-report.md), the test coverage is in the [acceptance matrix](docs/acceptance.md), and defects are in the [defect register](docs/defects.md).
 
