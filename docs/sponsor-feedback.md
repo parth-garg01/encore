@@ -1,6 +1,6 @@
 # Sponsor feedback
 
-**Draft. This has not been submitted to anyone.** It covers what happened while building Encore on 21 and 22 December 2026. The incidents come from the build diary, the three handoffs, the defect register, the lead's run notes and saved run results.
+**Draft. This has not been submitted to anyone.** It covers what happened while building and running Encore from 21 to 23 December 2026. The incidents come from the build diary, the three handoffs, the defect register, the lead's run notes and saved run results.
 
 ## Sonar: Tirion
 
@@ -14,6 +14,8 @@ Resuming a session worked well. Several build sessions stopped halfway, and we c
 
 The repairs were real. In `run_20261222T101217Z_2a4673`, two of three attempts produced a small patch with a regression test that failed on the original code and passed on the patch. Both then passed our independent replay. They changed 57 and 70 lines and took 56 and 42 seconds.
 
+The six-hour run, `run_20261222T173353Z_8d1471`, was better still. Encore called Tirion 16 times, and all 16 calls succeeded. None stopped for a permission, the plan quota or a stream failure. The sessions took 38 to 56 seconds each and changed 73 to 93 lines. Every regression test failed on the original code and passed on the patch, and every patch passed replay. The 16 fixes are close variations on one idea, since the findings share a root cause, so this shows consistency more than range.
+
 `fail-on-ask` did what it says. Tirion never went ahead with something it had not been allowed to do, and we never loosened that mode.
 
 The installer was also easy to trust. It works at user level, needs no admin rights and checks the developer signature.
@@ -22,7 +24,7 @@ The installer was also easy to trust. It works at user level, needs no admin rig
 
 **Provider profile flag.** Passing the profile as a CLI flag failed with "Build Provider profile ... not defined in the admitted settings". Setting `TIRION_BUILD_PROVIDER_PROFILE` worked. It would help if the flag accepted built-in profiles, or if the error named the variable.
 
-**Permission stops late in a task.** Several sessions wrote all their files, then ended as `permission_fail` because of a check at the end, such as a compound shell command or a background server. In unattended use, that turns nearly finished work into a failure. In one repair test, the patch was correct but Tirion then tried a shell command to prove the original failure, so we had to reject the result. It happened again in our main run: the third repair stopped after 23 seconds. We changed our prompt to say that our controller runs the tests. That helped but did not remove the problem.
+**Permission stops late in a task.** Several sessions wrote all their files, then ended as `permission_fail` because of a check at the end, such as a compound shell command or a background server. In unattended use, that turns nearly finished work into a failure. In one repair test, the patch was correct but Tirion then tried a shell command to prove the original failure, so we had to reject the result. It happened again in our main run: the third repair stopped after 23 seconds. We changed our prompt to say that our controller runs the tests. That helped but did not remove the problem in that run. It did not happen in the six-hour run.
 
 **`.env.example` treated as a secret.** Two sessions stopped when they tried to read it. The file holds only placeholders. Being careful here is reasonable, but it surprised us twice.
 
@@ -38,7 +40,7 @@ The installer was also easy to trust. It works at user level, needs no admin rig
 
 ## Sonar: SonarQube Cloud
 
-**We cannot give useful product feedback yet.** We had no token or project during the work described here, so no analysis has run. The CI scan step was skipped each time, and our gate lookup has been tested only against HTTP test doubles.
+**We cannot give useful product feedback yet.** We had no token or project during the work described here, so no analysis has run. All 16 repairs from the six-hour run are waiting at `quality_pending` for that reason. The CI scan step was skipped each time, and our gate lookup has been tested only against HTTP test doubles.
 
 What we can say is about our own design. Encore needs a gate result tied to one exact commit, because a passing `main` says nothing about a repair on another branch. Our repair branches are local and are not pushed, so we still need to work out how a candidate gets analysed.
 
@@ -72,7 +74,13 @@ Omega also warned us about a real risk. `OMEGA_WORKFLOW_TOOL_JOURNAL_ABSENT` tol
 - A clear list of which steps are reused and which run again on resume.
 - A crash-test helper. We wrote our own to kill the process at a chosen step.
 
-`PENDING: anything learned about Omega from the six-hour run.`
+### The six-hour run
+
+Omega ran the three roles for 6.25 hours in one process. All 156 role decisions came from the model, and no workflow failed. Encore did not crash during the run, so it says nothing new about resume.
+
+The journal warning still appears when a run starts, because Omega cannot see that Encore keeps its own journal. A way to tell Omega that effects are journaled elsewhere would be welcome.
+
+One problem was ours, and we mention it only because others may hit it. In an earlier 15-minute rehearsal, our scheduling code overflowed the stack while the run was idle, and the process exited. We fixed it before the six-hour run.
 
 ## Before submitting
 
