@@ -26,6 +26,8 @@ The installer was also easy to trust. It works at user level, needs no admin rig
 
 **Permission stops late in a task.** Several sessions wrote all their files, then ended as `permission_fail` because of a check at the end, such as a compound shell command or a background server. In unattended use, that turns nearly finished work into a failure. In one repair test, the patch was correct but Tirion then tried a shell command to prove the original failure, so we had to reject the result. It happened again in our main run: the third repair stopped after 23 seconds. We changed our prompt to say that our controller runs the tests. That helped but did not remove the problem in that run. It did not happen in the six-hour run.
 
+**One unexplained timeout.** After the six-hour run, our sponsor check asked Tirion for one small edit, and it reached our 600-second limit without finishing. The same test passed in 21 seconds when we repeated it alone. We do not know the cause.
+
 **`.env.example` treated as a secret.** Two sessions stopped when they tried to read it. The file holds only placeholders. Being careful here is reasonable, but it surprised us twice.
 
 **Sandbox limits for integration work.** Tirion could not start Postgres or Redis in its sandbox, and Chromium was blocked too. We ran every integration and browser test outside Tirion. A documented way to allow named local services would have let it check much more of its own work.
@@ -77,6 +79,8 @@ Omega also warned us about a real risk. `OMEGA_WORKFLOW_TOOL_JOURNAL_ABSENT` tol
 ### The six-hour run
 
 Omega ran the three roles for 6.25 hours in one process. All 156 role decisions came from the model, and no workflow failed. Encore did not crash during the run, so it says nothing new about resume.
+
+A later check on `811eaac` also passed a real handoff through Omega, with two calls to Haiku 4.5.
 
 The journal warning still appears when a run starts, because Omega cannot see that Encore keeps its own journal. A way to tell Omega that effects are journaled elsewhere would be welcome.
 
