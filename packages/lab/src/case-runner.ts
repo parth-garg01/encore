@@ -305,6 +305,31 @@ export function effectivePattern(
   return kind === "control" ? "single" : rec.deliveryPattern;
 }
 
+/**
+ * Who caused a hold. "stale": a worker that the lab already stopped; two jobs of one worker can wait at the barrier together.
+ * H1 is reported by the provider, so there the current worker is the cause only when it passed H0 for the same order.
+ */
+export function holdSource(
+  h: Pick<BarrierHold, "hook" | "pid" | "ctx">,
+  s: {
+    providerPid: number | null;
+    currentWorkerPid: number;
+    /** Workers that the lab stopped and saw exit. */
+    stoppedPids: ReadonlySet<number>;
+    /** False when the target has no H0: then a hold at H1 cannot be traced to a worker. */
+    tracesH0: boolean;
+    passedH0: (workerPid: number, orderId: unknown) => boolean;
+  },
+): "current" | "stale" | "unknown" {
+  if (h.hook === "H1") {
+    if (s.providerPid !== null && h.pid !== s.providerPid) return "unknown";
+    if (s.stoppedPids.has(s.currentWorkerPid)) return "stale";
+    return s.stoppedPids.size > 0 && s.tracesH0 && !s.passedH0(s.currentWorkerPid, h.ctx.orderId) ? "stale" : "current";
+  }
+  if (s.stoppedPids.has(h.pid)) return "stale";
+  return h.pid === s.currentWorkerPid ? "current" : "unknown";
+}
+
 /** One execution of one case on a fresh dataset. Never throws for case-level problems; always cleans up its processes. */
 export async function executeCase(o: ExecuteCaseOptions): Promise<Observation> {
   const t0 = performance.now();
@@ -347,6 +372,9 @@ export async function executeCase(o: ExecuteCaseOptions): Promise<Observation> {
   let dbRequested = false as boolean;
   let pendingHolds = 0;
   let holdChain: Promise<void> = Promise.resolve();
+  const waitingHolds = new Set<BarrierHold>();
+  /** Pids of workers that the lab stopped and saw exit. */
+  const stoppedWorkers = new Set<number>();
   let provider = null as ManagedProcess | null;
   let currentWorker = null as ManagedProcess | null;
   let barrier = null as BarrierServer | null;
@@ -461,9 +489,27 @@ export async function executeCase(o: ExecuteCaseOptions): Promise<Observation> {
       WORKER_CONCURRENCY: deliveryPattern === "duplicate-concurrent" ? "2" : "1",
     });
 
+  const sourceOf = (h: BarrierHold, worker: ManagedProcess): ReturnType<typeof holdSource> =>
+    holdSource(h, {
+      providerPid: provider?.pid ?? null,
+      currentWorkerPid: worker.pid,
+      stoppedPids: stoppedWorkers,
+      tracesH0: o.manifest.hooks.includes("H0"),
+      passedH0: (pid, orderId) => (barrier?.passes() ?? []).some((p) => p.hook === "H0" && p.pid === pid && p.ctx.orderId === orderId),
+    });
+
+  /** Not an interruption: arm the barrier again before the replacement worker can reach it. */
+  const discardStale = async (h: BarrierHold): Promise<void> => {
+    waitingHolds.delete(h);
+    h.discard();
+    await ev("barrier.stale", { hook: h.hook, pid: h.pid, orderId: typeof h.ctx.orderId === "string" ? h.ctx.orderId : null });
+  };
+
   /** One interruption: verify the worker, kill it, release the barrier, start a replacement. */
   const handleHold = async (h: BarrierHold): Promise<void> => {
     try {
+      // Discarded while it waited behind the hold that stopped its worker.
+      if (!waitingHolds.delete(h)) return;
       await ev("barrier.reached", { hook: h.hook, pid: h.pid, orderId: typeof h.ctx.orderId === "string" ? h.ctx.orderId : null });
       const worker = currentWorker;
       if (stopping || aborted() || infraError !== null || unexpectedWorkerExit !== null || worker === null) {
@@ -477,15 +523,15 @@ export async function executeCase(o: ExecuteCaseOptions): Promise<Observation> {
         await fail(`worker identity check failed: ${id.detail}`);
         return;
       }
-      if (h.hook === "H1") {
-        if (provider !== null && h.pid !== provider.pid) {
-          h.release();
-          await fail(`barrier H1 was reached by pid ${h.pid}, not by the provider pid ${provider.pid}`);
-          return;
-        }
-      } else if (h.pid !== worker.pid) {
+      const source = sourceOf(h, worker);
+      if (source === "stale") {
+        await discardStale(h);
+        return;
+      }
+      if (source === "unknown") {
         h.release();
-        await fail(`barrier ${h.hook} was reached by pid ${h.pid}, not by the current worker pid ${worker.pid}`);
+        const expected = h.hook === "H1" ? `the provider pid ${String(provider?.pid)}` : `the current worker pid ${worker.pid}`;
+        await fail(`barrier ${h.hook} was reached by pid ${h.pid}, not by ${expected}`);
         return;
       }
 
@@ -499,6 +545,8 @@ export async function executeCase(o: ExecuteCaseOptions): Promise<Observation> {
         await fail(`worker pid ${worker.pid} was not confirmed gone: ${killed.detail}`);
         return;
       }
+      stoppedWorkers.add(worker.pid);
+      for (const waiting of [...waitingHolds]) if (sourceOf(waiting, worker) === "stale") await discardStale(waiting);
       if (stopping || aborted()) return;
 
       const next = launchWorker();
@@ -514,7 +562,13 @@ export async function executeCase(o: ExecuteCaseOptions): Promise<Observation> {
   };
 
   const onHold = (h: BarrierHold): void => {
+    // A request of a stopped worker can arrive after its replacement was launched.
+    if (currentWorker !== null && sourceOf(h, currentWorker) === "stale") {
+      void discardStale(h);
+      return;
+    }
     pendingHolds += 1;
+    waitingHolds.add(h);
     holdChain = holdChain.then(() => handleHold(h));
   };
 
