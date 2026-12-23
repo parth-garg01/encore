@@ -167,7 +167,7 @@ Everything has a default. `.env` is ignored by Git.
 | `TIRION_BUILD_BASE_MODEL` | `claude-sonnet-5-5` | Model Tirion uses for repairs |
 | `SONAR_HOST_URL` | `https://sonarcloud.io` | SonarQube Cloud address |
 | `SONAR_ORGANIZATION`, `SONAR_PROJECT_KEY`, `SONAR_TOKEN` | unset | Needed for gate lookups. Without them the gate is `unavailable`. With `ENCORE_PUBLISH=true` and a public project, the token can stay unset |
-| `ENCORE_PUBLISH` | `false` | `true` pushes each repair that passes replay to `encore/repair/<finding>` on `origin` and opens a draft pull request to `main`. Encore never merges it |
+| `ENCORE_PUBLISH` | `false` | `true` pushes each repair that passes replay to `encore/repair/<finding>` on `origin` and opens a draft pull request to `main`. Encore never merges it. It needs `gh` in a Homebrew folder, `/usr/local/bin` or `/usr/bin` |
 | `ENCORE_GITHUB_REPO` | unset | `owner/name` of the repository, needed to publish. It must match `origin`, and `gh` must be signed in |
 | `ENCORE_GATE_TIMEOUT_S`, `ENCORE_GATE_POLL_S` | `1200`, `20` | How long to wait for the gate of a pull request, and the time between checks |
 | `ENCORE_PORT_BASE` | `14000` | Postgres uses this port and Redis the next one |

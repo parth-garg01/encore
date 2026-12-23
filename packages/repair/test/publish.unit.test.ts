@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Candidate, Finding } from "@encore/contracts";
 import { findingMarker } from "../src/pr.ts";
 import type { GitHubPort, PullRequestRef } from "../src/pr.ts";
-import { createGhPort, publishBody, publishBranch, publishCandidate, repoOfRemote, runGh } from "../src/publish.ts";
+import { createGhPort, findGh, ghRunner, publishBody, publishBranch, publishCandidate, repoOfRemote } from "../src/publish.ts";
 import type { GhRunner } from "../src/publish.ts";
 import { newCandidate } from "../src/repair.ts";
 import { gitSync, makeFixtureRepo } from "./helpers.ts";
@@ -282,15 +282,18 @@ describe("gh client", () => {
     const token = `ghp_${"a1B2".repeat(9)}`;
     const script = `#!/bin/sh\nif [ "$1" = fail ]; then echo "bad ${token}" >&2; exit 1; fi\necho "$1:$(cat)"\n`;
     fs.writeFileSync(path.join(dir, "gh"), script, { mode: 0o755 });
-    vi.stubEnv("PATH", `${dir}:${process.env.PATH ?? ""}`);
+    const runGh = ghRunner([path.join(dir, "missing"), path.join(dir, "gh")]);
     try {
       expect(await runGh(["a b"], "text")).toBe("a b:text\n");
       const error = await runGh(["fail"]).catch((e: unknown) => String(e));
       expect(error).toContain("gh failed: bad");
       expect(error).not.toContain(token);
     } finally {
-      vi.unstubAllEnvs();
       fs.rmSync(dir, { recursive: true, force: true });
     }
+  });
+
+  it("says where it looked when gh is not in a known folder", () => {
+    expect(() => findGh(["/nonexistent/gh"])).toThrow("the GitHub CLI was not found at /nonexistent/gh");
   });
 });

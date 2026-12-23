@@ -1,4 +1,5 @@
 import { execFile } from "node:child_process";
+import { existsSync } from "node:fs";
 import os from "node:os";
 import { FindingId, Sha, finalVerification, plainText, redact } from "@encore/contracts";
 import type { Candidate, Finding } from "@encore/contracts";
@@ -136,16 +137,32 @@ export function publishBody(candidate: Candidate, finding: Finding | null): stri
 
 export type GhRunner = (args: string[], stdin?: string) => Promise<string>;
 
+const GH_PATHS = ["/opt/homebrew/bin/gh", "/usr/local/bin/gh", "/usr/bin/gh", "/home/linuxbrew/.linuxbrew/bin/gh"];
+
+/** The absolute path of `gh`. `PATH` is not searched, because a program in one of its folders could take the place of `gh`. */
+export function findGh(paths: readonly string[] = GH_PATHS): string {
+  const found = paths.find((p) => existsSync(p));
+  if (!found) throw new PublishError(`the GitHub CLI was not found at ${paths.join(", ")}`);
+  return found;
+}
+
 /** `gh` with an argument array. It uses the login that `gh` already has; Encore reads no GitHub token. */
-export const runGh: GhRunner = (args, stdin) =>
-  new Promise((resolve, reject) => {
-    const child = execFile("gh", args, { timeout: NETWORK_MS, encoding: "utf8", maxBuffer: 8 * 1024 * 1024 }, (err, stdout, stderr) => {
-      if (err) reject(new Error(plainText(`gh failed: ${(stderr || err.message).trim()}`, 400)));
-      else resolve(stdout);
+export const ghRunner =
+  (paths?: readonly string[]): GhRunner =>
+  (args, stdin) =>
+    new Promise((resolve, reject) => {
+      const child = execFile(
+        findGh(paths),
+        args,
+        { timeout: NETWORK_MS, encoding: "utf8", maxBuffer: 8 * 1024 * 1024 },
+        (err, stdout, stderr) => {
+          if (err) reject(new Error(plainText(`gh failed: ${(stderr || err.message).trim()}`, 400)));
+          else resolve(stdout);
+        },
+      );
+      child.stdin?.on("error", () => undefined);
+      child.stdin?.end(stdin ?? "");
     });
-    child.stdin?.on("error", () => undefined);
-    child.stdin?.end(stdin ?? "");
-  });
 
 function toRef(v: unknown): PullRequestRef {
   const p = v as {
@@ -169,7 +186,7 @@ function toRef(v: unknown): PullRequestRef {
   };
 }
 
-export function createGhPort(gh: GhRunner = runGh): GitHubPort {
+export function createGhPort(gh: GhRunner = ghRunner()): GitHubPort {
   return {
     async listPullRequests({ repo, head }) {
       // The owner prefix keeps a fork's branch of the same name out.
