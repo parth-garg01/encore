@@ -8,7 +8,7 @@
 - **Six-hour qualifying run: complete.** It passed `verify:evidence --expect overnight`. The sanitized evidence is in [evidence/overnight](../evidence/overnight).
 - **Repair: replay passed, quality check pending.** All 16 Tirion patches from the six-hour run passed their regression tests and independent replay. None is ready for review, because no quality gate has run.
 - **Omega and Tirion integration: complete.** Both were used throughout the six-hour run.
-- **SonarQube Cloud: connected on 23 December, gate unverified.** The CI scan of `main` ran on `2007959`. Of 70 flagged issues, 31 led to code changes in `318a37a` and 39 were left with reasons. That commit has not been scanned yet, and no candidate has been analysed.
+- **SonarQube Cloud: connected on 23 December, gate passing on `main`.** The CI scan of `main` ran on `2007959`. Of 70 flagged issues, 31 led to code changes in `318a37a` and 39 were left with reasons. The scan of `3138a51` passed the gate, with 95.6% coverage on new code and 17 issues still open in older code. No candidate has been analysed.
 - **Demo video: made, not uploaded.** The [demo script](demo-script.md) lists its shots and sources.
 - **Event submission: pending.** Nothing has been submitted.
 
@@ -158,7 +158,7 @@ The tabs in `2007959` added a browser test. There are now 14, each run at two si
 
 The [acceptance matrix](acceptance.md) maps T01 to T26 to these tests.
 
-`PENDING: SonarQube analysis of the final main.`
+The scan of `3138a51` passed the quality gate on 23 December. See the [project page](https://sonarcloud.io/project/overview?id=parth-garg01_encore) for the current result.
 
 ## Features and commits
 
@@ -276,4 +276,4 @@ Engineering:
 
 1. Decide on D-018, D-034, D-036, D-037 and the smaller issues above.
 2. Decide how a local candidate commit gets a SonarQube analysis.
-3. Get a SonarQube result for the final `main`, then replace every `PENDING` marker.
+3. Replace the remaining `PENDING` markers.

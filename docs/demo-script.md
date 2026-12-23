@@ -1,6 +1,6 @@
 # Demo script
 
-This describes the video as it was made on 23 December 2026. It runs for under two and a half minutes at 1920x1080, with subtitles burned in. The file is local and has not been uploaded.
+This describes the video as it was made on 23 December 2026. It runs for under two and a half minutes at 1920x1080, with subtitles burned in. It is on [YouTube](https://youtu.be/IbE50bk69gc).
 
 Every recording comes from a real session or a real run. Cuts and changed speeds are labelled on screen. The opening, the overnight numbers and the gate steps are drawn graphics.
 

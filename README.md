@@ -6,6 +6,8 @@ The bug it looks for is a common one. A worker charges a customer ₹500 and die
 
 > Built for WeMakeDevs Night Shift with Sonar's Tirion and SonarQube Cloud, and Future AGI's Omega. Sonar and Future AGI sponsor the hackathon.
 
+**[Watch the demo video](https://youtu.be/IbE50bk69gc)** (2:23)
+
 ## What the agents do
 
 Encore has three agents, and they run on Omega. Each one gets a single narrow job, a fixed list of workflow steps and a strict output format. They work through a run in this order, without anyone prompting them:
@@ -54,9 +56,9 @@ Encore finds the failure, reproduces it three times against a passing control, g
 
 The six-hour qualifying run is done. `run_20261222T173353Z_8d1471` ran for 6.25 hours on commit `8adfbcd`, with the real lab, real Tirion and `claude-code:claude-sonnet-5-5`, and passed `verify:evidence --expect overnight`. The numbers are [below](#the-six-hour-run). Its sanitized evidence is in [evidence/overnight](evidence/overnight). The [run log](runs/overnight-run_20261222T173353Z_8d1471.log) lists every event with its time.
 
-**The SonarQube Cloud gate is unverified.** The project was connected on 23 December, and the CI scan of `main` ran on `2007959`. SonarQube flagged 70 issues. We changed the code for 31 of them in `318a37a` and left 39 with reasons, and that commit has not been scanned yet. No repair candidate has been analysed. `PENDING: project URL and gate result.`
+**The SonarQube Cloud quality gate passes on `main`.** The scan of `3138a51` on 23 December met all six conditions, with 95.6% coverage on new code. The first analysis flagged 70 issues, and 17 are still open in older code. The current result is on the [project page](https://sonarcloud.io/project/overview?id=parth-garg01_encore). No repair candidate has been analysed.
 
-Because of that, Encore has not marked any repair as ready for review. All 16 repairs from the six-hour run passed independent replay and stopped at `quality_pending`. The report counts them as zero verified repairs.
+Because the overnight candidates have no gate result, Encore has not marked any repair as ready for review. All 16 repairs from the six-hour run passed independent replay and stopped at `quality_pending`. The report counts them as zero verified repairs.
 
 ## How it works
 
@@ -461,12 +463,12 @@ Test results and remaining work are in the [final report](docs/final-report.md),
 
 ## Links
 
-- [Demo script](docs/demo-script.md). `PENDING: video link.`
+- [Demo video](https://youtu.be/IbE50bk69gc) and the [script](docs/demo-script.md) behind it
 - [Sponsor feedback](docs/sponsor-feedback.md), a draft that has not been submitted
 - [Build diary](docs/build-diary.md)
 - [Night Shift](https://www.wemakedevs.org/hackathons/nightshift), [Tirion](https://www.tirioncode.com) and [Omega](https://github.com/future-agi/omega)
 - Six-hour evidence: [evidence/overnight](evidence/overnight). Start with [report.md](evidence/overnight/report.md).
-- `PENDING: SonarQube Cloud project link.`
+- [SonarQube Cloud project](https://sonarcloud.io/project/overview?id=parth-garg01_encore)
 
 ## License
 
