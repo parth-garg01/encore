@@ -26,17 +26,30 @@ async function getJson<T>(path: string): Promise<T> {
   return (await res.json()) as T;
 }
 
-const runPath = (runId: string): string => `/api/runs/${encodeURIComponent(runId)}`;
+/** An ID from the address bar becomes a path segment; "." and ".." would survive encodeURIComponent and change the path. */
+const isId = (id: string): boolean => /^[A-Za-z0-9_-]+$/.test(id);
+function segment(id: string): string {
+  if (!isId(id)) throw new ApiError(400, "invalid ID");
+  return id;
+}
+const runPath = (runId: string): string => `/api/runs/${segment(runId)}`;
 
 export const fetchRuns = (): Promise<ApiRunsResponse> => getJson<ApiRunsResponse>("/api/runs");
-export const fetchRun = (runId: string): Promise<ApiRunResponse> => getJson<ApiRunResponse>(runPath(runId));
-export const fetchFinding = (runId: string, findingId: string): Promise<ApiFindingResponse> =>
-  getJson<ApiFindingResponse>(`${runPath(runId)}/findings/${encodeURIComponent(findingId)}`);
-export const fetchReport = (runId: string): Promise<ReportRecord> => getJson<ReportRecord>(`${runPath(runId)}/report`);
+export const fetchRun = async (runId: string): Promise<ApiRunResponse> => getJson<ApiRunResponse>(runPath(runId));
+export const fetchFinding = async (runId: string, findingId: string): Promise<ApiFindingResponse> =>
+  getJson<ApiFindingResponse>(`${runPath(runId)}/findings/${segment(findingId)}`);
+export const fetchReport = async (runId: string): Promise<ReportRecord> => getJson<ReportRecord>(`${runPath(runId)}/report`);
 
 /** Same-origin artifact URL, or null when the relative path could escape the run directory. */
 export function artifactHref(runId: string, relPath: string): string | null {
-  if (!relPath || relPath.startsWith("/") || relPath.includes("\\") || relPath.includes("\0") || /^[A-Za-z][A-Za-z0-9+.-]*:/.test(relPath))
+  if (
+    !isId(runId) ||
+    !relPath ||
+    relPath.startsWith("/") ||
+    relPath.includes("\\") ||
+    relPath.includes("\0") ||
+    /^[A-Za-z][A-Za-z0-9+.-]*:/.test(relPath)
+  )
     return null;
   const parts = relPath.split("/");
   if (parts.some((p) => p === ".." || p === "." || p === "")) return null;
@@ -80,6 +93,10 @@ export interface EventFeed {
 }
 
 export function createEventFeed(runId: string, handlers: EventFeedHandlers, options: EventFeedOptions = {}): EventFeed {
+  if (!isId(runId)) {
+    handlers.onState("disconnected");
+    return { close: () => undefined };
+  }
   const doFetch = options.fetchImpl ?? ((input: string) => fetch(input));
   const makeSource = options.eventSourceFactory ?? ((url: string) => new EventSource(url));
   const backoff = options.backoffMs ?? [500, 1000, 2000, 5000];
