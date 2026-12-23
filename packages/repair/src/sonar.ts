@@ -91,10 +91,11 @@ export function createSonarClient(cfg: SonarConfig): SonarClient {
   const maxRetries = Math.max(0, cfg.maxRetries ?? 3);
 
   const missing: string[] = [];
-  if (!token) missing.push("token (SONAR_TOKEN)");
   if (!organization) missing.push("organization (SONAR_ORGANIZATION)");
   if (!projectKey) missing.push("projectKey (SONAR_PROJECT_KEY)");
+  // No token is needed for the results of a public project. A private one answers 401, 403 or 404: "unavailable".
   const configured = missing.length === 0;
+  const authorization: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
 
   /** Text that may reach a result: the token is removed, secrets redacted, control characters stripped, length bounded. */
   function clean(text: string, max: number): string {
@@ -141,7 +142,7 @@ export function createSonarClient(cfg: SonarConfig): SonarClient {
       try {
         res = await fetchFn(url, {
           method: "GET",
-          headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
+          headers: { ...authorization, Accept: "application/json" },
           signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
         });
       } catch (e) {
@@ -149,11 +150,13 @@ export function createSonarClient(cfg: SonarConfig): SonarClient {
         continue;
       }
       if (res.status === 401 || res.status === 403) {
-        throw new SonarError("auth", `SonarQube rejected the token (HTTP ${res.status})`, res.status);
+        const who = token ? "rejected the token" : "refused a request without a token";
+        throw new SonarError("auth", `SonarQube ${who} (HTTP ${res.status})`, res.status);
       }
       if (res.status === 404) throw new SonarError("notfound", "project not found", 404);
-      if (res.status >= 500) {
-        last = new SonarError("server", `SonarQube server error (HTTP ${res.status})`, res.status);
+      if (res.status >= 500 || res.status === 429) {
+        const what = res.status === 429 ? "SonarQube limits the request rate" : "SonarQube server error";
+        last = new SonarError("server", `${what} (HTTP ${res.status})`, res.status);
         continue;
       }
       if (!res.ok) throw new SonarError("http", `unexpected SonarQube response (HTTP ${res.status})`, res.status);
@@ -173,7 +176,37 @@ export function createSonarClient(cfg: SonarConfig): SonarClient {
     return {};
   }
 
+  /**
+   * The latest analysis of a pull request. SonarQube Cloud accepts `pullRequest` in /api/project_analyses/search, but ignores it
+   * and answers with the main branch, so the revision comes from the list of pull requests.
+   */
+  async function pullRequestAnalysis(key: string): Promise<{ sha: string | null; date: string | null; done: boolean } | null> {
+    const list = obj(await getJson("/api/project_pull_requests/list", { project: projectKey }))?.pullRequests;
+    if (!Array.isArray(list)) throw new SonarError("malformed", "SonarQube returned an unexpected list of pull requests");
+    const pr = list.map((p) => obj(p)).find((p) => p !== null && String(p.key) === key);
+    if (!pr) return null;
+    return { sha: str(obj(pr.commit)?.sha), date: str(pr.analysisDate), done: str(obj(pr.status)?.qualityGateStatus) !== null };
+  }
+
+  async function checkPullRequest(target: RevisionTarget, pullRequest: string): Promise<GateEvidence> {
+    const sha = target.sha;
+    const before = await pullRequestAnalysis(pullRequest);
+    if (!before || before.date === null || !before.done)
+      return evidence(target, "pending", `no analysis of pull request #${pullRequest} yet`);
+    if (before.sha !== sha) {
+      const other = before.sha ? shortSha(before.sha) : "an unknown revision";
+      return evidence(target, "stale", `the latest analysis of pull request #${pullRequest} is for ${other}, not ${shortSha(sha)}`);
+    }
+    const result = await gateResult(target, { projectKey, pullRequest }, null);
+    // The gate and the issues are not tied to a revision: a newer analysis can replace them between two requests.
+    const after = await pullRequestAnalysis(pullRequest);
+    if (after?.sha !== sha || after.date !== before.date)
+      return evidence(target, "pending", `the analysis of pull request #${pullRequest} changed while it was read`);
+    return result;
+  }
+
   async function check(target: RevisionTarget): Promise<GateEvidence> {
+    if (target.pullRequest) return checkPullRequest(target, target.pullRequest);
     const sha = target.sha;
     let taskAnalysisId: string | null = null;
 
@@ -225,9 +258,13 @@ export function createSonarClient(cfg: SonarConfig): SonarClient {
       }
       return evidence(target, "pending", "no analysis for this revision yet");
     }
-    const analysisId = chosen.key;
+    return gateResult(target, { analysisId: chosen.key }, chosen.key);
+  }
 
-    const gateBody = obj(obj(await getJson("/api/qualitygates/project_status", { analysisId }))?.projectStatus);
+  /** The gate status, its conditions and the open issues. `query` selects the analysis; the caller has checked its revision. */
+  async function gateResult(target: RevisionTarget, query: Record<string, string>, analysisId: string | null): Promise<GateEvidence> {
+    const sha = target.sha;
+    const gateBody = obj(obj(await getJson("/api/qualitygates/project_status", query))?.projectStatus);
     const gateStatus = str(gateBody?.status);
     if (!gateBody || !gateStatus) throw new SonarError("malformed", "SonarQube returned an unexpected quality gate payload");
     const conditions = arr(gateBody.conditions)
@@ -296,19 +333,29 @@ export function createSonarClient(cfg: SonarConfig): SonarClient {
       });
   }
 
-  async function lookup(target: RevisionTarget): Promise<GateEvidence> {
+  const lookup = async (target: RevisionTarget): Promise<GateEvidence> => (await look(target)).result;
+
+  /** `again` is true when a later lookup can give another answer. */
+  async function look(target: RevisionTarget): Promise<{ result: GateEvidence; again: boolean }> {
     if (!Sha.safeParse(target.sha).success) throw new Error("invalid revision SHA: expected a full 40-character git SHA");
-    if (!configured) return evidence(target, "unavailable", `SonarQube is not configured; missing ${missing.join(", ")}`);
+    if (!configured) {
+      const detail = `SonarQube is not configured; missing ${missing.join(", ")}`;
+      return { result: evidence(target, "unavailable", detail), again: false };
+    }
     let result: GateEvidence;
+    let outage = false;
     try {
       result = await check(target);
     } catch (e) {
       const detail = e instanceof SonarError ? e.message : `unexpected error: ${errText(e)}`;
+      outage = e instanceof SonarError && (e.kind === "network" || e.kind === "server");
       result = evidence(target, "unavailable", detail);
     }
     if (result.status === "pending") await store.put(target);
     else await store.remove(target.sha);
-    return result;
+    // A pull request gets a new analysis some minutes after a push, so an older revision or a short outage is not the answer yet.
+    const again = result.status === "pending" || (Boolean(target.pullRequest) && (result.status === "stale" || outage));
+    return { result, again };
   }
 
   async function waitForGate(target: RevisionTarget, opts: WaitOptions = {}): Promise<GateEvidence> {
@@ -316,12 +363,12 @@ export function createSonarClient(cfg: SonarConfig): SonarClient {
     const baseDelayMs = opts.baseDelayMs ?? 5000;
     const maxDelayMs = opts.maxDelayMs ?? 60_000;
     if (configured && Sha.safeParse(target.sha).success) await store.put(target);
-    let result = await lookup(target);
-    for (let poll = 1; poll < maxPolls && result.status === "pending"; poll++) {
+    let last = await look(target);
+    for (let poll = 1; poll < maxPolls && last.again; poll++) {
       await sleep(Math.min(baseDelayMs * 2 ** (poll - 1), maxDelayMs));
-      result = await lookup(target);
+      last = await look(target);
     }
-    return result;
+    return last.result;
   }
 
   async function resumePending(): Promise<GateEvidence[]> {
