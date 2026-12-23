@@ -8,14 +8,13 @@ The bug it looks for is a common one. A worker charges a customer ₹500 and die
 
 ## Status
 
-Working, with real runs behind it: finding the failure, reproducing it three times against a passing control, getting a patch and regression test from Tirion, replaying the patch independently, and resuming Encore after it is killed.
+Encore finds the failure, reproduces it three times against a passing control, gets a patch and regression test from Tirion, and replays the patch independently. It can also resume after its own process is killed.
 
-Two things have not happened yet:
+The six-hour qualifying run is done. `run_20261222T173353Z_8d1471` ran for 6.25 hours on commit `8adfbcd`, with the real lab, real Tirion and `claude-code:claude-sonnet-5-5`, and passed `verify:evidence --expect overnight`. The numbers are [below](#the-six-hour-run). Its evidence is in `evidence/overnight`, which is **local, not published yet**.
 
-- **The six-hour qualifying run is pending.** No result is claimed for it. `PENDING: run ID, start and end times, totals, link to the sanitized evidence.`
-- **The SonarQube Cloud gate is unverified.** There is no token or project yet, so no analysis has run on `main` or on any candidate. `PENDING: project URL, analysed commit, gate result.`
+**The SonarQube Cloud gate is unverified.** There is no token or project, so no analysis has run on `main` or on any candidate. `PENDING: project URL, analysed commit, gate result.`
 
-Because of the second point, Encore has not marked any repair as ready for review. Two repairs passed independent replay and stopped at `quality_pending`, and the report counts them as zero verified repairs.
+Because of that, Encore has not marked any repair as ready for review. All 16 repairs from the six-hour run passed independent replay and stopped at `quality_pending`. The report counts them as zero verified repairs.
 
 ## How it works
 
@@ -45,6 +44,8 @@ flowchart LR
 Scout, Examiner and Maintainer each make a bounded model call through Omega, and their output must match a strict schema. They choose cases and repair strategies. Pass or fail comes from the invariant checker, which is ordinary code, and a model cannot override it.
 
 A case starts with a control that has no injected fault. If the control fails, the case is blocked and nothing is diagnosed from it. If it passes, Encore interrupts the worker at the chosen hook, then repeats the failure on fresh data.
+
+A patch has to pass more than the case it was written for. Encore replays it on that case, on new orders, and on up to two earlier problem cases, each with its own control. Every replay includes two separate orders from the same customer for the same amount.
 
 | Hook | Where the worker is stopped |
 | --- | --- |
@@ -101,7 +102,7 @@ node ops/bootstrap.ts --build-redis
 export ENCORE_REDIS_BIN=/path/printed/by/bootstrap/redis-server
 ```
 
-Set `ENCORE_REDIS_BIN` to the path the command prints. The lab does not search the build tool's own cache.
+Set `ENCORE_REDIS_BIN` to the path the command prints. The lab does not search the build tool's own cache. `TO CONFIRM: release/commands stores the build where the lab looks. Not merged.`
 
 ### Configuration
 
@@ -117,7 +118,7 @@ Everything has a default. `.env` is ignored by Git.
 | Variable | Default | What it does |
 | --- | --- | --- |
 | `ENCORE_MODEL` | `claude-code:claude-sonnet-5-5` | Model for the three roles. Also `anthropic:<model>`, `openai:<model>`, or `policy` for fixed rules with no model |
-| `ENCORE_MODEL_CALL_BUDGET` | `150` | Most model calls one run may make |
+| `ENCORE_MODEL_CALL_BUDGET` | `150` | Most model calls one run may make. The six-hour run needed 156, so raise this for an overnight run |
 | `ENCORE_MODEL_CALL_TIMEOUT_S` | `120` | Time limit for one model call, in seconds |
 | `ENCORE_TIRION_BIN` | `~/.local/bin/tirion` | Tirion executable |
 | `TIRION_BUILD_BASE_MODEL` | `claude-sonnet-5-5` | Model Tirion uses for repairs |
@@ -160,25 +161,50 @@ The reports are written to `runs/<run-id>/`. The dashboard listens on 127.0.0.1 
 The profiles are `smoke` (3 cases), `drill` (4), `standard` (8) and `overnight` (two cases per batch until the deadline). The overnight command is:
 
 ```bash
-npm run encore -- run --target checkout --profile overnight --duration 6h15m
+ENCORE_MODEL_CALL_BUDGET=300 npm run encore -- run --target checkout --profile overnight --duration 6h15m
 ```
+
+Keep the machine on power and awake for the whole run. Afterwards, check the evidence and make a sanitized copy:
+
+```bash
+npm run verify:evidence -- --run RUN_ID --expect overnight
+npm run export:evidence -- --kind overnight --run RUN_ID
+npm run export:evidence -- --check evidence/overnight
+```
+
+The export stays on your machine. Read it before you share it.
 
 Every command supports `--help`. Exit codes are 0 for success, 1 for a runtime failure, 2 for a usage or configuration error, 3 for a missing capability, 4 when another controller holds the run, 5 when Encore refuses a changed source or has no valid checkpoint, and 6 when a run or case is not found.
 
-### What a real run looks like
+### The six-hour run
 
-`run_20261222T101217Z_2a4673` ran on 22 December 2026 at commit `138c7f6`, with the real lab, `claude-code:claude-sonnet-5-5` and real Tirion. It took 3 minutes 43 seconds. All three cases reproduced three times out of three, and all three controls passed. The run used 9 model calls.
+`run_20261222T173353Z_8d1471` ran from 23:03:52 IST on 22 December to 05:18:53 IST on 23 December 2026. Encore itself did not crash or resume, and the longest gap in agent work was 9.8 minutes. All 156 role decisions came from the model, with no fallback to fixed rules.
 
-For its H3 case, the worker was stopped after saving the order and before sending the receipt:
+It planned 76 cases and ran the lab 404 times: 280 times on the original code and 124 times on patches. It stopped a worker 323 times.
 
-| Order | Without a fault | Baseline, interrupted | Patched, interrupted |
+| Result | Cases |
+| --- | --- |
+| Reproduced | 62 |
+| Passed | 4 |
+| Inconclusive | 2 |
+| Blocked | 8 |
+
+**Those 62 cases are not 62 bugs.** Encore groups them into 16 findings by hook, delivery pattern and broken rule. The findings overlap too. They all come from one weakness in the example app: a repeated job is not safe, because the charge, the order and the receipt have no protection against being done twice.
+
+The four passes are the H0 cases with a single delivery, where the worker stops before it has done anything. In the two inconclusive cases every attempt failed, but the attempts did not break the same set of rules, so Encore did not call the failure repeatable.
+
+The eight blocked cases are a bug in our lab, D-032. All eight combined a concurrent duplicate delivery with two worker stops. The lab received a signal from a worker it had already stopped and gave up on the case. That combination was therefore never tested at H0, H2, H3 or H4. A fix is in progress and was not part of this run.
+
+Tirion made 16 repair attempts, one for each finding, and all succeeded on the first try. Each patch came with a regression test that failed on the original code and passed on the patch. All 124 replays and controls passed.
+
+Here is one finding, case `case_20261222T183353Z_2573a7`. The worker was stopped at H2, after the charge and before the order was saved. All three attempts gave the same counts.
+
+| Order | Without a fault | Original, interrupted | Patched, interrupted |
 | --- | --- | --- | --- |
-| A | 1 charge, 1 order, 1 receipt | 2 charges, 2 orders, 1 receipt | 1 charge, 1 order, 1 receipt |
-| B | 1 charge, 1 order, 1 receipt | 1 charge, 1 order, 1 receipt | 1 charge, 1 order, 1 receipt |
+| A | 1 charge, 1 order, 1 receipt | 2 charges, 1 order, 1 receipt | 1 charge, 1 order, 1 receipt |
+| B | not in this case | not in this case | 1 charge, 1 order, 1 receipt |
 
-A and B are separate orders from the same customer for the same ₹500. B is there to catch a lazy fix that removes duplicates by customer and amount, which would drop a real purchase.
-
-Tirion produced patches for two of the three findings. Each came with a regression test that failed on the original code and passed on the patch. The third attempt asked for a permission that Encore does not grant, so it was stopped and recorded as `needs_human`.
+A and B are separate orders from the same customer for the same ₹500. Encore adds B to the replay to catch a lazy fix that removes duplicates by customer and amount, which would drop a real purchase.
 
 ## Expected failure
 
@@ -212,7 +238,15 @@ npm run encore -- replay --run RUN_ID --case CASE_ID --revision baseline
 
 A replay that reproduces the failure prints `verdict fail` and still exits 0, since the command itself worked. The checkout must be at the commit the run started from.
 
-To replay a repair, use the lab's own replay command on the candidate's worktree:
+To replay the latest repair for the same case:
+
+```bash
+npm run encore -- replay --run RUN_ID --case CASE_ID --revision candidate
+```
+
+Both commands add a new observation to the run. If the run is evidence you want to keep unchanged, copy `runs/RUN_ID` to another directory and set `ENCORE_RUNS_DIR` to that directory first.
+
+The lab also has its own replay command, which does not need the run store:
 
 ```bash
 node packages/lab/src/cli.ts replay \
@@ -221,9 +255,9 @@ node packages/lab/src/cli.ts replay \
   --out .encore/candidate-replay
 ```
 
-This command exits 0 for pass, 1 for fail, 2 for inconclusive and 3 for blocked. Use `-a2` for a second attempt.
+It exits 0 for pass, 1 for fail, 2 for inconclusive and 3 for blocked. Use `-a2` for a second attempt.
 
-There is also `encore replay --revision candidate`, but do not rely on it for a real run in this revision. It uses the root of the candidate worktree as the app source, not `examples/checkout` inside it. Its passing test uses the fixture lab. The automatic replay during a run uses the right directory.
+`TO CONFIRM: the two candidate replay commands above on the real lab.` We have no saved result of running either one by hand on a real candidate. The replays inside a run are tested and recorded.
 
 Review the patch at `runs/RUN_ID/repairs/CANDIDATE_ID/patch.diff`. The same change is on a local branch named `encore/repair/<finding-id>/a<attempt>`. Encore never merges or pushes it.
 
@@ -245,7 +279,7 @@ ENCORE_MODEL=policy npm run encore -- drill --kill-after case-active --lab fixtu
 
 The drill checks that finished work was not repeated, interrupted operations were recovered under their original IDs, every case appears once, the event log has no gaps, and the report matches the stored state. It writes the details to `runs/<run-id>/drill.json`.
 
-All four real-lab points passed 9 of 9 checks on 22 December 2026. **These drills used the `policy` model and are non-qualifying.**
+All four real-lab points passed 9 of 9 checks on 22 December 2026. **These drills used the `policy` model and are non-qualifying.** They ran on `6517d77` and `8dc93e7`, before later changes to the resume code. The six-hour run had no crash, so it does not test recovery.
 
 | Point | Run |
 | --- | --- |
@@ -286,6 +320,8 @@ The lab uses synthetic orders, a mock payment provider and loopback addresses. E
 
 This separates test data. It is not a security sandbox. The lab runs its services and the checkout code as ordinary processes under your user account, so only point it at code you trust. Tirion works in a separate Git worktree, and its diff is rejected if it touches protected files such as the hooks or the provider. Some diff checks are pattern-based and could miss something, which is why every patch is also replayed independently and still needs your review.
 
+The diff policy also protects `migrations`, even though the example manifest lists it as editable. A patch therefore cannot add a unique constraint to the orders table, and Tirion uses a database lock instead.
+
 A passing result covers the cases that ran. It does not prove exactly-once delivery.
 
 ## Supported target
@@ -300,13 +336,15 @@ The app needs the same worker, API, migration and provider layout, and must call
 
 ## Model costs
 
-Each run has a hard limit on role calls (`ENCORE_MODEL_CALL_BUDGET`), and every call has a time limit. A role gets two tries. If both fail or the budget runs out, Encore uses its fixed rules and records `decidedBy: "policy"` with the reason. Tirion repairs are not part of that budget. They are limited to two attempts per candidate and 600 seconds each.
+Each run has a hard limit on role calls (`ENCORE_MODEL_CALL_BUDGET`), and every call has a time limit. Encore retries a temporary failure up to four times over about two minutes, and retries unusable output once. If that fails, the budget runs out or the plan quota is used up, it falls back to fixed rules, records `decidedBy: "policy"` with the reason, and marks the run as non-qualifying for good.
 
-By default the roles and Tirion share your Claude plan, so one can exhaust the other's quota. The three-case run above used 9 role calls. Two cases every ten minutes for 6 hours 15 minutes could pass the default limit of 150 at that rate, so set the budget before an overnight run. The `qualifying` label is set from the model chosen at the start. It does not change if later decisions fall back to rules, so check `decidedBy` in the event log too.
+Tirion repairs are not part of that budget. Each attempt may take 600 seconds. A second attempt happens only if the first patch fails replay or the quality gate. If Tirion itself fails, the repair goes to `needs_human`.
+
+By default the roles and Tirion share your Claude plan, so one can exhaust the other's quota. The six-hour run used 156 role calls and 16 Tirion sessions for 76 cases, with the limit set to 300.
 
 ## Troubleshooting
 
-**`doctor` says Redis is unavailable, but bootstrap finds it.** `doctor` looks only at `ENCORE_REDIS_BIN` and `PATH`. Trust `node ops/bootstrap.ts`, or set the variable.
+**`doctor` says Redis is unavailable, but bootstrap finds it.** `doctor` looks only at `ENCORE_REDIS_BIN` and `PATH`. Trust `node ops/bootstrap.ts`, or set the variable. `TO CONFIRM: fixed on release/commands, not merged.`
 
 **A setting in `.env` is ignored.** Load it into the shell as shown under Configuration.
 
@@ -315,6 +353,8 @@ By default the roles and Tirion share your Claude plan, so one can exhaust the o
 **Exit 4.** Another process holds the run. After a crash, the hold expires within 15 seconds.
 
 **Exit 5 on resume or baseline replay.** The commit or manifest changed. Check out the commit in `runs/<run-id>/manifest.json`.
+
+**A case is `blocked` with "barrier was reached by pid".** This is D-032, described under the six-hour run. It says nothing about your app.
 
 **A repair is `needs_human`.** Read `tirion-result.json` in its repair directory. The causes seen so far are an exhausted plan quota and Tirion asking for a permission. Encore keeps Tirion in `fail-on-ask` mode on purpose.
 
@@ -335,7 +375,9 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-`npm run verify`, `npm run verify:evidence` and `npm run test:sponsors` are not implemented in this revision. Each prints `BLOCKED` and exits 2. Test results and remaining work are in the [final report](docs/final-report.md), and fixed defects are in the [defect register](docs/defects.md).
+`TO CONFIRM: npm run verify and npm run test:sponsors.` In this revision both print `BLOCKED` and exit 2. Working versions are on `release/commands`, which is not merged. There, `verify` runs every local suite, and `test:sponsors` makes real Omega and Tirion calls and one SonarQube lookup.
+
+Test results and remaining work are in the [final report](docs/final-report.md), the test coverage is in the [acceptance matrix](docs/acceptance.md), and defects are in the [defect register](docs/defects.md).
 
 ## Sponsor tools and AI use
 
@@ -353,7 +395,8 @@ npm run test:e2e
 - [Sponsor feedback](docs/sponsor-feedback.md), a draft that has not been submitted
 - [Build diary](docs/build-diary.md)
 - [Night Shift](https://www.wemakedevs.org/hackathons/nightshift), [Tirion](https://www.tirioncode.com) and [Omega](https://github.com/future-agi/omega)
-- `PENDING: SonarQube Cloud project and six-hour evidence links.`
+- Six-hour evidence: `evidence/overnight`, local, not published yet. `PENDING: public link, after the owner approves it.`
+- `PENDING: SonarQube Cloud project link.`
 
 ## License
 
