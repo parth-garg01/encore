@@ -61,6 +61,8 @@ export const RunLimits = z.object({
   modelCallBudget: z.number().int().min(0),
   modelCallTimeoutS: z.number().int().positive(),
   maxRepairAttempts: z.number().int().min(1).max(2).default(2),
+  /** Findings that get a repair. Later ones stay open. No limit when absent. */
+  maxRepairs: z.number().int().min(0).optional(),
   durationMs: z.number().int().positive().optional(),
   batchIntervalMs: z.number().int().positive().optional(),
 });

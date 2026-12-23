@@ -108,7 +108,30 @@ describe("gate adapter", () => {
     const real = await loadRealDeps({ runsRoot: tmp, env: { SONAR_ORGANIZATION: "o", SONAR_PROJECT_KEY: "p" } });
     if (isUnavailable(real)) throw new Error(real.unavailable.detail);
     expect(real.gate).toBeNull();
+    expect(real.publish).toBeNull();
     expect(createGateAdapter(null)).toBeNull();
+  });
+
+  it("with publishing on, a public project needs no token", async () => {
+    const env = { ENCORE_PUBLISH: "true", SONAR_ORGANIZATION: "o", SONAR_PROJECT_KEY: "p" };
+    const real = await loadRealDeps({ runsRoot: tmp, env });
+    if (isUnavailable(real)) throw new Error(real.unavailable.detail);
+    expect(real.gate).not.toBeNull();
+    // No ENCORE_GITHUB_REPO: refused before any request.
+    await expect(real.publish!({ ...newCandidate(request(1)), candidateSha: sha }, null)).rejects.toThrow(/must be owner\/name/);
+  });
+
+  it("polls the pull request of the candidate for the configured time", async () => {
+    const calls: unknown[][] = [];
+    const client = { configured: true, waitForGate: async (...args: unknown[]) => (calls.push(args), {} as GateEvidence) };
+    const published = { ...candidate, prUrl: "https://github.com/acme/shop/pull/41" } as Candidate;
+    await createGateAdapter(client)!(published);
+    await createGateAdapter(client, { ENCORE_GATE_TIMEOUT_S: "90", ENCORE_GATE_POLL_S: "30" })!(published);
+    const target = { sha, branch: "encore/repair/x/a1", pullRequest: "41" };
+    expect(calls).toEqual([
+      [target, { maxPolls: 61, baseDelayMs: 20_000, maxDelayMs: 20_000 }],
+      [target, { maxPolls: 4, baseDelayMs: 30_000, maxDelayMs: 30_000 }],
+    ]);
   });
 
   it("waits for the gate of the candidate's commit and branch", async () => {

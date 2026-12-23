@@ -4,6 +4,7 @@ import { dirname, join, relative, resolve } from "node:path";
 import { Candidate, nowIso, parseRecord, trimTrailingSlashes } from "@encore/contracts";
 import type {
   Capability,
+  Finding,
   GateEvidence,
   LabAdapter,
   RepairRequest,
@@ -13,7 +14,17 @@ import type {
   TargetManifestResolved,
 } from "@encore/contracts";
 import type { EncoreOmega } from "@encore/agents";
-import type { RepairDeps, SonarClient, SonarConfig } from "@encore/repair";
+import type {
+  Published,
+  RepairDeps,
+  SonarClient,
+  SonarConfig,
+  WaitOptions,
+  createGhPort,
+  publishBody,
+  publishCandidate,
+} from "@encore/repair";
+import { envInt } from "./config.ts";
 import { defaultManifestPath } from "./manifest.ts";
 import type { ModelHooks } from "./model-hooks.ts";
 
@@ -23,6 +34,9 @@ export interface PrClient {
   findByHead(branch: string): Promise<string | null>;
   createDraft(opts: { branch: string; title: string; body: string }): Promise<string>;
 }
+
+/** Idempotent: a repeat after a crash returns the same pull request. */
+export type PublishCandidate = (candidate: Candidate, finding: Finding | null) => Promise<Published>;
 
 export interface ReportDeps {
   buildReport(snapshot: RunSnapshot): ReportRecord;
@@ -40,7 +54,9 @@ export interface CoordinatorDeps {
   gate: ((candidate: Candidate) => Promise<GateEvidence>) | null;
   /** C: report builder and renderers. null: capability "report" is unavailable and no report is written. */
   report: ReportDeps | null;
-  /** Only used when publishing is enabled (ENCORE_PUBLISH=true). */
+  /** Pushes the candidate commit and opens or finds its draft pull request. Only used with ENCORE_PUBLISH=true. */
+  publish?: PublishCandidate | null;
+  /** The fixture pull-request client. Only used with ENCORE_PUBLISH=true. */
   prClient?: PrClient | null;
   omega: EncoreOmega;
   /** True when any fixture dependency is used: the run is non-qualifying and events carry fixture:true. */
@@ -89,6 +105,11 @@ export interface LabModule {
 export interface RepairModule {
   runRepair: (req: RepairRequest, deps: RepairDeps) => Promise<RepairResult>;
 }
+interface PublishModule {
+  createGhPort: typeof createGhPort;
+  publishBody: typeof publishBody;
+  publishCandidate: typeof publishCandidate;
+}
 interface SonarModule {
   createSonarClient: (config: SonarConfig) => SonarClient;
   sonarConfigFromEnv: (env: NodeJS.ProcessEnv) => SonarConfig;
@@ -115,6 +136,7 @@ export interface RealDeps {
   resolveManifest: LabModule["resolveManifest"] | null;
   repair: CoordinatorDeps["repair"];
   gate: CoordinatorDeps["gate"];
+  publish: PublishCandidate | null;
   report: ReportDeps | null;
 }
 
@@ -165,11 +187,23 @@ export function createRepairAdapter(opts: {
   };
 }
 
+/** CI has to test and scan the pull request first, so its gate gets steady polls for about 20 minutes. */
+export function pullRequestWait(env: NodeJS.ProcessEnv): Required<WaitOptions> {
+  const pollS = envInt(env, "ENCORE_GATE_POLL_S") ?? 20;
+  const timeoutS = envInt(env, "ENCORE_GATE_TIMEOUT_S") ?? 1200;
+  return { maxPolls: Math.ceil(timeoutS / pollS) + 1, baseDelayMs: pollS * 1000, maxDelayMs: pollS * 1000 };
+}
+
 /** null without a configured client, so the coordinator records the gate as "unavailable". */
-export function createGateAdapter(client: Pick<SonarClient, "configured" | "waitForGate"> | null): CoordinatorDeps["gate"] {
+export function createGateAdapter(
+  client: Pick<SonarClient, "configured" | "waitForGate"> | null,
+  env: NodeJS.ProcessEnv = {},
+): CoordinatorDeps["gate"] {
   if (!client?.configured) return null;
   return async (candidate) => {
     const { candidateSha, branch } = candidate;
+    const pullRequest = /\/pull\/(\d+)$/.exec(candidate.prUrl ?? "")?.[1];
+    if (candidateSha !== null && pullRequest) return client.waitForGate({ sha: candidateSha, branch, pullRequest }, pullRequestWait(env));
     if (candidateSha !== null) return client.waitForGate({ sha: candidateSha, branch });
     return {
       status: "unavailable",
@@ -185,6 +219,13 @@ export function createGateAdapter(client: Pick<SonarClient, "configured" | "wait
       detail: "the candidate has no commit to check",
     };
   };
+}
+
+export const publishOn = (env: NodeJS.ProcessEnv): boolean => env.ENCORE_PUBLISH === "true";
+
+export function createPublishAdapter(mod: PublishModule, env: NodeJS.ProcessEnv, sourceDir: string): PublishCandidate {
+  const config = { sourceDir, repo: env.ENCORE_GITHUB_REPO?.trim() ?? "", github: mod.createGhPort() };
+  return (candidate, finding) => mod.publishCandidate(config, { candidate, body: mod.publishBody(candidate, finding) });
 }
 
 /** Where `runRepair` puts the worktree of one attempt. The fixture repair uses a plain `worktree` directory instead. */
@@ -227,15 +268,28 @@ export async function loadRealDeps(opts: { runsRoot: string; env: NodeJS.Process
     "Install the repair package; gate evidence is unavailable without it.",
   );
   const { createSonarClient, sonarConfigFromEnv } = sonar as unknown as SonarModule;
+  const publishing = await loadOptional(
+    "@encore/repair",
+    ["createGhPort", "publishBody", "publishCandidate"],
+    "publish",
+    "Install the repair package.",
+  );
+  const sourceDir = dirname(defaultManifestPath());
+  // Without a pull request there is no analysis to read, so a run that does not publish still needs a token to look for one.
+  const gateOn = Boolean(opts.env.SONAR_TOKEN?.trim()) || publishOn(opts.env);
   const { runRegressionTest } = lab;
   return {
-    lab: lab.createCheckoutLab(labOptions(opts.env, dirname(defaultManifestPath()))),
+    lab: lab.createCheckoutLab(labOptions(opts.env, sourceDir)),
     resolveManifest: lab.resolveManifest ?? null,
     repair:
       isUnavailable(repair) || !runRegressionTest
         ? null
         : createRepairAdapter({ runRepair: repair.runRepair, runRegressionTest, env: opts.env }),
-    gate: isUnavailable(sonar) ? null : createGateAdapter(createSonarClient(sonarConfigFromEnv(opts.env))),
+    gate: isUnavailable(sonar) || !gateOn ? null : createGateAdapter(createSonarClient(sonarConfigFromEnv(opts.env)), opts.env),
+    publish:
+      isUnavailable(publishing) || !publishOn(opts.env)
+        ? null
+        : createPublishAdapter(publishing as unknown as PublishModule, opts.env, sourceDir),
     report: isUnavailable(report) ? null : report,
   };
 }
