@@ -2,7 +2,15 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ApiRunResponse, EventRecord, RunRecord } from "@encore/contracts";
 import { createEventFeed, fetchRun, fetchRuns } from "./api.ts";
 import type { ConnectionState } from "./api.ts";
-import { isTerminalStatus, nightSentence, noDecisionsText, outstandingDecisions, runStateText, stateBanner } from "./derive.ts";
+import {
+  blockedCaseText,
+  isTerminalStatus,
+  nightSentence,
+  noDecisionsText,
+  outstandingDecisions,
+  runStateText,
+  stateBanner,
+} from "./derive.ts";
 import { About } from "./components/About.tsx";
 import { EventDetail } from "./components/EventDetail.tsx";
 import { EventList } from "./components/EventList.tsx";
@@ -227,7 +235,7 @@ function RunOverview({ runId }: { runId: string }) {
         <ul className="plain blocked" data-testid="blocked">
           {blockedCases.map((c) => (
             <li key={c.caseId} className="tone-red">
-              Blocked: case {c.caseId} ({c.reason})
+              {blockedCaseText(c)}
             </li>
           ))}
           {blockedCaps.map((c) => (

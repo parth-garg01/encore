@@ -11,7 +11,7 @@ Docker is not installed on the build machine, and Docker Desktop needs admin rig
 All ports are on loopback (`127.0.0.1`). `ENCORE_PORT_BASE` is set per worktree (see `docs/architecture.md`).
 
 - **PostgreSQL 17**: a private cluster created with `initdb` and started with `pg_ctl` under `.encore/lab/<labset>/pg`, on `ENCORE_PORT_BASE+0`. Unix sockets are off; clients connect over TCP. The binaries come from `ENCORE_PG_BIN` or `PATH`. The user's own Postgres on port 5432 is never touched.
-- **Redis 8.12.2**: the `redis-server` binary named by `ENCORE_REDIS_BIN`, on `ENCORE_PORT_BASE+1`. If the variable is unset, the lab looks for `.encore/cache/redis-binaries/8.12.2/redis-server` in the worktree, then in the main checkout. As a last resort `node ops/bootstrap.ts --build-redis` builds it from source through `redis-memory-server`, which is slow.
+- **Redis 8.12.2**: the `redis-server` binary named by `ENCORE_REDIS_BIN`, on `ENCORE_PORT_BASE+1`. If the variable is unset, the lab looks for `.encore/cache/redis-binaries/8.12.2/redis-server` in the worktree, then in the main checkout. As a last resort `node ops/bootstrap.ts --build-redis` builds it from source through `redis-memory-server`, which is slow, and puts it in the `.encore/cache` of the checkout you run it from.
 - **Providers, APIs and barrier control servers**: Node child processes on OS-assigned loopback ports.
 - **Per-case isolation**: one database `lab_*` per case in the private Postgres, and one BullMQ prefix per case in Redis.
 - **CI**: when `ENCORE_CI_PG_URL` and `ENCORE_CI_REDIS_URL` are set, the lab uses those servers and starts nothing. It never stops them.

@@ -1,11 +1,12 @@
 // `doctor`: what this build and machine can do. Environment variables are reported as set / not set, never by value.
 import { accessSync, constants, existsSync, statSync } from "node:fs";
-import { homedir } from "node:os";
 import { delimiter, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { checkModelCapability } from "@encore/agents";
 import { plainText } from "@encore/contracts";
 import type { Capability } from "@encore/contracts";
+import type { checkPrerequisites, Prereq } from "@encore/lab";
+import { defaultTirionBin } from "@encore/repair";
 import { EXIT, print, printJson } from "./cli-args.ts";
 import type { Flags } from "./cli-args.ts";
 import { isUnavailable, loadLab, loadRepair, loadReport } from "./deps.ts";
@@ -85,7 +86,9 @@ async function omegaCapability(): Promise<Capability> {
 
 async function modelCapability(env: NodeJS.ProcessEnv): Promise<Capability> {
   try {
-    return await checkModelCapability(env.ENCORE_MODEL?.trim() || DEFAULT_MODEL, env);
+    const c = await checkModelCapability(env.ENCORE_MODEL?.trim() || DEFAULT_MODEL, env);
+    // The agents package suggests a --model flag, but the CLI has none: the model comes from ENCORE_MODEL.
+    return { ...c, fix: c.fix?.replace("--model policy", "ENCORE_MODEL=policy").replace("--model", "ENCORE_MODEL") ?? null };
   } catch (err) {
     return missing("model", err instanceof Error ? err.message : String(err), "Fix ENCORE_MODEL.");
   }
@@ -96,20 +99,43 @@ async function packageCapability(name: string, load: () => Promise<object>): Pro
   return isUnavailable(loaded) ? loaded.unavailable : ready(name, `@encore/${name} loads`);
 }
 
-function postgresCapability(env: NodeJS.ProcessEnv): Capability {
-  const bin = env.ENCORE_PG_BIN?.trim();
-  const absent = ["initdb", "pg_ctl"].filter((name) => (bin ? !executable(join(bin, name)) : onPath(env, name) === null));
-  return absent.length === 0
-    ? ready("postgres", `initdb and pg_ctl found ${bin ? "in ENCORE_PG_BIN" : "on PATH"}`)
-    : missing("postgres", `not found: ${absent.join(", ")}`, "Install PostgreSQL and set ENCORE_PG_BIN to its bin directory.");
+/** The lab's own lookup, so that doctor, ops/bootstrap.ts and a run always agree. Never prints the variable's value. */
+async function serviceCapabilities(env: NodeJS.ProcessEnv): Promise<Capability[]> {
+  const variables = { postgres: "ENCORE_PG_BIN", redis: "ENCORE_REDIS_BIN" } as const;
+  let found: Prereq[];
+  try {
+    const lab: { checkPrerequisites?: typeof checkPrerequisites } = await import("@encore/lab");
+    if (!lab.checkPrerequisites) throw new Error("the lab is not available in this build");
+    found = await lab.checkPrerequisites({ env, cwd: repoRoot() });
+  } catch (err) {
+    const reason = err instanceof Error ? err.message : String(err);
+    return Object.keys(variables).map((name) => missing(name, `cannot check: ${reason}`, "Run npm install."));
+  }
+  return found.map((p) => {
+    const variable = variables[p.name];
+    const configured = env[variable];
+    const used = p.path !== null && p.path === configured;
+    const place = used ? `via ${variable}` : p.name === "redis" ? "in .encore/cache" : "on PATH";
+    const ignored = configured && !used ? `; ${variable} is set but is not usable` : "";
+    if (p.ok) return ready(p.name, `${p.version?.split(" sha=")[0] ?? p.name} found ${place}${ignored}`);
+    const problem = p.path === null ? "not found" : p.version === null ? `found ${place}, but it does not run` : `wrong version ${place}`;
+    return missing(p.name, `${problem}${ignored}`, p.fix ?? `Set ${variable}.`);
+  });
 }
 
-function binaryCapability(env: NodeJS.ProcessEnv, name: string, bin: string, variable: string, fallback?: string): Capability {
-  const configured = env[variable]?.trim();
-  const found = configured ? executable(configured) : onPath(env, bin) !== null || (fallback !== undefined && executable(fallback));
-  return found
-    ? ready(name, `${bin} found${configured ? ` via ${variable}` : ""}`)
-    : missing(name, `${bin} was not found`, `Install ${bin} or set ${variable}.`);
+function tirionCapability(env: NodeJS.ProcessEnv): Capability {
+  // The same path rule as the repair worker, which also expands `~`.
+  return executable(defaultTirionBin(env))
+    ? ready("tirion", `tirion found${isSet(env, "ENCORE_TIRION_BIN") ? " via ENCORE_TIRION_BIN" : ""}`)
+    : missing("tirion", "tirion was not found", "Install Tirion in ~/.local/bin or set ENCORE_TIRION_BIN.");
+}
+
+/** Nothing connects a real run to GitHub: only the fixture lab has a pull-request client. */
+function publishCapability(env: NodeJS.ProcessEnv): Capability {
+  const fix = "Review the candidate branch in the report, then open the pull request by hand.";
+  return env.ENCORE_PUBLISH === "true"
+    ? degraded("publish", "ENCORE_PUBLISH=true has no effect on real runs: this build does not open pull requests", fix)
+    : degraded("publish", "real runs do not open pull requests in this build", fix);
 }
 
 export async function collectCapabilities(env: NodeJS.ProcessEnv = process.env): Promise<Capability[]> {
@@ -130,15 +156,12 @@ export async function collectCapabilities(env: NodeJS.ProcessEnv = process.env):
     await packageCapability("lab", loadLab),
     await packageCapability("repair", loadRepair),
     await packageCapability("report", loadReport),
-    postgresCapability(env),
-    binaryCapability(env, "redis", "redis-server", "ENCORE_REDIS_BIN"),
-    binaryCapability(env, "tirion", "tirion", "ENCORE_TIRION_BIN", join(homedir(), ".local", "bin", "tirion")),
+    ...(await serviceCapabilities(env)),
+    tirionCapability(env),
     sonar.length === 0
       ? ready("sonar", "Sonar configuration is present")
       : missing("sonar", `not set: ${sonar.join(", ")}`, "Set the SONAR_* variables to enable the quality gate."),
-    env.ENCORE_PUBLISH === "true"
-      ? ready("publish", "publishing is enabled (ENCORE_PUBLISH=true)")
-      : degraded("publish", "publishing is disabled", "Set ENCORE_PUBLISH=true to open draft pull requests."),
+    publishCapability(env),
     existsSync(webDist)
       ? ready("web", "apps/web/dist is built")
       : missing("web", "apps/web/dist is not built; the dashboard serves the API only", "Run npm run build."),

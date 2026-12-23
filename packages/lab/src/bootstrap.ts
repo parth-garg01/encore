@@ -1,11 +1,12 @@
 import { execFile } from "node:child_process";
-import { access, constants, stat } from "node:fs/promises";
+import { access, constants, mkdir, stat } from "node:fs/promises";
 import { delimiter, dirname, join } from "node:path";
 import { promisify } from "node:util";
 
 const execFileAsync = promisify(execFile);
 
 export const REDIS_VERSION = "8.12.2";
+export const POSTGRES_MAJOR = 17;
 
 /** Runs `fn` with `process.stdout.write` sent to stderr, so stray progress text cannot corrupt machine-readable stdout. */
 export async function withStdoutRedirectedToStderr<T>(fn: () => Promise<T>): Promise<T> {
@@ -68,10 +69,10 @@ async function mainCheckout(cwd: string): Promise<string | null> {
   }
 }
 
-function cachedRedisPath(root: string): string {
-  return join(root, ".encore", "cache", "redis-binaries", REDIS_VERSION, "redis-server");
-}
+const redisCacheDir = (root: string): string => join(root, ".encore", "cache", "redis-binaries");
+const cachedRedisPath = (root: string): string => join(redisCacheDir(root), REDIS_VERSION, "redis-server");
 
+/** `ENCORE_REDIS_BIN`, then the cache under `cwd`, then the cache of the main checkout. A build goes into the cache under `cwd`. */
 export async function findRedisBinary(opts: { env?: NodeJS.ProcessEnv; cwd?: string; build?: boolean } = {}): Promise<string | null> {
   const env = opts.env ?? process.env;
   const cwd = opts.cwd ?? process.cwd();
@@ -92,9 +93,12 @@ export async function findRedisBinary(opts: { env?: NodeJS.ProcessEnv; cwd?: str
     if (!env.REDISMS_VERSION) process.env.REDISMS_VERSION = REDIS_VERSION;
     const mod = await import("redis-memory-server/lib/util/RedisBinary.js");
     // CommonJS interop: the class may sit on `default` or on `default.default`.
-    type Bin = { getPath(o: { version: string }): Promise<string> };
+    type Bin = { getPath(o: { version: string; downloadDir: string }): Promise<string> };
     const d = mod.default as unknown as Bin & { default?: Bin };
-    const path = await (d.default ?? d).getPath({ version: REDIS_VERSION });
+    // The library writes `<downloadDir>/<version>/redis-server`, which is where the lookup above finds it next time.
+    const downloadDir = redisCacheDir(cwd);
+    await mkdir(downloadDir, { recursive: true });
+    const path = await (d.default ?? d).getPath({ version: REDIS_VERSION, downloadDir });
     return path || null;
   }
   return null;
@@ -122,7 +126,15 @@ export async function checkPrerequisites(opts: { env?: NodeJS.ProcessEnv; cwd?: 
   } else {
     try {
       const version = await versionOf(join(pgDir, "postgres"));
-      out.push({ name: "postgres", ok: true, path: pgDir, version, detail: `found in ${pgDir}`, fix: null });
+      const ok = version.startsWith(`postgres (PostgreSQL) ${POSTGRES_MAJOR}.`);
+      out.push({
+        name: "postgres",
+        ok,
+        path: pgDir,
+        version,
+        detail: ok ? `found in ${pgDir}` : `found in ${pgDir} but it is not PostgreSQL ${POSTGRES_MAJOR}`,
+        fix: ok ? null : `brew install postgresql@${POSTGRES_MAJOR}, then set ENCORE_PG_BIN to its bin directory`,
+      });
     } catch (err) {
       out.push({
         name: "postgres",
