@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { config } from "./config.ts";
 
 export async function deliverReceipt(r: {
@@ -7,10 +8,11 @@ export async function deliverReceipt(r: {
   amountPaise: number;
   currency: string;
 }): Promise<string> {
-  // No Idempotency-Key header: a retried job sends the receipt again.
+  // Stable per order: a retried or duplicate job replays the original receipt instead of sending another.
+  const key = `receipt:${createHash("sha256").update(r.orderId).digest("hex")}`;
   const res = await fetch(`${config().receiptUrl}/v1/receipts`, {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", "idempotency-key": key },
     body: JSON.stringify(r),
   });
   const text = await res.text();
