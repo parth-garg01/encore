@@ -6,6 +6,48 @@ The bug it looks for is a common one. A worker charges a customer ₹500 and die
 
 > Built for WeMakeDevs Night Shift with Sonar's Tirion and SonarQube Cloud, and Future AGI's Omega. Sonar and Future AGI sponsor the hackathon.
 
+## What the agents do
+
+Encore has three agents, and they run on Omega. Each one gets a single narrow job, a fixed list of workflow steps and a strict output format. They work through a run in this order, without anyone prompting them:
+
+| Agent | What it decides | What it may use |
+| --- | --- | --- |
+| **Scout** | Where to stop the worker next, how the queue delivers the job, and which orders to send. It looks at what has been covered and picks the biggest gap. | Reads approved source files and saves a plan |
+| **Examiner** | What the evidence means: the likely cause, the effect on the customer, and the smallest set of orders worth keeping. | Runs the control, the interruption and the repeats in the lab, then records its analysis |
+| **Maintainer** | Which repair to try, in which files, and with what regression test. It can also decide that a person should look instead. | Asks Tirion for the patch, replays it, checks the quality gate and records the review |
+
+**Tirion writes the patch.** It works in its own Git worktree and never touches your checkout.
+
+**The agents do not grade their own work.** Ordinary code counts the charges, orders and receipts and sets the verdict. A model cannot change it.
+
+If Encore is killed part way through, `encore resume` picks up from the last checkpoint and does not repeat finished cases. The [recovery drill](#recovery-drill) proves this by killing it on purpose.
+
+### Run the agents
+
+With Node, PostgreSQL 17, a signed-in `claude` CLI and Tirion installed:
+
+```bash
+git clone https://github.com/parth-garg01/encore.git
+cd encore
+npm ci && npm run build
+node ops/bootstrap.ts --build-redis
+npm run encore -- run --target checkout --profile smoke --seed 42
+```
+
+This took about five minutes on our Mac. All three agents make real decisions, the lab stops real worker processes, and Tirion writes real patches. To watch it live, open a second terminal in the same directory:
+
+```bash
+npm run encore -- dashboard --run latest
+```
+
+No model or Tirion? This runs the same steps with fixed rules and a simulated lab, and needs only Git and Node:
+
+```bash
+ENCORE_MODEL=policy npm run encore -- run --profile smoke --seed 42 --lab fixture
+```
+
+[Install](#install) and [Run it](#run-it) have the details.
+
 ## Status
 
 Encore finds the failure, reproduces it three times against a passing control, gets a patch and regression test from Tirion, and replays the patch independently. It can also resume after its own process is killed.
@@ -40,8 +82,6 @@ flowchart LR
   C --> DB[("SQLite run store: journal, checkpoints, events")]
   DB --> D["Dashboard and report"]
 ```
-
-Scout, Examiner and Maintainer each make a bounded model call through Omega, and their output must match a strict schema. They choose cases and repair strategies. Pass or fail comes from the invariant checker, which is ordinary code, and a model cannot override it.
 
 A case starts with a control that has no injected fault. If the control fails, the case is blocked and nothing is diagnosed from it. If it passes, Encore interrupts the worker at the chosen hook, then repeats the failure on fresh data.
 
