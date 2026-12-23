@@ -6,6 +6,7 @@ import { hostname } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { TERMINAL_CASE_STATES, canonicalJson } from "@encore/contracts";
+import { runningEditors } from "@encore/repair";
 import { openRunStore, writeFileAtomic } from "@encore/state";
 import type { LeaseRow } from "@encore/state";
 import { CapabilityError, EXIT, integer, oneOf, print, printJson, warn } from "./cli-args.ts";
@@ -215,6 +216,17 @@ async function checkReport(runDir: string, lab: LabKind): Promise<Assertion> {
   }
 }
 
+/** The resumed run has ended, so an editor that still works on it was left behind by a controller (D-035). */
+async function checkNoEditorLeft(runDir: string): Promise<Assertion> {
+  const name = "no-editor-left";
+  try {
+    const pids = await runningEditors(runDir);
+    return { name, pass: pids.length === 0, detail: pids.length === 0 ? "none running" : `still running: pid ${pids.join(", ")}` };
+  } catch (err) {
+    return { name, pass: false, detail: `cannot tell: ${err instanceof Error ? err.message : String(err)}` };
+  }
+}
+
 function checkRecovery(runDir: string, point: DrillPoint, before: DrillState, after: DrillState): Assertion[] {
   const store = openRunStore(runDir, { readOnly: true });
   let events: ReturnType<typeof store.events.after>;
@@ -358,6 +370,7 @@ export async function runDrill(opts: DrillOptions = {}): Promise<DrillResult> {
       },
       ...checkRecovery(runDir, killAfter, before, after),
       await checkReport(runDir, lab),
+      await checkNoEditorLeft(runDir),
     ];
     const result: DrillResult = {
       runId,
