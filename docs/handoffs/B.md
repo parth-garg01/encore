@@ -1,6 +1,6 @@
 # Handoff · Agent B · Reliability
 
-- Worktree: `/Users/parthgarg/Documents/projects/encore/.claude/worktrees/agent-a71b9c616df5a10ec`
+- Worktree: `.claude/worktrees/agent-a71b9c616df5a10ec`
 - Branch: `build/lab` (from foundation `351cf3fbdc91c4b9d5aefa42f32ad70475bc05a4`)
 - Port base: `ENCORE_PORT_BASE=16000`
 - Started: 2026-12-21 12:40 UTC (18:10 IST)

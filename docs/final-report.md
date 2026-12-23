@@ -1,6 +1,6 @@
 # Engineering report
 
-**Interim report, updated on 23 December 2026.** The six-hour run used commit `8adfbcd`. The defects, commands and later tests are described as of `7017401`. Items marked `PENDING` or `TO CONFIRM` need real results before this is final.
+**Interim report, updated on 23 December 2026.** The six-hour run used commit `8adfbcd`. The defects, commands and later tests are described as of `7017401`. Items marked `PENDING` need real results before this is final.
 
 ## Where things stand
 
@@ -133,7 +133,7 @@ After the run, `npm run verify` passed all 7 suites on `ff457a6`, with the real 
 
 An earlier attempt failed because old test services still held port 16000.
 
-`TO CONFIRM: result of npm run verify on a27e140 with the real Tirion test.`
+With the D-035 fix and the real Tirion test turned on, `npm run verify` also passed all 7 suites on `a27e140`: 694 unit tests with 1 skipped, 2 smoke tests with 1 skipped, 42 integration, 23 recovery and 26 browser tests.
 
 `npm run test:sponsors` on `811eaac` gave a mixed result. Omega passed with two calls to Haiku 4.5. SonarQube was blocked because it is not configured. Tirion failed by reaching its 600-second limit, and the same Tirion test passed in 21 seconds when repeated alone.
 
@@ -259,9 +259,8 @@ Owner:
 
 Engineering:
 
-1. Record the result of `npm run verify` on `a27e140` with real Tirion.
-2. Decide on D-018, D-034, D-036 and the smaller issues above.
-3. Repeat the `checkpoint`, `report` and `repair-complete` drills on the current code.
-4. Decide how a local candidate commit gets a SonarQube analysis.
-5. Test a clean clone from the README.
-6. Get a SonarQube result for the final `main`, then replace every `PENDING` marker.
+1. Decide on D-018, D-034, D-036 and the smaller issues above.
+2. Repeat the `checkpoint`, `report` and `repair-complete` drills on the current code.
+3. Decide how a local candidate commit gets a SonarQube analysis.
+4. Test a clean clone from the README.
+5. Get a SonarQube result for the final `main`, then replace every `PENDING` marker.

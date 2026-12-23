@@ -1,6 +1,6 @@
 # Agent C handoff · Review experience
 
-- Worktree: `/Users/parthgarg/Documents/projects/encore/.claude/worktrees/agent-a00648219c9aa98ed`
+- Worktree: `.claude/worktrees/agent-a00648219c9aa98ed`
 - Branch: `build/review` (from foundation `351cf3fbdc91c4b9d5aefa42f32ad70475bc05a4`)
 - Port base: `ENCORE_PORT_BASE=17000` (fixture server and Playwright use 17020)
 - Started: 2026-12-21 12:40 UTC (18:10 IST)

@@ -1,6 +1,6 @@
 # Handoff: Agent A · Runtime
 
-- Worktree: `/Users/parthgarg/Documents/projects/encore/.claude/worktrees/agent-a95255078e4315ec8`
+- Worktree: `.claude/worktrees/agent-a95255078e4315ec8`
 - Branch: `build/runtime` (from foundation `351cf3fbdc91c4b9d5aefa42f32ad70475bc05a4`)
 - Port base: `ENCORE_PORT_BASE=15000`
 - Started: 2026-12-21 12:40 UTC (18:10 IST). Paused by the Claude usage limit 21 Dec 12:50 UTC to 15:20 UTC, and again overnight until 22 Dec 04:43 UTC.

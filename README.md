@@ -399,7 +399,7 @@ npm run test:e2e
 
 Two more commands run groups of checks. Add `-- --plan` to either one to see what it would do without running anything.
 
-`npm run verify` runs every local suite. The smoke suite makes one real Tirion edit, unless you set `ENCORE_SKIP_REAL_TIRION=1`. With that setting, all 7 suites passed on `ff457a6`.
+`npm run verify` runs every local suite. The smoke suite makes one real Tirion edit, unless you set `ENCORE_SKIP_REAL_TIRION=1`. All 7 suites passed on `a27e140`, with the real edit included.
 
 `npm run test:sponsors` makes a real Omega handoff, a real Tirion edit and a SonarQube lookup, and uses your Claude plan. We ran it on `811eaac`. Omega passed, SonarQube was blocked because it is not configured, and Tirion failed by reaching its 600-second limit. The same Tirion test passed in 21 seconds when repeated alone. The [final report](docs/final-report.md) covers what we know about the timeout.
 
