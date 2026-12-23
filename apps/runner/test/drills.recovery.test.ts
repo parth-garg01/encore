@@ -20,6 +20,7 @@ async function drill(point: string): Promise<{ runDir: string; result: DrillResu
   const runDir = join(root, /^run (run_\S+)$/m.exec(out.stdout)?.[1] ?? "");
   const result = readJson<DrillResult>(join(runDir, "drill.json"));
   expect(result.assertions.filter((a) => !a.pass)).toEqual([]);
+  expect(result.assertions.map((a) => a.name)).toContain("no-editor-left");
   expect(result.killAfter).toBe(point);
   expect(result.before.counters).toBeDefined();
   expect(result.after.counters["resumes"]).toBe(1);
