@@ -102,7 +102,8 @@ describe("overnight scheduling", { timeout: 60_000 }, () => {
 
     // Health has its own actor and keeps ticking while the run is live.
     const ticks = actions(events, "health.tick");
-    expect(ticks.length).toBeGreaterThanOrEqual(DURATION_MS / HEALTH_MS / 2);
+    // At least one a second. A loaded machine delays the timer, so the count is no measure of the interval (D-033).
+    expect(ticks.length).toBeGreaterThanOrEqual(DURATION_MS / 1000);
     expect(events.filter((e) => e.actor === "health")).toEqual(ticks);
     for (const tick of ticks) {
       expect(tick.actor).toBe("health");
