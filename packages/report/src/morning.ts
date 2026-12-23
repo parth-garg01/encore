@@ -102,7 +102,7 @@ function fixedLines(candidates: Candidate[]): string[] {
   const verified = candidates.filter(isVerified).length;
   const replayed = candidates.filter((c) => c.state === "quality_pending" || isVerified(c)).length;
   const out = [
-    `Tirion wrote ${count(candidates.length, "patch", "patches")}. ${replayed === candidates.length ? "All of them" : `${replayed} of them`} survived the same crash when I replayed it.`,
+    `Tirion wrote ${count(candidates.length, "patch", "patches")}. ${candidates.length === 1 ? (replayed === 1 ? "It" : "It has not") : replayed === candidates.length ? "All of them" : `${replayed} of them`} ${candidates.length === 1 && replayed === 0 ? "passed my replay" : "survived the same crash when I replayed it"}.`,
   ];
   out.push(
     verified === 0
@@ -142,6 +142,12 @@ function needLines(candidates: Candidate[], report: ReportRecord): string[] {
   if (waiting.length > 0)
     out.push(
       `Do not merge ${waiting.length === 1 ? "the waiting patch" : `the ${waiting.length} waiting patches`} yet. Put ${waiting.length === 1 ? "it" : "one"} through SonarQube first.`,
+    );
+  const patched = new Set(candidates.map((c) => c.findingId));
+  const without = report.findings.filter((f) => !patched.has(f.findingId)).length;
+  if (without > 0)
+    out.push(
+      `${count(without, "finding")} ${without === 1 ? "has" : "have"} no patch yet. Run me again after you merge, or ask me to repair ${without === 1 ? "it" : "them"}.`,
     );
   if (human.length > 0) out.push(`Look at ${count(human.length, "repair")} I could not finish.`);
   if (report.totals.casesBlocked + report.totals.casesInconclusive > 0)

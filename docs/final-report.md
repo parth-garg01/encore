@@ -8,7 +8,7 @@
 - **Six-hour qualifying run: complete.** It passed `verify:evidence --expect overnight`. The sanitized evidence is in [evidence/overnight](../evidence/overnight).
 - **Repair: replay passed, quality check pending.** All 16 Tirion patches from the six-hour run passed their regression tests and independent replay. None is ready for review, because no quality gate has run.
 - **Omega and Tirion integration: complete.** Both were used throughout the six-hour run.
-- **SonarQube Cloud: connected on 23 December, gate passing on `main`.** The CI scan of `main` ran on `2007959`. Of 70 flagged issues, 31 led to code changes in `318a37a` and 39 were left with reasons. The scan of `3138a51` passed the gate, with 95.6% coverage on new code and 17 issues still open in older code. No candidate has been analysed.
+- **SonarQube Cloud: connected on 23 December, gate passing on `main`.** The CI scan of `main` ran on `2007959`. Of 70 flagged issues, 31 led to code changes in `318a37a` and 39 were left with reasons. The scan of `3138a51` passed the gate, with 95.6% coverage on new code and 17 issues still open in older code. One repair has been analysed: `3176df1` in [pull request 1](https://github.com/parth-garg01/encore/pull/1), from `run_20261223T064259Z_4ff215`, passed with 88.9% coverage on new code, and Encore marked it `ready_for_review`. The 16 overnight repairs have not been analysed.
 - **Demo video: made, not uploaded.** The [demo script](demo-script.md) lists its shots and sources.
 - **Event submission: pending.** Nothing has been submitted.
 

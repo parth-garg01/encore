@@ -1,0 +1,156 @@
+# Encore smoke run run_20261223T064259Z_4ff215: one Tirion repair through a draft pull request and the SonarQube gate
+# started 2026-12-23T06:42:59.242Z   finished 2026-12-23T06:47:49.405Z   events 152   not the six-hour run
+# One line per event, made from the run's events.jsonl. Times are UTC (IST is UTC+5:30).
+
+   1  2026-12-23T06:42:59.242Z  00:00  controller   run.started           started
+   2  2026-12-23T06:42:59.807Z  00:00  controller   checkpoint.saved      ok
+   3  2026-12-23T06:42:59.823Z  00:00  controller   checkpoint.saved      ok
+   4  2026-12-23T06:43:04.362Z  00:05  controller   checkpoint.saved      ok
+   5  2026-12-23T06:43:04.397Z  00:05  scout        plan.proposed         ok         case_20261223T064259Z_7f0082
+   6  2026-12-23T06:43:04.411Z  00:05  controller   checkpoint.saved      ok
+   7  2026-12-23T06:43:04.423Z  00:05  controller   checkpoint.saved      ok
+   8  2026-12-23T06:43:04.439Z  00:05  controller   checkpoint.saved      ok
+   9  2026-12-23T06:43:04.459Z  00:05  controller   checkpoint.saved      ok
+  10  2026-12-23T06:43:04.472Z  00:05  controller   checkpoint.saved      ok
+  11  2026-12-23T06:43:04.482Z  00:05  controller   case.control          started    case_20261223T064259Z_7f0082
+  12  2026-12-23T06:43:04.501Z  00:05  controller   checkpoint.saved      ok
+  13  2026-12-23T06:43:06.734Z  00:07  lab          lab.executed          ok         case_20261223T064259Z_7f0082
+  14  2026-12-23T06:43:06.741Z  00:07  examiner     control.passed        ok         case_20261223T064259Z_7f0082
+  15  2026-12-23T06:43:06.755Z  00:07  controller   checkpoint.saved      ok
+  16  2026-12-23T06:43:06.759Z  00:07  controller   case.exercising       started    case_20261223T064259Z_7f0082
+  17  2026-12-23T06:43:10.103Z  00:10  lab          barrier.reached       info       case_20261223T064259Z_7f0082
+  18  2026-12-23T06:43:10.110Z  00:10  lab          worker.stopped        info       case_20261223T064259Z_7f0082
+  19  2026-12-23T06:43:10.113Z  00:10  lab          lab.executed          failed     case_20261223T064259Z_7f0082
+  20  2026-12-23T06:43:10.118Z  00:10  controller   case.checking         started    case_20261223T064259Z_7f0082
+  21  2026-12-23T06:43:10.131Z  00:10  controller   checkpoint.saved      ok
+  22  2026-12-23T06:43:10.560Z  00:11  controller   checkpoint.saved      ok
+  23  2026-12-23T06:43:10.572Z  00:11  scout        plan.proposed         ok         case_20261223T064304Z_06f328
+  24  2026-12-23T06:43:10.582Z  00:11  controller   checkpoint.saved      ok
+  25  2026-12-23T06:43:10.593Z  00:11  controller   checkpoint.saved      ok
+  26  2026-12-23T06:43:10.604Z  00:11  controller   checkpoint.saved      ok
+  27  2026-12-23T06:43:10.616Z  00:11  controller   checkpoint.saved      ok
+  28  2026-12-23T06:43:10.627Z  00:11  controller   checkpoint.saved      ok
+  29  2026-12-23T06:43:13.415Z  00:14  lab          barrier.reached       info       case_20261223T064259Z_7f0082
+  30  2026-12-23T06:43:13.423Z  00:14  lab          worker.stopped        info       case_20261223T064259Z_7f0082
+  31  2026-12-23T06:43:13.426Z  00:14  lab          lab.executed          failed     case_20261223T064259Z_7f0082
+  32  2026-12-23T06:43:15.415Z  00:16  controller   checkpoint.saved      ok
+  33  2026-12-23T06:43:15.427Z  00:16  scout        plan.proposed         ok         case_20261223T064310Z_abc56c
+  34  2026-12-23T06:43:15.437Z  00:16  controller   checkpoint.saved      ok
+  35  2026-12-23T06:43:15.448Z  00:16  controller   checkpoint.saved      ok
+  36  2026-12-23T06:43:15.458Z  00:16  controller   checkpoint.saved      ok
+  37  2026-12-23T06:43:15.462Z  00:16  controller   admission.closed      info
+  38  2026-12-23T06:43:17.796Z  00:18  lab          barrier.reached       info       case_20261223T064259Z_7f0082
+  39  2026-12-23T06:43:17.802Z  00:18  lab          worker.stopped        info       case_20261223T064259Z_7f0082
+  40  2026-12-23T06:43:17.806Z  00:18  lab          lab.executed          failed     case_20261223T064259Z_7f0082
+  41  2026-12-23T06:43:17.811Z  00:18  controller   case.reproduced       failed     case_20261223T064259Z_7f0082
+  42  2026-12-23T06:43:17.822Z  00:18  controller   checkpoint.saved      ok
+  43  2026-12-23T06:43:17.828Z  00:18  examiner     finding.opened        failed     case_20261223T064259Z_7f0082 fnd_20261223T064317Z_738378
+  44  2026-12-23T06:43:17.847Z  00:18  controller   checkpoint.saved      ok
+  45  2026-12-23T06:43:17.858Z  00:18  controller   checkpoint.saved      ok
+  46  2026-12-23T06:43:17.867Z  00:18  controller   checkpoint.saved      ok
+  47  2026-12-23T06:43:17.878Z  00:18  controller   checkpoint.saved      ok
+  48  2026-12-23T06:43:17.891Z  00:18  controller   checkpoint.saved      ok
+  49  2026-12-23T06:43:17.910Z  00:18  controller   checkpoint.saved      ok
+  50  2026-12-23T06:43:17.921Z  00:18  controller   checkpoint.saved      ok
+  51  2026-12-23T06:43:24.229Z  00:24  controller   checkpoint.saved      ok
+  52  2026-12-23T06:43:24.243Z  00:25  examiner     analysis.recorded     ok         case_20261223T064259Z_7f0082 fnd_20261223T064317Z_738378
+  53  2026-12-23T06:43:24.255Z  00:25  controller   checkpoint.saved      ok
+  54  2026-12-23T06:43:24.268Z  00:25  controller   checkpoint.saved      ok
+  55  2026-12-23T06:43:24.283Z  00:25  controller   checkpoint.saved      ok
+  56  2026-12-23T06:43:24.297Z  00:25  controller   checkpoint.saved      ok
+  57  2026-12-23T06:43:24.301Z  00:25  controller   case.control          started    case_20261223T064304Z_06f328
+  58  2026-12-23T06:43:24.946Z  00:25  lab          lab.executed          ok         case_20261223T064304Z_06f328
+  59  2026-12-23T06:43:24.952Z  00:25  examiner     control.passed        ok         case_20261223T064304Z_06f328
+  60  2026-12-23T06:43:24.966Z  00:25  controller   checkpoint.saved      ok
+  61  2026-12-23T06:43:24.971Z  00:25  controller   case.exercising       started    case_20261223T064304Z_06f328
+  62  2026-12-23T06:43:26.781Z  00:27  controller   checkpoint.saved      ok
+  63  2026-12-23T06:43:26.786Z  00:27  maintainer   repair.proposed       started    fnd_20261223T064317Z_738378 cand_20261223T064317Z_d8359e
+  64  2026-12-23T06:43:27.978Z  00:28  lab          barrier.reached       info       case_20261223T064304Z_06f328
+  65  2026-12-23T06:43:27.983Z  00:28  lab          worker.stopped        info       case_20261223T064304Z_06f328
+  66  2026-12-23T06:43:27.987Z  00:28  lab          lab.executed          failed     case_20261223T064304Z_06f328
+  67  2026-12-23T06:43:27.991Z  00:28  controller   case.checking         started    case_20261223T064304Z_06f328
+  68  2026-12-23T06:43:28.015Z  00:28  controller   checkpoint.saved      ok
+  69  2026-12-23T06:43:31.208Z  00:31  lab          barrier.reached       info       case_20261223T064304Z_06f328
+  70  2026-12-23T06:43:31.212Z  00:31  lab          worker.stopped        info       case_20261223T064304Z_06f328
+  71  2026-12-23T06:43:31.216Z  00:31  lab          lab.executed          failed     case_20261223T064304Z_06f328
+  72  2026-12-23T06:43:35.097Z  00:35  lab          barrier.reached       info       case_20261223T064304Z_06f328
+  73  2026-12-23T06:43:35.102Z  00:35  lab          worker.stopped        info       case_20261223T064304Z_06f328
+  74  2026-12-23T06:43:35.106Z  00:35  lab          lab.executed          failed     case_20261223T064304Z_06f328
+  75  2026-12-23T06:43:35.112Z  00:35  controller   case.reproduced       failed     case_20261223T064304Z_06f328
+  76  2026-12-23T06:43:35.126Z  00:35  controller   checkpoint.saved      ok
+  77  2026-12-23T06:43:35.131Z  00:35  examiner     finding.opened        failed     case_20261223T064304Z_06f328 fnd_20261223T064335Z_ea8949
+  78  2026-12-23T06:43:35.154Z  00:35  controller   checkpoint.saved      ok
+  79  2026-12-23T06:43:35.168Z  00:35  controller   checkpoint.saved      ok
+  80  2026-12-23T06:43:35.181Z  00:35  controller   checkpoint.saved      ok
+  81  2026-12-23T06:43:35.195Z  00:35  controller   checkpoint.saved      ok
+  82  2026-12-23T06:43:35.208Z  00:35  controller   checkpoint.saved      ok
+  83  2026-12-23T06:43:40.505Z  00:41  controller   checkpoint.saved      ok
+  84  2026-12-23T06:43:40.519Z  00:41  examiner     analysis.recorded     ok         case_20261223T064304Z_06f328 fnd_20261223T064335Z_ea8949
+  85  2026-12-23T06:43:40.533Z  00:41  controller   checkpoint.saved      ok
+  86  2026-12-23T06:43:40.548Z  00:41  controller   checkpoint.saved      ok
+  87  2026-12-23T06:43:40.561Z  00:41  controller   checkpoint.saved      ok
+  88  2026-12-23T06:43:40.576Z  00:41  controller   checkpoint.saved      ok
+  89  2026-12-23T06:43:40.582Z  00:41  controller   case.control          started    case_20261223T064310Z_abc56c
+  90  2026-12-23T06:43:41.244Z  00:42  lab          lab.executed          ok         case_20261223T064310Z_abc56c
+  91  2026-12-23T06:43:41.250Z  00:42  examiner     control.passed        ok         case_20261223T064310Z_abc56c
+  92  2026-12-23T06:43:41.263Z  00:42  controller   checkpoint.saved      ok
+  93  2026-12-23T06:43:41.268Z  00:42  controller   case.exercising       started    case_20261223T064310Z_abc56c
+  94  2026-12-23T06:43:44.072Z  00:44  lab          barrier.reached       info       case_20261223T064310Z_abc56c
+  95  2026-12-23T06:43:44.078Z  00:44  lab          worker.stopped        info       case_20261223T064310Z_abc56c
+  96  2026-12-23T06:43:44.082Z  00:44  lab          lab.executed          failed     case_20261223T064310Z_abc56c
+  97  2026-12-23T06:43:44.087Z  00:44  controller   case.checking         started    case_20261223T064310Z_abc56c
+  98  2026-12-23T06:43:44.098Z  00:44  controller   checkpoint.saved      ok
+  99  2026-12-23T06:43:46.929Z  00:47  lab          barrier.reached       info       case_20261223T064310Z_abc56c
+ 100  2026-12-23T06:43:46.934Z  00:47  lab          worker.stopped        info       case_20261223T064310Z_abc56c
+ 101  2026-12-23T06:43:46.938Z  00:47  lab          lab.executed          failed     case_20261223T064310Z_abc56c
+ 102  2026-12-23T06:43:49.797Z  00:50  lab          barrier.reached       info       case_20261223T064310Z_abc56c
+ 103  2026-12-23T06:43:49.803Z  00:50  lab          worker.stopped        info       case_20261223T064310Z_abc56c
+ 104  2026-12-23T06:43:49.807Z  00:50  lab          lab.executed          failed     case_20261223T064310Z_abc56c
+ 105  2026-12-23T06:43:49.812Z  00:50  controller   case.reproduced       failed     case_20261223T064310Z_abc56c
+ 106  2026-12-23T06:43:49.822Z  00:50  controller   checkpoint.saved      ok
+ 107  2026-12-23T06:43:49.829Z  00:50  examiner     finding.opened        failed     case_20261223T064310Z_abc56c fnd_20261223T064349Z_95a8ac
+ 108  2026-12-23T06:43:49.850Z  00:50  controller   checkpoint.saved      ok
+ 109  2026-12-23T06:43:49.864Z  00:50  controller   checkpoint.saved      ok
+ 110  2026-12-23T06:43:49.877Z  00:50  controller   checkpoint.saved      ok
+ 111  2026-12-23T06:43:49.894Z  00:50  controller   checkpoint.saved      ok
+ 112  2026-12-23T06:43:49.908Z  00:50  controller   checkpoint.saved      ok
+ 113  2026-12-23T06:43:55.939Z  00:56  controller   checkpoint.saved      ok
+ 114  2026-12-23T06:43:55.950Z  00:56  examiner     analysis.recorded     ok         case_20261223T064310Z_abc56c fnd_20261223T064349Z_95a8ac
+ 115  2026-12-23T06:43:55.961Z  00:56  controller   checkpoint.saved      ok
+ 116  2026-12-23T06:43:55.973Z  00:56  controller   checkpoint.saved      ok
+ 117  2026-12-23T06:43:55.986Z  00:56  controller   checkpoint.saved      ok
+ 118  2026-12-23T06:43:59.788Z  01:00  health       health.tick           info
+ 119  2026-12-23T06:44:59.778Z  02:00  maintainer   repair.completed      ok         fnd_20261223T064317Z_738378 cand_20261223T064317Z_d8359e  candidateSha=3176df16dd9ede6a1534c0f6e0492b0eed5ab62b
+ 120  2026-12-23T06:44:59.795Z  02:00  controller   checkpoint.saved      ok
+ 121  2026-12-23T06:44:59.812Z  02:00  health       health.tick           info
+ 122  2026-12-23T06:45:03.092Z  02:03  lab          barrier.reached       info       case_20261223T064259Z_7f0082
+ 123  2026-12-23T06:45:03.099Z  02:03  lab          worker.stopped        info       case_20261223T064259Z_7f0082
+ 124  2026-12-23T06:45:03.103Z  02:03  lab          lab.executed          ok         case_20261223T064259Z_7f0082
+ 125  2026-12-23T06:45:05.275Z  02:06  lab          lab.executed          ok         case_20261223T064259Z_7f0082
+ 126  2026-12-23T06:45:08.228Z  02:08  lab          barrier.reached       info       case_20261223T064304Z_06f328
+ 127  2026-12-23T06:45:08.236Z  02:09  lab          worker.stopped        info       case_20261223T064304Z_06f328
+ 128  2026-12-23T06:45:08.240Z  02:09  lab          lab.executed          ok         case_20261223T064304Z_06f328
+ 129  2026-12-23T06:45:08.921Z  02:09  lab          lab.executed          ok         case_20261223T064304Z_06f328
+ 130  2026-12-23T06:45:11.783Z  02:12  lab          barrier.reached       info       case_20261223T064310Z_abc56c
+ 131  2026-12-23T06:45:11.790Z  02:12  lab          worker.stopped        info       case_20261223T064310Z_abc56c
+ 132  2026-12-23T06:45:11.794Z  02:12  lab          lab.executed          ok         case_20261223T064310Z_abc56c
+ 133  2026-12-23T06:45:12.449Z  02:13  lab          lab.executed          ok         case_20261223T064310Z_abc56c
+ 134  2026-12-23T06:45:16.825Z  02:17  lab          barrier.reached       info       case_20261223T064259Z_7f0082
+ 135  2026-12-23T06:45:16.832Z  02:17  lab          worker.stopped        info       case_20261223T064259Z_7f0082
+ 136  2026-12-23T06:45:16.836Z  02:17  lab          lab.executed          ok         case_20261223T064259Z_7f0082
+ 137  2026-12-23T06:45:19.048Z  02:19  lab          lab.executed          ok         case_20261223T064259Z_7f0082
+ 138  2026-12-23T06:45:19.056Z  02:19  maintainer   replay.finished       ok         case_20261223T064259Z_7f0082 fnd_20261223T064317Z_738378 cand_20261223T064317Z_d8359e
+ 139  2026-12-23T06:45:19.071Z  02:19  controller   checkpoint.saved      ok
+ 140  2026-12-23T06:45:24.607Z  02:25  controller   pr.published          ok         fnd_20261223T064317Z_738378 cand_20261223T064317Z_d8359e  candidateSha=3176df16dd9ede6a1534c0f6e0492b0eed5ab62b prUrl=https://github.com/parth-garg01/encore/pull/1
+ 141  2026-12-23T06:45:59.813Z  03:00  health       health.tick           info
+ 142  2026-12-23T06:46:59.817Z  04:00  health       health.tick           info
+ 143  2026-12-23T06:47:49.231Z  04:50  sonar        gate.checked          ok         fnd_20261223T064317Z_738378 cand_20261223T064317Z_d8359e  status=passed detail=quality gate OK for revision 3176df16
+ 144  2026-12-23T06:47:49.246Z  04:50  controller   checkpoint.saved      ok
+ 145  2026-12-23T06:47:49.252Z  04:50  maintainer   review.recorded       ok         fnd_20261223T064317Z_738378 cand_20261223T064317Z_d8359e  prUrl=https://github.com/parth-garg01/encore/pull/1 state=ready_for_review gate=passed
+ 146  2026-12-23T06:47:49.263Z  04:50  controller   checkpoint.saved      ok
+ 147  2026-12-23T06:47:49.274Z  04:50  controller   checkpoint.saved      ok
+ 148  2026-12-23T06:47:49.283Z  04:50  controller   checkpoint.saved      ok
+ 149  2026-12-23T06:47:49.288Z  04:50  maintainer   repair.skipped        skipped    fnd_20261223T064335Z_ea8949
+ 150  2026-12-23T06:47:49.291Z  04:50  maintainer   repair.skipped        skipped    fnd_20261223T064349Z_95a8ac
+ 151  2026-12-23T06:47:49.347Z  04:50  controller   run.completed         ok
+ 152  2026-12-23T06:47:49.405Z  04:50  report       report.written        ok

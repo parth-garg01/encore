@@ -56,9 +56,11 @@ Encore finds the failure, reproduces it three times against a passing control, g
 
 The six-hour qualifying run is done. `run_20261222T173353Z_8d1471` ran for 6.25 hours on commit `8adfbcd`, with the real lab, real Tirion and `claude-code:claude-sonnet-5-5`, and passed `verify:evidence --expect overnight`. The numbers are [below](#the-six-hour-run). Its sanitized evidence is in [evidence/overnight](evidence/overnight). The [run log](runs/overnight-run_20261222T173353Z_8d1471.log) lists every event with its time.
 
-**The SonarQube Cloud quality gate passes on `main`.** The scan of `3138a51` on 23 December met all six conditions, with 95.6% coverage on new code. The first analysis flagged 70 issues, and 17 are still open in older code. The current result is on the [project page](https://sonarcloud.io/project/overview?id=parth-garg01_encore). No repair candidate has been analysed.
+**The SonarQube Cloud quality gate passes on `main`.** The scan of `3138a51` on 23 December met all six conditions, with 95.6% coverage on new code. The first analysis flagged 70 issues, and 17 are still open in older code. The current result is on the [project page](https://sonarcloud.io/project/overview?id=parth-garg01_encore).
 
-Because the overnight candidates have no gate result, Encore has not marked any repair as ready for review. All 16 repairs from the six-hour run passed independent replay and stopped at `quality_pending`. The report counts them as zero verified repairs.
+**One repair has been through the whole loop.** On 23 December, `run_20261223T064259Z_4ff215` found the duplicate charge, Tirion wrote the patch, the replays passed, and Encore pushed the commit to [draft pull request 1](https://github.com/parth-garg01/encore/pull/1). SonarQube passed that exact commit, `3176df1`. Encore read the result and marked the repair `ready_for_review`. The [log](runs/repair-gate-run_20261223T064259Z_4ff215.log) shows each step. Encore did not merge it, and we leave it open: `main` keeps the bug because the example checkout is what Encore tests. The path after a failed gate, a second attempt by Tirion, has run only in tests.
+
+The overnight run came before this step existed, so none of its repairs is marked as ready for review. All 16 repairs from the six-hour run passed independent replay and stopped at `quality_pending`. The report counts them as zero verified repairs.
 
 ## How it works
 

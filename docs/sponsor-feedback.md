@@ -48,11 +48,13 @@ An earlier timeout may have the same cause. Our sponsor check asked for one smal
 
 ## Sonar: SonarQube Cloud
 
-**We cannot give useful product feedback yet.** We had no token or project until 23 December, after the six-hour run, so all 16 of its repairs are waiting at `quality_pending`. The CI scan of `main` then ran on `2007959`. It flagged 70 issues. We changed the code for 31 and left 39 with reasons, and have not scanned again since. No repair has been analysed, and our gate lookup has been tested only against HTTP test doubles.
+We connected the project on 23 December, after the six-hour run, so its 16 repairs were never analysed. Later that day the gate passed on `main`, and it passed for one real repair in [pull request 1](https://github.com/parth-garg01/encore/pull/1).
 
-What we can say is about our own design. Encore needs a gate result tied to one exact commit, because a passing `main` says nothing about a repair on another branch. Our repair branches are local and are not pushed, so we still need to work out how a candidate gets analysed.
+**What worked.** The first analysis flagged 70 issues, and 17 are left. The gate also caught a real gap: the new dashboard code had 0% unit coverage, because browser tests did not count. We wrote the missing tests. For the repair, the result arrived in the pull request about two and a half minutes after Encore opened it.
 
-`PENDING: setup experience, analysis time, which issues were useful, whether candidate branches could be analysed on our plan, and the project link.`
+**What slowed us down.** `/api/project_analyses/search` accepts a `pullRequest` parameter but ignores it and returns the main branch. For a tool that must match a result to one exact commit, that is dangerous. We now use `/api/project_pull_requests/list`, which gives the commit. An error for the unsupported parameter would have saved time.
+
+**What we missed.** A documented way to ask for the gate of one commit, on a branch or in a pull request.
 
 ## Future AGI: Omega
 

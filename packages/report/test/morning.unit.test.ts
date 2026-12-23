@@ -41,6 +41,7 @@ describe("morning note", () => {
     const n = note(s);
     expect(n.lead).toContain("1 patch is ready for you");
     expect(n.fixed.join(" ")).toContain("I merged nothing");
+    expect(n.fixed[0]).toBe("Tirion wrote 1 patch. It survived the same crash when I replayed it.");
     expect(n.needsYou[0]).toBe("Read 1 patch and decide whether to merge.");
     expect(renderMorningMarkdown(n, "../run")).toContain(`[diff](../run/patches/fix-1.patch) · [pull request](${pr})`);
     expect(renderMorningHtml(n)).toContain(`href="${pr}"`);
@@ -76,6 +77,7 @@ describe("morning note", () => {
       makeFinding("fnd_20261221T120500Z_aaaa02", "checkout:h2:charge:dup"),
     ];
     expect(note({ ...base, findings, candidates: [] }).broke.join(" ")).toContain("Expect one weakness, not 2");
+    expect(note({ ...base, findings, candidates: [] }).needsYou.join(" ")).toContain("2 findings have no patch yet");
     expect(note({ ...base, findings, candidates: [] }).fixed).toEqual(["Nothing. I have no patch for you."]);
   });
 

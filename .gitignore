@@ -16,5 +16,6 @@ RUN_STATUS.md
 *.sqlite-*
 *.db
 .scannerwork/
-# The published log of the six-hour run
+# Published logs
 !/runs/overnight-*.log
+!/runs/repair-gate-*.log
