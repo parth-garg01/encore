@@ -107,7 +107,7 @@ The package layout, HTTP API and run directory are described in [docs/architectu
 - Redis 8.12.2. The install steps can build it from source.
 - For real model decisions, the `claude` CLI, signed in. An API model works too, if you set its key.
 - For real repairs, [Tirion](https://www.tirioncode.com), signed in through Claude Code. The tested version is 0.5.0.983.
-- For the quality gate, a SonarQube Cloud project and token.
+- For the quality gate, a SonarQube Cloud project and token. To get a gate for repairs, also the GitHub CLI `gh`, signed in.
 
 Docker is not needed. The fixture run below needs only Git and Node.
 
@@ -164,7 +164,10 @@ Everything has a default. `.env` is ignored by Git.
 | `ENCORE_TIRION_BIN` | `~/.local/bin/tirion` | Tirion executable |
 | `TIRION_BUILD_BASE_MODEL` | `claude-sonnet-5-5` | Model Tirion uses for repairs |
 | `SONAR_HOST_URL` | `https://sonarcloud.io` | SonarQube Cloud address |
-| `SONAR_ORGANIZATION`, `SONAR_PROJECT_KEY`, `SONAR_TOKEN` | unset | Needed for gate lookups. Without them the gate is `unavailable` |
+| `SONAR_ORGANIZATION`, `SONAR_PROJECT_KEY`, `SONAR_TOKEN` | unset | Needed for gate lookups. Without them the gate is `unavailable`. With `ENCORE_PUBLISH=true` and a public project, the token can stay unset |
+| `ENCORE_PUBLISH` | `false` | `true` pushes each repair that passes replay to `encore/repair/<finding>` on `origin` and opens a draft pull request to `main`. Encore never merges it |
+| `ENCORE_GITHUB_REPO` | unset | `owner/name` of the repository, needed to publish. It must match `origin`, and `gh` must be signed in |
+| `ENCORE_GATE_TIMEOUT_S`, `ENCORE_GATE_POLL_S` | `1200`, `20` | How long to wait for the gate of a pull request, and the time between checks |
 | `ENCORE_PORT_BASE` | `14000` | Postgres uses this port and Redis the next one |
 | `ENCORE_PG_BIN` | search `PATH` | Directory with the PostgreSQL 17 binaries |
 | `ENCORE_REDIS_BIN` | search `.encore/cache` | Redis 8.12.2 `redis-server` |
@@ -178,7 +181,7 @@ Everything has a default. `.env` is ignored by Git.
 
 The dashboard uses `--port` first, then `ENCORE_DASHBOARD_PORT`, then `ENCORE_PORT_BASE` + 20, then 4173.
 
-Some names in `.env.example` have no effect on a run in this revision: `ENCORE_TIRION_TIMEOUT_S`, `ENCORE_REPAIR_MAX_FILES`, `ENCORE_REPAIR_MAX_LINES`, `ENCORE_LAB_ROOT`, `ENCORE_ALLOWED_REPO` and `ENCORE_SANDBOX_ROOT`. The repair limits are fixed at 600 seconds, 10 files and 400 changed lines. The Tirion profile is always `claude_code`. Setting `ENCORE_PUBLISH=true` does not open a pull request on a real run either, because no real GitHub client is connected.
+Some names in `.env.example` have no effect on a run in this revision: `ENCORE_TIRION_TIMEOUT_S`, `ENCORE_REPAIR_MAX_FILES`, `ENCORE_REPAIR_MAX_LINES`, `ENCORE_LAB_ROOT`, `ENCORE_ALLOWED_REPO` and `ENCORE_SANDBOX_ROOT`. The repair limits are fixed at 600 seconds, 10 files and 400 changed lines. The Tirion profile is always `claude_code`.
 
 ## Run it
 
@@ -428,7 +431,7 @@ By default the roles and Tirion share your Claude plan, so one can exhaust the o
 
 **Tirion hangs until its time limit on macOS.** On our Mac, reading `~/Documents` blocked for programs started from the terminal, and Tirion hung when its worktree was under that folder. An unanswered macOS privacy prompt is the likely reason. Check the terminal's access under Privacy & Security, Files and Folders, or keep the repository outside `~/Documents`.
 
-**A repair stays at `quality_pending`.** The SonarQube gate is not configured or has no result for that exact commit. Encore looks results up but does not upload an analysis, so setting the token alone does not pass a local candidate.
+**A repair stays at `quality_pending`.** The SonarQube gate is not configured or has no result for that exact commit. Encore looks results up but does not upload an analysis, so setting the token alone does not pass a local candidate. With `ENCORE_PUBLISH=true`, the `repair-gate` workflow scans the pull request and Encore waits for that result. If the workflow fails before the scan, the wait ends without a result, so check the workflow run.
 
 **The dashboard shows no page.** Run `npm run build`.
 
@@ -457,7 +460,7 @@ Test results and remaining work are in the [final report](docs/final-report.md),
 
 **Tirion (Sonar)** wrote much of Encore during the event, and it is the product's repair worker. Encore runs it without prompts in a separate worktree, then checks the diff and runs the regression test itself.
 
-**SonarQube Cloud (Sonar)** has a CI scan step and a gate lookup for the exact candidate commit. The scan step was skipped until a token was set on 23 December, and first ran on `2007959`. The lookup has been tested only against HTTP test doubles.
+**SonarQube Cloud (Sonar)** has a CI scan step and a gate lookup for the exact candidate commit. The scan step was skipped until a token was set on 23 December, and first ran on `2007959`. The lookup for pull requests also gave the right results for two public projects. When a repair is published and its gate fails, the failed conditions and issues go to the Maintainer and to Tirion for the second attempt. That loop has been tested only with test doubles.
 
 **Omega (Future AGI)** runs Scout, Examiner and Maintainer as checkpointed workflows and resumes them after a crash. Encore keeps its own journal of external actions, because Omega runs an interrupted tool step again on resume.
 

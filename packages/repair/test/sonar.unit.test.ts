@@ -66,6 +66,14 @@ function cfg(over: Partial<SonarConfig> = {}): SonarConfig {
 
 const analysis = (key: string, revision: string, date = "2026-12-21T11:00:00+0000") => ({ key, date, revision });
 
+const pullRequest = (key: string, sha: string, date = "2026-12-21T11:00:00+0000") => ({
+  key,
+  branch: "encore/repair/fnd_1",
+  status: { qualityGateStatus: "OK" },
+  analysisDate: date,
+  commit: { sha },
+});
+
 function happyRoutes(opts: {
   revision?: string;
   gate?: string;
@@ -76,6 +84,9 @@ function happyRoutes(opts: {
   return {
     "/api/ce/task": () => ({ body: { task: opts.ceTask ?? { status: "SUCCESS", analysisId: "AN1" } } }),
     "/api/project_analyses/search": () => ({ body: { analyses: [analysis("AN1", opts.revision ?? SHA)] } }),
+    "/api/project_pull_requests/list": () => ({
+      body: { pullRequests: ["7", "9", "12"].map((key) => pullRequest(key, opts.revision ?? SHA)) },
+    }),
     "/api/qualitygates/project_status": () => ({
       body: { projectStatus: { status: opts.gate ?? "OK", conditions: opts.conditions ?? [] } },
     }),
@@ -96,13 +107,13 @@ afterAll(() => {
 describe("unconfigured client", () => {
   it("returns unavailable naming the missing settings and makes no request", async () => {
     const f = fakeFetch(happyRoutes({}));
-    const client = createSonarClient(cfg({ fetch: f.fetch, token: null, projectKey: "" }));
+    const client = createSonarClient(cfg({ fetch: f.fetch, organization: null, projectKey: "" }));
     expect(client.configured).toBe(false);
     const r = await client.lookup({ sha: SHA });
     expect(r.status).toBe("unavailable");
-    expect(r.detail).toContain("token");
+    expect(r.detail).toContain("organization");
     expect(r.detail).toContain("projectKey");
-    expect(r.detail).not.toContain("organization");
+    expect(r.detail).not.toContain("token");
     expect(f.calls).toHaveLength(0);
     expect(await client.resumePending()).toEqual([]);
   });
@@ -140,16 +151,16 @@ describe("lookup", () => {
         ],
       }),
     );
-    const r = await createSonarClient(cfg({ fetch: f.fetch })).lookup({ sha: SHA, pullRequest: "7", ceTaskId: "CE1" });
+    const r = await createSonarClient(cfg({ fetch: f.fetch })).lookup({ sha: SHA, branch: "fix", ceTaskId: "CE1" });
     expect(GateEvidence.safeParse(r).success).toBe(true);
     expect(r).toMatchObject({
       status: "passed",
       revision: SHA,
       projectKey: KEY,
-      branch: null,
-      pullRequest: "7",
+      branch: "fix",
+      pullRequest: null,
       analysisId: "AN1",
-      url: `https://sonar.example.test/dashboard?id=${KEY}&pullRequest=7`,
+      url: `https://sonar.example.test/dashboard?id=${KEY}&branch=fix`,
       checkedAt: "2026-12-21T12:00:00.000Z",
     });
     expect(r.conditions).toEqual([{ metric: "new_coverage", status: "OK", actual: "91.2", threshold: "80" }]);
@@ -248,9 +259,10 @@ describe("lookup", () => {
 
     f.calls.length = 0;
     await client.lookup({ sha: SHA, pullRequest: "12" });
-    const pa = f.calls.find((c) => c.path === "/api/project_analyses/search");
-    expect(pa?.search.get("pullRequest")).toBe("12");
-    expect(pa?.search.has("branch")).toBe(false);
+    // This API accepts pullRequest, but answers with the analyses of the main branch.
+    expect(f.calls.some((c) => c.path === "/api/project_analyses/search")).toBe(false);
+    const pg = f.calls.find((c) => c.path === "/api/qualitygates/project_status");
+    expect(Object.fromEntries(pg?.search ?? [])).toEqual({ projectKey: KEY, pullRequest: "12" });
     const pi = f.calls.find((c) => c.path === "/api/issues/search");
     expect(pi?.search.get("pullRequest")).toBe("12");
     expect(pi?.search.has("inNewCodePeriod")).toBe(false);
@@ -454,15 +466,15 @@ describe("waiting and resuming", () => {
   it("resumes pending targets after a restart using the same file store", async () => {
     const file = path.join(tmp(), "state", "pending.json");
     const routes = happyRoutes({ gate: "OK" });
-    let analyses: unknown[] = [];
-    routes["/api/project_analyses/search"] = () => ({ body: { analyses } });
+    let pullRequests: unknown[] = [];
+    routes["/api/project_pull_requests/list"] = () => ({ body: { pullRequests } });
     const f = fakeFetch(routes);
 
     const first = createSonarClient(cfg({ fetch: f.fetch, store: createFilePendingStore(file) }));
     expect((await first.waitForGate({ sha: SHA, pullRequest: "9" }, { maxPolls: 1 })).status).toBe("pending");
 
     // "restart": a new client and a new store instance over the same file; the analysis has since finished.
-    analyses = [analysis("AN1", SHA)];
+    pullRequests = [pullRequest("9", SHA)];
     const store2 = createFilePendingStore(file);
     expect(await store2.list()).toEqual([{ sha: SHA, branch: null, pullRequest: "9", ceTaskId: null }]);
     const second = createSonarClient(cfg({ fetch: f.fetch, store: store2 }));
@@ -470,6 +482,94 @@ describe("waiting and resuming", () => {
     expect(results.map((r) => r.status)).toEqual(["passed"]);
     expect(results[0]?.pullRequest).toBe("9");
     expect(await createFilePendingStore(file).list()).toEqual([]);
+  });
+});
+
+describe("pull request gates", () => {
+  const LIST = "/api/project_pull_requests/list";
+  /** Answers each list request with the next entry; the last one repeats. */
+  const listing = (...answers: unknown[][]): Route => {
+    let at = 0;
+    return () => ({ body: { pullRequests: answers[Math.min(at++, answers.length - 1)] } });
+  };
+  const target = { sha: SHA, pullRequest: "12" };
+
+  it("reads a public project without a token and sends no Authorization header", async () => {
+    const f = fakeFetch(happyRoutes({ gate: "OK" }));
+    const r = await createSonarClient(cfg({ fetch: f.fetch, token: null })).lookup(target);
+    expect(r).toMatchObject({ status: "passed", revision: SHA, pullRequest: "12", analysisId: null });
+    expect(f.calls.length).toBeGreaterThan(0);
+    expect(f.calls.every((c) => c.auth === null)).toBe(true);
+  });
+
+  it.each([401, 403, 404])("a private project answers HTTP %i without a token: unavailable, and no more polls", async (status) => {
+    const f = fakeFetch({ [LIST]: () => ({ status }) });
+    const r = await createSonarClient(cfg({ fetch: f.fetch, token: null })).waitForGate(target, { maxPolls: 5 });
+    expect(r.status).toBe("unavailable");
+    expect(r.detail).not.toContain("rejected the token");
+    expect(f.calls).toHaveLength(1);
+  });
+
+  it("waits for the first analysis, then reports the gate", async () => {
+    const running = { ...pullRequest("12", SHA), status: {} };
+    const routes = { ...happyRoutes({ gate: "OK" }), [LIST]: listing([], [pullRequest("3", SHA)], [running], [pullRequest("12", SHA)]) };
+    const slept: number[] = [];
+    const sleep = async (ms: number): Promise<void> => void slept.push(ms);
+    const client = createSonarClient(cfg({ fetch: fakeFetch(routes).fetch, sleep }));
+    const r = await client.waitForGate(target, { maxPolls: 9, baseDelayMs: 100, maxDelayMs: 100 });
+    expect(r.status).toBe("passed");
+    expect(slept).toEqual([100, 100, 100]);
+  });
+
+  it("an absent analysis is pending at the end of the wait", async () => {
+    const client = createSonarClient(cfg({ fetch: fakeFetch({ [LIST]: listing([]) }).fetch }));
+    expect(await client.waitForGate(target, { maxPolls: 3 })).toMatchObject({ status: "pending", revision: SHA });
+  });
+
+  it("waits past the analysis of an earlier commit and never accepts it", async () => {
+    const old = [pullRequest("12", OTHER_SHA)];
+    const f = fakeFetch({ ...happyRoutes({ gate: "OK" }), [LIST]: listing(old, old, [pullRequest("12", SHA)]) });
+    expect((await createSonarClient(cfg({ fetch: f.fetch })).waitForGate(target, { maxPolls: 5 })).status).toBe("passed");
+
+    const never = fakeFetch({ ...happyRoutes({ gate: "OK" }), [LIST]: listing(old) });
+    const r = await createSonarClient(cfg({ fetch: never.fetch })).waitForGate(target, { maxPolls: 3 });
+    expect(r.status).toBe("stale");
+    expect(r.detail).toContain(OTHER_SHA.slice(0, 8));
+    expect(never.calls.map((c) => c.path)).toEqual([LIST, LIST, LIST]);
+  });
+
+  it("does not use a gate that a newer analysis replaced during the read", async () => {
+    for (const next of [pullRequest("12", OTHER_SHA), pullRequest("12", SHA, "2026-12-21T11:30:00+0000")]) {
+      const f = fakeFetch({ ...happyRoutes({ gate: "OK" }), [LIST]: listing([pullRequest("12", SHA)], [next]) });
+      expect((await createSonarClient(cfg({ fetch: f.fetch })).lookup(target)).status).toBe("pending");
+    }
+  });
+
+  it("a failed gate carries its conditions and issues", async () => {
+    const f = fakeFetch(
+      happyRoutes({
+        gate: "ERROR",
+        conditions: [{ metricKey: "new_coverage", status: "ERROR", actualValue: "61.0", errorThreshold: "80" }],
+        issues: [{ rule: "typescript:S1854", severity: "MAJOR", message: "Unused", component: `${KEY}:src/a.ts`, line: 3 }],
+      }),
+    );
+    const r = await createSonarClient(cfg({ fetch: f.fetch })).waitForGate(target);
+    expect(r.status).toBe("failed");
+    expect(gateFeedback(r)).toMatch(/new_coverage: actual 61.0 vs threshold 80[\s\S]*S1854 MAJOR at src\/a.ts:3/);
+  });
+
+  it("polls through an outage and a rate limit", async () => {
+    let calls = 0;
+    const ok = happyRoutes({ gate: "OK" });
+    const list: Route = (url) => (++calls <= 2 ? { status: calls === 1 ? 429 : 503 } : (ok[LIST]?.(url) ?? {}));
+    const client = createSonarClient(cfg({ fetch: fakeFetch({ ...ok, [LIST]: list }).fetch, maxRetries: 0 }));
+    expect((await client.waitForGate(target, { maxPolls: 5 })).status).toBe("passed");
+    expect(calls).toBe(4);
+  });
+
+  it("an unexpected payload is unavailable", async () => {
+    const client = createSonarClient(cfg({ fetch: fakeFetch({ [LIST]: () => ({ body: {} }) }).fetch }));
+    expect((await client.waitForGate(target, { maxPolls: 3 })).status).toBe("unavailable");
   });
 });
 

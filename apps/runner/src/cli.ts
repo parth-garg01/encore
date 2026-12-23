@@ -38,6 +38,7 @@ const COMMANDS = new Map<string, CommandSpec>([
         profile: { value: "smoke|standard|overnight|drill", help: "run profile (default smoke)" },
         seed: { value: "N", help: "scenario seed (default 1)" },
         duration: { value: "6h15m", help: "deadline for admitting cases (overnight default 6h15m)" },
+        "max-repairs": { value: "N", help: "give at most N findings a repair; the others stay open (default no limit)" },
         manifest,
         lab: { value: "real|fixture", help: "lab (default real); fixture runs are never qualifying" },
         "dry-run": { help: "validate, print the plan and create nothing" },

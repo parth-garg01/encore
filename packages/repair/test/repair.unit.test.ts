@@ -1,11 +1,13 @@
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 // Each test drives real git worktrees and child processes; 5 s is too tight under parallel load (D-027).
 vi.setConfig({ testTimeout: 20_000 });
 import { Candidate, SCHEMA_VERSION } from "@encore/contracts";
 import type { RepairRequest } from "@encore/contracts";
+import { formatChanged } from "../src/format.ts";
 import { advanceCandidate, newCandidate, runRepair } from "../src/repair.ts";
 import type { RegressionRunResult, RepairDeps } from "../src/repair.ts";
 import { FAKE_TIRION, gitSync, makeFixtureRepo } from "./helpers.ts";
@@ -55,6 +57,37 @@ function setup() {
   });
   return { fx, calls, events, request, deps, candDir: path.join(fx.runDir, "repairs", "cand_test0001") };
 }
+
+describe("formatting the repair", () => {
+  it("formats changed files with the main checkout's Prettier before the commit, and reads no configuration of the editor", async () => {
+    const { fx, request, deps } = setup();
+    const modules = path.join(fx.repoTop, "node_modules");
+    fs.mkdirSync(modules);
+    fs.symlinkSync(path.dirname(fileURLToPath(import.meta.resolve("prettier/package.json"))), path.join(modules, "prettier"));
+    fs.writeFileSync(path.join(fx.repoTop, ".prettierrc.json"), '{ "singleQuote": true }');
+    const out = await runRepair(request(), deps("good"));
+    expect(out.candidate.state).toBe("replaying");
+    const test = gitSync(fx.repoTop, ["show", `${out.candidate.candidateSha}:examples/shop/test/regression/duplicate-charge.test.ts`]);
+    expect(test).toContain("import { expect, it } from 'vitest';");
+    expect(fs.readFileSync(path.join(fx.runDir, out.candidate.patchPath ?? ""), "utf8")).toContain("+import { expect, it } from 'vitest';");
+  });
+
+  it("skips links, deleted files and files that do not parse", async () => {
+    const { fx } = setup();
+    fs.mkdirSync(path.join(fx.repoTop, "node_modules"));
+    const real = path.dirname(fileURLToPath(import.meta.resolve("prettier/package.json")));
+    fs.symlinkSync(real, path.join(fx.repoTop, "node_modules", "prettier"));
+    const ugly = "const  a=1\n";
+    fs.writeFileSync(path.join(fx.runDir, "outside.ts"), ugly);
+    fs.symlinkSync(path.join(fx.runDir, "outside.ts"), path.join(fx.sandboxRoot, "link.ts"));
+    fs.writeFileSync(path.join(fx.sandboxRoot, "broken.ts"), "const = ;");
+    fs.writeFileSync(path.join(fx.sandboxRoot, "ok.ts"), ugly);
+    const files = ["link.ts", "gone.ts", "broken.ts", "ok.ts", "note.md"];
+    expect(await formatChanged(fx.repoTop, fx.sandboxRoot, files)).toEqual(["ok.ts"]);
+    expect(fs.readFileSync(path.join(fx.runDir, "outside.ts"), "utf8")).toBe(ugly);
+    expect(fs.readFileSync(path.join(fx.sandboxRoot, "ok.ts"), "utf8")).toBe("const a = 1;\n");
+  });
+});
 
 describe("runRepair", () => {
   it("good path: commits on the attempt branch and hands over for replay", async () => {

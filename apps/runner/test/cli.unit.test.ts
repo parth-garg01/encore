@@ -100,9 +100,16 @@ describe("cli usage", { timeout: 30_000 }, () => {
   });
 
   it("plans a dry run without creating anything", async () => {
-    const result = await cli(["run", "--dry-run", "--lab", "fixture", "--seed", "7", "--json"], environment("dry"));
+    const result = await cli(["run", "--dry-run", "--lab", "fixture", "--seed", "7", "--max-repairs", "1", "--json"], environment("dry"));
     expect(result.code, result.stderr).toBe(EXIT.ok);
-    expect(lines(result.stdout)[0]).toMatchObject({ dryRun: true, profile: "smoke", seed: 7, lab: "fixture", model: "policy" });
+    expect(lines(result.stdout)[0]).toMatchObject({
+      dryRun: true,
+      profile: "smoke",
+      seed: 7,
+      lab: "fixture",
+      model: "policy",
+      limits: { maxRepairs: 1 },
+    });
     expect(runDirs("dry")).toEqual([]);
   });
 

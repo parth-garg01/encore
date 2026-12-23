@@ -81,7 +81,9 @@ export async function runCommand(flags: Flags): Promise<number> {
   const lab = oneOf(flags, "lab", LAB_KINDS, "real");
   const manifest = text(flags, "manifest");
   const manifestPath = manifest === undefined ? defaultManifestPath(target) : resolve(manifest);
-  const config = buildRunConfig(profile, { env, ...(durationMs === undefined ? {} : { durationMs }) });
+  const maxRepairs = integer(flags, "max-repairs");
+  const limits = maxRepairs === undefined ? {} : { limits: { maxRepairs } };
+  const config = buildRunConfig(profile, { env, ...limits, ...(durationMs === undefined ? {} : { durationMs }) });
   const model = modelSetting(env);
   const root = runsRoot(env);
 
@@ -119,6 +121,7 @@ export async function runCommand(flags: Flags): Promise<number> {
     deps,
     runsRoot: root,
     env,
+    ...limits,
     ...(durationMs === undefined ? {} : { durationMs }),
   });
   // Printed before any work so that a caller can follow or kill the run.

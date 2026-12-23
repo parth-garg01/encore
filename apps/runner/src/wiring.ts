@@ -84,6 +84,7 @@ export async function buildDeps(opts: WiringOptions): Promise<CoordinatorDeps> {
       lab: real.lab,
       repair: real.repair,
       gate: real.gate,
+      publish: real.publish,
       report: real.report,
       fixture: false,
       resolveManifest: manifestResolver(real.resolveManifest ?? undefined),

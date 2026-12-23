@@ -9,5 +9,6 @@ export * from "./repair.ts";
 export * from "./pending-store.ts";
 export * from "./sonar.ts";
 export * from "./pr.ts";
+export * from "./publish.ts";
 export * from "./review-package.ts";
 export * from "./verdict.ts";

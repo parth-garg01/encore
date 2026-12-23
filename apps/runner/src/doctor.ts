@@ -9,7 +9,7 @@ import type { checkPrerequisites, Prereq } from "@encore/lab";
 import { defaultTirionBin } from "@encore/repair";
 import { EXIT, print, printJson } from "./cli-args.ts";
 import type { Flags } from "./cli-args.ts";
-import { isUnavailable, loadLab, loadRepair, loadReport } from "./deps.ts";
+import { isUnavailable, loadLab, loadRepair, loadReport, publishOn } from "./deps.ts";
 import { repoRoot } from "./paths.ts";
 import { DEFAULT_MODEL } from "./wiring.ts";
 
@@ -26,6 +26,7 @@ export const ENV_NAMES = [
   "ENCORE_PG_BIN",
   "ENCORE_REDIS_BIN",
   "ENCORE_PUBLISH",
+  "ENCORE_GITHUB_REPO",
   "ENCORE_RUNS_DIR",
   "ENCORE_MAX_WAITING_CASES",
   "ENCORE_MAX_ACTIVE_LABS",
@@ -130,17 +131,25 @@ function tirionCapability(env: NodeJS.ProcessEnv): Capability {
     : missing("tirion", "tirion was not found", "Install Tirion in ~/.local/bin or set ENCORE_TIRION_BIN.");
 }
 
-/** Nothing connects a real run to GitHub: only the fixture lab has a pull-request client. */
 function publishCapability(env: NodeJS.ProcessEnv): Capability {
-  const fix = "Review the candidate branch in the report, then open the pull request by hand.";
-  return env.ENCORE_PUBLISH === "true"
-    ? degraded("publish", "ENCORE_PUBLISH=true has no effect on real runs: this build does not open pull requests", fix)
-    : degraded("publish", "real runs do not open pull requests in this build", fix);
+  if (!publishOn(env))
+    return degraded(
+      "publish",
+      "real runs do not push or open pull requests: publishing is off",
+      "Review the candidate branch in the report, then open the pull request by hand.",
+    );
+  const needs = ["ENCORE_GITHUB_REPO", "SONAR_ORGANIZATION", "SONAR_PROJECT_KEY"].filter((name) => !isSet(env, name));
+  if (needs.length > 0) return missing("publish", `publishing is on, but not set: ${needs.join(", ")}`, "Set these variables.");
+  return onPath(env, "gh")
+    ? ready("publish", "each repair that passes replay is pushed and gets a draft pull request; the login of gh is not checked here")
+    : missing("publish", "publishing is on, but gh was not found", "Install the GitHub CLI and run gh auth login.");
 }
 
 export async function collectCapabilities(env: NodeJS.ProcessEnv = process.env): Promise<Capability[]> {
   const keys = API_KEY_NAMES.map((name) => `${name} ${isSet(env, name) ? "set" : "not set"}`);
-  const sonar = ["SONAR_TOKEN", "SONAR_ORGANIZATION", "SONAR_PROJECT_KEY"].filter((name) => !isSet(env, name));
+  // The gate of a pull request in a public project can be read without a token.
+  const names = publishOn(env) ? ["SONAR_ORGANIZATION", "SONAR_PROJECT_KEY"] : ["SONAR_TOKEN", "SONAR_ORGANIZATION", "SONAR_PROJECT_KEY"];
+  const sonar = names.filter((name) => !isSet(env, name));
   const webDist = join(repoRoot(), "apps", "web", "dist");
   return [
     nodeCapability(),

@@ -62,16 +62,25 @@ describe("doctor (D-026)", () => {
     }
   });
 
-  it("advises settings that exist: no --model flag, and no promise that ENCORE_PUBLISH opens pull requests", async () => {
+  it("advises settings that exist: no --model flag, and publishing is off by default", async () => {
     const api = await capability("model", { ENCORE_MODEL: "anthropic:claude-sonnet-5-5" });
     expect(api?.fix).toContain("ENCORE_MODEL=policy");
     // Without a claude binary this one has a fix text too; on a machine that has it, the fix is null.
     const claude = await capability("model", { ENCORE_MODEL: "claude-code:claude-sonnet-5-5" });
     expect(`${api?.fix} ${claude?.fix}`).not.toContain("--model");
-    for (const env of [{}, { ENCORE_PUBLISH: "true" }]) {
-      const c = await capability("publish", env);
-      expect(c?.status).toBe("degraded");
-      expect(c?.fix).not.toContain("ENCORE_PUBLISH");
-    }
+    const c = await capability("publish", {});
+    expect(c?.status).toBe("degraded");
+    expect(c?.fix).not.toContain("ENCORE_PUBLISH");
+  });
+
+  it("says what publishing needs, and that the gate of a pull request needs no token", async () => {
+    const on = { ENCORE_PUBLISH: "true" };
+    const set = { ...on, ENCORE_GITHUB_REPO: "acme/shop", SONAR_ORGANIZATION: "o", SONAR_PROJECT_KEY: "k" };
+    expect((await capability("publish", on))?.detail).toContain("ENCORE_GITHUB_REPO, SONAR_ORGANIZATION, SONAR_PROJECT_KEY");
+    expect((await capability("publish", { ...set, PATH: "" }))?.fix).toContain("GitHub CLI");
+    script("bin/gh", "");
+    expect((await capability("publish", { ...set, PATH: join(dir, "bin") }))?.status).toBe("ready");
+    expect((await capability("sonar", set))?.status).toBe("ready");
+    expect((await capability("sonar", { ...set, ENCORE_PUBLISH: "false" }))?.detail).toBe("not set: SONAR_TOKEN");
   });
 });

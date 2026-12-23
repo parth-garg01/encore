@@ -16,6 +16,8 @@ import {
 import type { CaseRecord, Finding, Invariant, Observation, OrderInput, RepairRequest, RepairResult } from "@encore/contracts";
 import { buildRolePrompt, parseEnvelope, policyScout } from "@encore/agents";
 import type { ScoutContext } from "@encore/agents";
+import { followUpPrompt, gateFeedback } from "@encore/repair";
+import type { Published } from "@encore/repair";
 import { writeFileAtomic } from "@encore/state";
 import { tool } from "@future-agi/omega-core";
 import type { JsonObject, ToolDefinition } from "@future-agi/omega-core";
@@ -521,17 +523,22 @@ export function createTools(c: Coordinator): ToolMap {
     if (c.store.findings.get(findingId)?.status !== status) c.store.findings.update(findingId, { status });
   };
 
+  /** Why the previous attempt went back to editing. After a failed gate this is the list of failed conditions and issues. */
+  const previousFailures = (cand: Candidate, attempt: number, forGate: (gate: GateEvidence) => string): string[] =>
+    attempt < 2
+      ? []
+      : cand.transitions
+          .filter((t) => t.to === "editing" && t.attempt === attempt)
+          .map((t) =>
+            t.from === "quality_pending" && cand.gate?.status === "failed" ? clip(`${t.reason}\n${forGate(cand.gate)}`, 3500) : t.reason,
+          );
+
   add("maintainer_context", repairKey, REPAIR_PROPS, (a) => {
     const finding = c.store.findings.get(argStr(a, "findingId"));
     if (!finding) throw new Error("unknown finding");
     const cand = needCandidate(a);
     const attempt = argNum(a, "attempt");
-    const previousAttempts =
-      attempt >= 2
-        ? cand.transitions
-            .filter((t) => t.to === "editing" && t.attempt === attempt)
-            .map((t) => ({ attempt: attempt - 1, failure: t.reason }))
-        : [];
+    const previousAttempts = previousFailures(cand, attempt, gateFeedback).map((failure) => ({ attempt: attempt - 1, failure }));
     return buildRolePrompt("maintainer", {
       findingId: finding.findingId,
       fingerprint: finding.fingerprint,
@@ -613,7 +620,8 @@ export function createTools(c: Coordinator): ToolMap {
         return JSON.stringify({ summary: finding.summary, violated: finding.violatedInvariants });
       }
     })();
-    const previous = cand.transitions.filter((t) => t.to === "editing" && t.attempt === attempt && attempt >= 2).map((t) => t.reason);
+    const previous = previousFailures(cand, attempt, (gate) => followUpPrompt(gate, cand.candidateSha ?? "unknown"));
+    const packet = JSON.stringify({ evidence: JSON.parse(evidence) as unknown, decision, previousFailures: previous });
     const req: RepairRequest = {
       runId: c.run().runId,
       findingId: finding.findingId,
@@ -624,7 +632,7 @@ export function createTools(c: Coordinator): ToolMap {
       sandboxRoot,
       editablePaths: c.resolved.manifest.editablePaths,
       protectedPaths: c.resolved.manifest.protectedPaths,
-      evidencePacket: clip(JSON.stringify({ evidence: JSON.parse(evidence) as unknown, decision, previousFailures: previous }), 8000),
+      evidencePacket: packet.length <= 8000 ? packet : clip(JSON.stringify({ decision, previousFailures: previous }), 8000),
       timeoutS: 600,
     };
     const result = await runJournaled<{ candidate: Candidate | null; worktree: string | null; error: string | null }>(
@@ -850,11 +858,53 @@ export function createTools(c: Coordinator): ToolMap {
     return passed ? "pass" : "fail";
   });
 
+  /** Push the commit of this attempt and make sure that its draft pull request exists. Returns why not, or null. */
+  const publishAttempt = async (cand: Candidate, attempt: number): Promise<string | null> => {
+    const publish = c.deps.publish;
+    if (!c.publishEnabled() || !publish || cand.candidateSha === null) return null;
+    const { pr, error } = await runJournaled<{ pr: Published | null; error: string | null }>(
+      c.jctx,
+      {
+        scenario: cand.candidateId,
+        phase: "publish",
+        operation: "pr.publish",
+        attempt,
+        intent: { candidateSha: cand.candidateSha },
+        candidateId: cand.candidateId,
+        findingId: cand.findingId,
+        actor: "controller",
+      },
+      async (recordRef) => {
+        try {
+          const done = await publish(cand, c.store.findings.get(cand.findingId));
+          recordRef(done.url);
+          return { pr: done, error: null };
+        } catch (err) {
+          return { pr: null, error: clip(err instanceof Error ? err.message : String(err), 400) };
+        }
+      },
+      async () => ({ kind: "retry", reason: "publishing looks up the branch and the pull request before it makes them" }),
+    );
+    if (pr) c.store.candidates.put({ ...cand, prUrl: pr.url });
+    c.emit({
+      actor: "controller",
+      action: pr ? "pr.published" : "pr.refused",
+      status: pr ? "ok" : "blocked",
+      findingId: cand.findingId,
+      candidateId: cand.candidateId,
+      correlationId: cand.candidateId,
+      detail: { attempt, candidateSha: cand.candidateSha, prUrl: pr?.url ?? null, branch: pr?.branch ?? null, reason: error },
+    });
+    return error;
+  };
+
   add("check_gate", repairKey, REPAIR_PROPS, async (a) => {
     const attempt = argNum(a, "attempt");
     let cand = needCandidate(a);
     if (cand.attempt !== attempt || cand.state !== "quality_pending") return `skipped:${cand.state}`;
-    const gate = c.deps.gate;
+    const refused = await publishAttempt(cand, attempt);
+    cand = needCandidate(a);
+    const gate = refused === null ? c.deps.gate : null;
     const evidence = await runJournaled<GateEvidence>(
       c.jctx,
       {
@@ -881,7 +931,7 @@ export function createTools(c: Coordinator): ToolMap {
               conditions: [],
               issues: [],
               checkedAt: c.now(),
-              detail: "no quality gate checker is configured",
+              detail: refused === null ? "no quality gate checker is configured" : clip(`not published: ${refused}`, 500),
             },
       async () => ({ kind: "retry", reason: "gate checks are read-only" }),
     );

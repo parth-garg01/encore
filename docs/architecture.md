@@ -78,7 +78,7 @@ Artifact reads served over HTTP must resolve (realpath) inside `runs/<runId>/`.
 | `apps/runner` | A | CLI (`node apps/runner/src/cli.ts`), coordinator, scheduler, HTTP API (`/api/runs...`, SSE `/api/runs/:id/stream?after=N`), static serving of `apps/web/dist` |
 | `packages/lab` | B | `createCheckoutLab(opts): LabAdapter`, `resolveManifest(path): TargetManifestResolved`, `checkInvariants(...)` |
 | `examples/checkout` | B | The target app: API, worker, provider, migrations, `encore.manifest.json`, `src/lab-hooks.ts` |
-| `packages/repair` | C | `runRepair(req: RepairRequest, deps): Promise<RepairResult>`, `validateDiff(...)`, `createSonarClient(...)`, `reconcileDraftPr(...)` |
+| `packages/repair` | C | `runRepair(req: RepairRequest, deps): Promise<RepairResult>`, `validateDiff(...)`, `createSonarClient(...)`, `reconcileDraftPr(...)`, `publishCandidate(...)` |
 | `packages/report` | C | `buildReport(snapshot: RunSnapshot): ReportRecord`, `renderMarkdown`, `renderHtml`, `renderJson` |
 | `apps/web` | C | Dashboard (React + Vite), built to `apps/web/dist` |
 

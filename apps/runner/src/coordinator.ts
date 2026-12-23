@@ -20,6 +20,7 @@ import { AgentWorkflowRunner } from "@future-agi/omega-core";
 import type { AgentWorkflowCheckpoint, AgentWorkflowStreamEvent, JsonObject } from "@future-agi/omega-core";
 import { buildRunConfig, configFromLimits } from "./config.ts";
 import type { RunConfig } from "./config.ts";
+import { publishOn } from "./deps.ts";
 import type { CoordinatorDeps, DrillPoint } from "./deps.ts";
 import { PausedOperationError, RunNotFoundError, SourceMismatchError } from "./errors.ts";
 import { journalKey, runJournaled } from "./journaled.ts";
@@ -238,7 +239,7 @@ export class Coordinator {
   }
 
   publishEnabled(): boolean {
-    return this.env.ENCORE_PUBLISH === "true";
+    return publishOn(this.env);
   }
 
   /** Every case transition goes through the store state machine and is reported once. */
@@ -506,6 +507,11 @@ export class Coordinator {
     return null;
   }
 
+  private repairLimitReached(): boolean {
+    const { maxRepairs } = this.config.limits;
+    return maxRepairs !== undefined && this.store.candidates.list().length >= maxRepairs;
+  }
+
   private nextMaintainerWork():
     { kind: "attempt"; candidateId: string; findingId: string; attempt: number } | { kind: "create"; findingId: string } | null {
     if (!this.deps.repair) return null;
@@ -517,6 +523,7 @@ export class Coordinator {
         return { kind: "attempt", candidateId: cand.candidateId, findingId: cand.findingId, attempt: 2 };
       }
     }
+    if (this.repairLimitReached()) return null;
     for (const f of this.store.findings.list()) {
       if (f.status === "open" && f.reproductions >= 2 && this.store.candidates.list(f.findingId).length === 0) {
         return { kind: "create", findingId: f.findingId };
@@ -565,9 +572,10 @@ export class Coordinator {
   }
 
   private noteSkippedRepairs(): void {
-    if (this.deps.repair) return;
+    if (this.deps.repair && !this.repairLimitReached()) return;
+    const reason = this.deps.repair ? "the repair limit of this run is reached" : "repair capability is unavailable in this build";
     for (const f of this.store.findings.list()) {
-      if (f.reproductions < 2 || this.skippedRepairs.has(f.findingId)) continue;
+      if (f.reproductions < 2 || this.skippedRepairs.has(f.findingId) || this.store.candidates.list(f.findingId).length > 0) continue;
       this.skippedRepairs.add(f.findingId);
       this.emit({
         actor: "maintainer",
@@ -575,7 +583,7 @@ export class Coordinator {
         status: "skipped",
         findingId: f.findingId,
         correlationId: f.findingId,
-        detail: { capability: "repair", reason: "repair capability is unavailable in this build" },
+        detail: { capability: "repair", reason },
       });
     }
   }
