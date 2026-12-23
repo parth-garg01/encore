@@ -8,3 +8,5 @@ package-lock.json
 playwright-report
 test-results
 *.md
+# Written by Encore itself
+morning-report/morning.html
