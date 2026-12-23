@@ -102,7 +102,7 @@ node ops/bootstrap.ts --build-redis
 export ENCORE_REDIS_BIN=/path/printed/by/bootstrap/redis-server
 ```
 
-Set `ENCORE_REDIS_BIN` to the path the command prints. The lab does not search the build tool's own cache. `TO CONFIRM: release/commands stores the build where the lab looks. Not merged.`
+Set `ENCORE_REDIS_BIN` to the path the command prints. The lab does not search the build tool's own cache. `TO CONFIRM: from 811eaac on, the build goes where the lab looks.`
 
 ### Configuration
 
@@ -178,7 +178,7 @@ Every command supports `--help`. Exit codes are 0 for success, 1 for a runtime f
 
 ### The six-hour run
 
-`run_20261222T173353Z_8d1471` ran from 23:03:52 IST on 22 December to 05:18:53 IST on 23 December 2026. Encore itself did not crash or resume, and the longest gap in agent work was 9.8 minutes. All 156 role decisions came from the model, with no fallback to fixed rules.
+`run_20261222T173353Z_8d1471` ran from 23:03:53 IST on 22 December to 05:18:53 IST on 23 December 2026. Encore itself did not crash or resume, and the longest gap in agent work was 9.8 minutes. All 156 role decisions came from the model, with no fallback to fixed rules.
 
 It planned 76 cases and ran the lab 404 times: 280 times on the original code and 124 times on patches. It stopped a worker 323 times.
 
@@ -344,7 +344,7 @@ By default the roles and Tirion share your Claude plan, so one can exhaust the o
 
 ## Troubleshooting
 
-**`doctor` says Redis is unavailable, but bootstrap finds it.** `doctor` looks only at `ENCORE_REDIS_BIN` and `PATH`. Trust `node ops/bootstrap.ts`, or set the variable. `TO CONFIRM: fixed on release/commands, not merged.`
+**`doctor` says Redis is unavailable, but bootstrap finds it.** `doctor` looks only at `ENCORE_REDIS_BIN` and `PATH`. Trust `node ops/bootstrap.ts`, or set the variable. `TO CONFIRM: fixed from 811eaac on.`
 
 **A setting in `.env` is ignored.** Load it into the shell as shown under Configuration.
 
@@ -375,7 +375,7 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-`TO CONFIRM: npm run verify and npm run test:sponsors.` In this revision both print `BLOCKED` and exit 2. Working versions are on `release/commands`, which is not merged. There, `verify` runs every local suite, and `test:sponsors` makes real Omega and Tirion calls and one SonarQube lookup.
+`TO CONFIRM: npm run verify and npm run test:sponsors.` Up to `8adfbcd`, both print `BLOCKED` and exit 2. They work from `811eaac` on, where `verify` runs every local suite, and `test:sponsors` makes real Omega and Tirion calls and one SonarQube lookup.
 
 Test results and remaining work are in the [final report](docs/final-report.md), the test coverage is in the [acceptance matrix](docs/acceptance.md), and defects are in the [defect register](docs/defects.md).
 
