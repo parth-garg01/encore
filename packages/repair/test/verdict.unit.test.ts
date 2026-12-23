@@ -56,7 +56,7 @@ describe("applyReplay", () => {
   it("all-pass replay moves to quality_pending", () => {
     const r = applyReplay(replaying(), pass, clock);
     expect(r.candidate.state).toBe("quality_pending");
-    expect(r.candidate.verification).toEqual(pass);
+    expect(r.candidate.verification).toEqual([{ ...pass[0], attempt: 1 }]);
   });
   it("a failed or inconclusive replay allows one follow-up on attempt 1", () => {
     const r = applyReplay(replaying(), [{ caseId: CASE, verdict: "inconclusive" }], clock);
@@ -104,6 +104,20 @@ describe("applyGate (T18)", () => {
     expect(first.followUpAllowed).toBe(true);
     const second = applyGate(applyReplay(replaying(2), pass, clock).candidate, gate("failed"), clock);
     expect(second.candidate.state).toBe("needs_human");
+  });
+  it("a repair that passes on its second attempt is ready, with the failed attempt kept (D-024)", () => {
+    let c = applyReplay(replaying(), [{ caseId: CASE, verdict: "fail" }], clock).candidate;
+    c = advanceCandidate(advanceCandidate(c, "editing", "follow-up", clock), "replaying", "committed again", clock);
+    const r = applyGate(applyReplay(c, pass, clock).candidate, gate("passed"), clock);
+    expect(r.candidate.state).toBe("ready_for_review");
+    expect(r.candidate.verification).toEqual([
+      { caseId: CASE, attempt: 1, verdict: "fail" },
+      { caseId: CASE, attempt: 2, verdict: "pass" },
+    ]);
+  });
+  it("a replay that passed only on the first attempt does not certify the second (D-024)", () => {
+    const c: Candidate = { ...pending(), attempt: 2 };
+    expect(applyGate(c, gate("passed"), clock).candidate.state).toBe("needs_human");
   });
   it("a passed gate without an all-pass replay is not ready", () => {
     const c: Candidate = { ...pending(), verification: [] };

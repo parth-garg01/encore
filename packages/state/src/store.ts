@@ -56,6 +56,13 @@ function buildStore(ctx: StoreCtx) {
     workflows: createWorkflows(ctx),
     checkpoints,
 
+    /**
+     * Run several writes in one transaction. Events appended inside reach events.jsonl with the next append (or open).
+     */
+    transaction<T>(fn: () => T): T {
+      return ctx.tx(fn);
+    },
+
     /** Everything the report and dashboard need, read from one consistent database snapshot. */
     snapshot(): RunSnapshot {
       const counts = (): Record<string, number> => counters.get();

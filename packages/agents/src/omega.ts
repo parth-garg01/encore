@@ -8,6 +8,7 @@ import { ROLE_INSTRUCTIONS } from "./prompts.ts";
 import { createClaudeCodeProvider } from "./providers/claude-code.ts";
 import type { SpawnLike } from "./providers/claude-code.ts";
 import { createGuardedProvider } from "./providers/guarded.ts";
+import type { GuardedProviderConfig } from "./providers/guarded.ts";
 import type { AgentEvent, CallBudget } from "./types.ts";
 import { ROLES } from "./types.ts";
 import type { Role } from "./types.ts";
@@ -124,6 +125,8 @@ export interface EncoreOmegaConfig {
   tools?: ToolDefinition[];
   /** Replaces the model-backed provider (tests and scripted fixtures). Makes the result non-qualifying. */
   innerOverride?: ModelProvider;
+  /** Transient-retry timing for the guarded provider (tests). Production uses the default backoff. */
+  retry?: Pick<GuardedProviderConfig, "sleep" | "backoffMs">;
   /** Path or name of the claude binary. Defaults to `claude`. */
   claudeBin?: string;
   /** Injected spawn for the claude-code provider (tests). */
@@ -207,6 +210,7 @@ export function createEncoreOmega(config: EncoreOmegaConfig): EncoreOmega {
     budget: config.budget,
     timeoutMs,
     ...(config.onEvent ? { onEvent: config.onEvent } : {}),
+    ...config.retry,
   });
 
   const agents = Object.fromEntries(

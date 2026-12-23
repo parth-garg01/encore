@@ -2,13 +2,14 @@
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { TERMINAL_REPAIR_STATES } from "@encore/contracts";
 import type { Candidate, Finding, Observation, TargetManifestResolved } from "@encore/contracts";
 import { openRunStore, writeFileAtomic } from "@encore/state";
 import type { RunStore } from "@encore/state";
 import { CapabilityError, EXIT, integer, oneOf, print, printJson, text } from "./cli-args.ts";
 import type { Flags } from "./cli-args.ts";
 import { runLabKind } from "./cli-run.ts";
-import { isUnavailable, loadReport } from "./deps.ts";
+import { candidateSourceDir, isUnavailable, loadReport, sourcePrefixOf } from "./deps.ts";
 import type { ReportDeps } from "./deps.ts";
 import { ConfigError, RunNotFoundError, SourceMismatchError } from "./errors.ts";
 import { createFixtureLab } from "./fixtures/fixture-lab.ts";
@@ -103,9 +104,19 @@ export async function replayCommand(flags: Flags): Promise<number> {
       let sourceDir = manifest.sourceDir;
       let candidateId: string | null = null;
       let findingId: string | null = null;
+      let sourceSha = record.sourceSha;
       if (revision === "candidate") {
         const found = candidateFor(store, caseId);
-        sourceDir = found.worktree;
+        const { candidateSha, state } = found.candidate;
+        if (candidateSha === null) {
+          const reason = "candidate has no commit to replay";
+          if (!TERMINAL_REPAIR_STATES.includes(state))
+            store.candidates.transition(found.candidate.candidateId, "needs_human", reason, found.candidate.attempt);
+          throw new SourceMismatchError(reason);
+        }
+        sourceSha = candidateSha;
+        // The worktree is a checkout of the whole repository; the lab needs the target source inside it (D-020).
+        sourceDir = candidateSourceDir(found.worktree, sourcePrefixOf(manifest.sourceDir), kind === "fixture");
         candidateId = found.candidate.candidateId;
         findingId = found.finding.findingId;
       } else if (manifest.sourceSha !== run.baseSha || manifest.digest !== run.manifestDigest) {
@@ -122,7 +133,7 @@ export async function replayCommand(flags: Flags): Promise<number> {
           store.counters.incr("labExecutions");
           return await lab.runCase({
             runId,
-            caseRecord: { ...record, attempt, revision, candidateId: candidateId ?? record.candidateId },
+            caseRecord: { ...record, attempt, revision, sourceSha, candidateId: candidateId ?? record.candidateId },
             kind: "replay",
             sourceDir,
             artifactDir,

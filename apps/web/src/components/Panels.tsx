@@ -11,12 +11,12 @@ export function StateBanner({ info }: { info: StateBannerInfo }) {
   );
 }
 
-export function Decisions({ runId, decisions }: { runId: string; decisions: Decision[] }) {
+export function Decisions({ runId, decisions, emptyText }: { runId: string; decisions: Decision[]; emptyText: string }) {
   return (
     <section id="decisions" aria-labelledby="decisions-heading" data-testid="decisions">
       <h2 id="decisions-heading">Outstanding decisions</h2>
       {decisions.length === 0 ? (
-        <p className="empty">Nothing is waiting for you.</p>
+        <p className="empty">{emptyText}</p>
       ) : (
         <ul className="plain">
           {decisions.map((d) => (

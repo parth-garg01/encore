@@ -7,11 +7,12 @@ import {
   GateEvidence,
   SCHEMA_VERSION,
   TERMINAL_CASE_STATES,
+  finalReplayPassed,
   findingFingerprint,
   newId,
   parseRecord,
 } from "@encore/contracts";
-import type { CaseRecord, Finding, Invariant, Observation, RepairRequest, RepairResult } from "@encore/contracts";
+import type { CaseRecord, Finding, Invariant, Observation, OrderInput, RepairRequest, RepairResult } from "@encore/contracts";
 import { buildRolePrompt, parseEnvelope, policyScout } from "@encore/agents";
 import type { ScoutContext } from "@encore/agents";
 import { writeFileAtomic } from "@encore/state";
@@ -20,7 +21,7 @@ import type { JsonObject, ToolDefinition } from "@future-agi/omega-core";
 import type { Coordinator } from "./coordinator.ts";
 import { candidateSourceDir, pathPolicyViolations, repairWorktreePath, sourcePrefixOf } from "./deps.ts";
 import { journalKey, runJournaled } from "./journaled.ts";
-import { ordersFor } from "./seed.ts";
+import { ordersFor, withTwinOrder } from "./seed.ts";
 
 type PropType = "string" | "number";
 type ToolMap = Record<string, ToolDefinition>;
@@ -49,6 +50,30 @@ function orderCountOf(c: CaseRecord): number {
 
 function isTerminal(phase: string): boolean {
   return (TERMINAL_CASE_STATES as readonly string[]).includes(phase);
+}
+
+/** How many reproduction cases of other findings each repair attempt replays. */
+const MAX_EARLIER_CASES = 2;
+
+const VERDICT_RANK: Record<Observation["verdict"], number> = { pass: 0, inconclusive: 1, blocked: 2, fail: 3 };
+
+/** The recipe of `base` with orders it was not found with: a new seed, a twin order, and order IDs of its own. */
+function newOrdersFor(base: CaseRecord, seed: number): OrderInput[] {
+  const orders = ordersFor(
+    {
+      hook: base.hook,
+      deliveryPattern: base.deliveryPattern,
+      interruptions: base.interruptions,
+      providerDelayMs: base.providerDelayMs,
+      orderCount: Math.max(1, orderCountOf(base)),
+      includeTwinOrder: true,
+      includeDeclined: base.inputs.some((o) => o.paymentToken === "tok_decline"),
+      reason: base.reason,
+      sourceRefs: base.sourceRefs,
+    },
+    seed,
+  );
+  return orders.map((o) => ({ ...o, orderId: `${o.orderId}-s${seed}` }));
 }
 
 const SCOUT_PROPS: Record<string, PropType> = { caseId: "string", ordinal: "number", seed: "number" };
@@ -147,6 +172,7 @@ export function createTools(c: Coordinator): ToolMap {
       decidedBy = "policy";
       fallbackReason = "hook-not-in-manifest";
     }
+    c.noteDecision("scout", decidedBy, fallbackReason);
     const run = c.run();
     const at = c.now();
     const inputs = ordersFor(decision, seed);
@@ -453,6 +479,7 @@ export function createTools(c: Coordinator): ToolMap {
     const ev = readEvidence(caseId);
     if (ev.analysis !== null) return "exists";
     const { decision, decidedBy, fallbackReason } = parseEnvelope("examiner", argStr(a, "envelope"));
+    c.noteDecision("examiner", decidedBy, fallbackReason);
     writeFileAtomic(evidencePath(caseId), `${JSON.stringify({ ...ev, analysis: decision, decidedBy }, null, 2)}\n`);
     const finding = c.store.findings.list().find((f) => f.reproductionCaseIds.includes(caseId));
     if (finding && finding.businessImpact === "") {
@@ -521,6 +548,7 @@ export function createTools(c: Coordinator): ToolMap {
     const finding = c.store.findings.get(cand.findingId);
     if (!finding) throw new Error(`unknown finding ${cand.findingId}`);
     const { decision, decidedBy, fallbackReason } = parseEnvelope("maintainer", argStr(a, "envelope"));
+    c.noteDecision("maintainer", decidedBy, fallbackReason);
     const op = repairOp(cand, attempt);
     const first = !c.store.journal.get(journalKey(c.store, op));
     if (cand.state === "proposed") {
@@ -620,8 +648,10 @@ export function createTools(c: Coordinator): ToolMap {
         try {
           const stored = parseRecord(Candidate, readJson(join(sandboxRoot, "candidate.json")));
           const worktree = repairWorktreePath(sandboxRoot, cand.candidateId, attempt, c.deps.fixture);
-          if (stored.candidateId === cand.candidateId && stored.attempt === attempt && existsSync(worktree)) {
-            return { kind: "completed", result: { candidate: stored, worktree, error: null } };
+          // A failed repair has no worktree by design; its stored outcome is still the result of this attempt.
+          const failed = stored.state === "rejected" || stored.state === "needs_human";
+          if (stored.candidateId === cand.candidateId && stored.attempt === attempt && (failed || existsSync(worktree))) {
+            return { kind: "completed", result: { candidate: stored, worktree: failed ? null : worktree, error: null } };
           }
         } catch {
           // no durable result of this attempt
@@ -630,10 +660,28 @@ export function createTools(c: Coordinator): ToolMap {
       },
     );
     cand = needCandidate(a);
-    if (!result.candidate) {
-      c.store.candidates.transition(cand.candidateId, "needs_human", `repair failed: ${result.error ?? "no candidate returned"}`, attempt);
+    // No commit means nothing to replay. A second attempt is not possible either: the contract has no path from editing
+    // to a next attempt, so the candidate goes to a person with the real outcome.
+    const fail = (reason: string): string => {
+      c.emit({
+        actor: "maintainer",
+        action: "repair.completed",
+        status: "failed",
+        findingId: finding.findingId,
+        candidateId: cand.candidateId,
+        correlationId: cand.candidateId,
+        detail: { attempt, candidateSha: null, reason: clip(reason, 480) },
+      });
+      c.store.candidates.transition(cand.candidateId, "needs_human", clip(reason, 480), attempt);
       setFindingStatus(finding.findingId, "needs-human");
       return "failed";
+    };
+    if (!result.candidate) {
+      const reason = `repair failed: ${result.error ?? "no candidate returned"}`;
+      // Commit and patch fields still describe the previous attempt, if there was one.
+      const none = { candidateSha: null, branch: null, patchHash: null, patchPath: null, changedFiles: [], linesChanged: 0 };
+      cand = c.store.candidates.put({ ...cand, ...none, limitations: [...cand.limitations, clip(reason, 500)] });
+      return fail(reason);
     }
     const r = result.candidate;
     const manifest = c.resolved.manifest;
@@ -663,6 +711,9 @@ export function createTools(c: Coordinator): ToolMap {
       setFindingStatus(finding.findingId, "needs-human");
       return "rejected";
     }
+    if (r.state === "rejected" || r.state === "needs_human")
+      return fail(`repair failed: ${[r.transitions.at(-1)?.reason, r.limitations.at(-1)].filter(Boolean).join("; ") || r.state}`);
+    if (r.candidateSha === null) return fail("candidate has no commit to replay");
     c.emit({
       actor: "maintainer",
       action: "repair.completed",
@@ -677,12 +728,42 @@ export function createTools(c: Coordinator): ToolMap {
 
   let prefix: string | null | undefined;
 
+  /**
+   * The earlier problem cases of one attempt: by case ID, from the other findings. Journaled, because findings opened
+   * before a resume must not change which replays this attempt has to pass.
+   */
+  const earlierCaseIds = async (cand: Candidate, attempt: number): Promise<string[]> => {
+    const selection = await runJournaled<{ caseIds: string[] }>(
+      c.jctx,
+      {
+        scenario: cand.candidateId,
+        phase: "replay",
+        operation: "replay.select",
+        attempt,
+        intent: { findingId: cand.findingId },
+        candidateId: cand.candidateId,
+        findingId: cand.findingId,
+        actor: "maintainer",
+      },
+      async () => ({
+        caseIds: c.store.findings
+          .list()
+          .filter((f) => f.findingId !== cand.findingId)
+          .flatMap((f) => f.reproductionCaseIds)
+          .sort()
+          .slice(0, MAX_EARLIER_CASES),
+      }),
+      async () => ({ kind: "retry", reason: "choosing replay cases has no external effect" }),
+    );
+    return selection.caseIds;
+  };
+
   add("replay_candidate", repairKey, REPAIR_PROPS, async (a) => {
     const attempt = argNum(a, "attempt");
     let cand = needCandidate(a);
     if (cand.attempt !== attempt) return `skipped:attempt-${cand.attempt}`;
     if (cand.state === "editing")
-      c.store.candidates.transition(cand.candidateId, "replaying", "replaying the failing recipe on the candidate revision", attempt);
+      c.store.candidates.transition(cand.candidateId, "replaying", "replaying old and new inputs on the candidate revision", attempt);
     else if (cand.state !== "replaying") return `skipped:${cand.state}`;
     cand = needCandidate(a);
     const finding = c.store.findings.get(cand.findingId);
@@ -691,29 +772,52 @@ export function createTools(c: Coordinator): ToolMap {
       c.store.candidates.transition(cand.candidateId, "needs_human", "no candidate worktree to replay on", attempt);
       return "no-worktree";
     }
+    // The replay observations must name the commit that ran, not the baseline the case was planned on.
+    const sourceSha = cand.candidateSha;
+    if (sourceSha === null) {
+      c.store.candidates.transition(cand.candidateId, "needs_human", "candidate has no commit to replay", attempt);
+      return "no-commit";
+    }
     const base = needCase(finding.reproductionCaseIds[0] ?? finding.caseId);
-    const artifactDir = join(c.runDir, "repairs", cand.candidateId, "replay", String(attempt));
-    const common = {
-      c: base,
-      attempt,
-      revision: "candidate" as const,
-      sourceDir: candidateSourceDir(
-        worktree,
-        prefix === undefined ? (prefix = sourcePrefixOf(c.resolved.sourceDir)) : prefix,
-        c.deps.fixture,
-      ),
-      artifactDir,
-      scenario: `${base.caseId}:${cand.candidateId}`,
-      phase: "replay",
-      candidateId: cand.candidateId,
-      priority: 1,
-    };
-    const replay = await c.labOp({ ...common, kind: "replay" });
-    const control = await c.labOp({ ...common, kind: "control", phase: "replay-control" });
-    const passed = replay.verdict === "pass" && control.verdict === "pass";
-    const verdict = passed ? "pass" : replay.verdict !== "pass" ? replay.verdict : control.verdict;
+    const sourceDir = candidateSourceDir(
+      worktree,
+      prefix === undefined ? (prefix = sourcePrefixOf(c.resolved.sourceDir)) : prefix,
+      c.deps.fixture,
+    );
+    // These inputs are for the replay only: the case records and their datasets stay as they were.
+    const replayCase = (label: string, from: CaseRecord, inputs: OrderInput[]) => ({ label, rec: { ...from, sourceSha, inputs } });
+    const earlier = (await earlierCaseIds(cand, attempt)).map(needCase);
+    // The original recipe runs last: readers take the latest candidate replay as the "after" of the finding.
+    const replayCases = [
+      replayCase("new-inputs", base, newOrdersFor(base, base.seed + 1000 * attempt + 1)),
+      ...earlier.map((rec) => replayCase(`earlier-${rec.caseId}`, rec, withTwinOrder(rec.inputs))),
+      replayCase("original", base, withTwinOrder(base.inputs)),
+    ];
+    const verification: Candidate["verification"] = [];
+    const results: Record<string, string> = {};
+    let failure: string | null = null;
+    for (const { label, rec } of replayCases) {
+      const common = {
+        c: rec,
+        attempt,
+        revision: "candidate" as const,
+        sourceDir,
+        artifactDir: join(c.runDir, "repairs", cand.candidateId, "replay", String(attempt), label),
+        scenario: `${base.caseId}:${cand.candidateId}:${label}`,
+        candidateId: cand.candidateId,
+        priority: 1,
+      };
+      const replay = await c.labOp({ ...common, kind: "replay", phase: "replay" });
+      const control = await c.labOp({ ...common, kind: "control", phase: "replay-control" });
+      const worst = VERDICT_RANK[control.verdict] > VERDICT_RANK[replay.verdict] ? control : replay;
+      verification.push({ caseId: rec.caseId, attempt, verdict: worst.verdict });
+      results[label] = `replay=${replay.verdict} control=${control.verdict}`;
+      if (worst.verdict !== "pass") failure ??= `${label}: ${worst.verdictReason}`;
+    }
     cand = needCandidate(a);
-    c.store.candidates.put({ ...cand, verification: [...cand.verification.slice(0, attempt - 1), { caseId: base.caseId, verdict }] });
+    // Replacing this attempt's entries keeps a re-run after a crash from duplicating them.
+    cand = c.store.candidates.put({ ...cand, verification: [...cand.verification.filter((v) => v.attempt !== attempt), ...verification] });
+    const passed = finalReplayPassed(cand);
     c.emit({
       actor: "maintainer",
       action: "replay.finished",
@@ -722,22 +826,22 @@ export function createTools(c: Coordinator): ToolMap {
       candidateId: cand.candidateId,
       caseId: base.caseId,
       correlationId: cand.candidateId,
-      detail: { attempt, replay: replay.verdict, control: control.verdict, reason: replay.verdictReason.slice(0, 300) },
+      detail: { attempt, ...results, reason: failure?.slice(0, 300) ?? null },
     });
     if (passed) {
-      c.store.candidates.transition(cand.candidateId, "quality_pending", "replay and control passed on the candidate revision", attempt);
-    } else if (attempt < c.config.limits.maxRepairAttempts) {
       c.store.candidates.transition(
         cand.candidateId,
-        "editing",
-        `replay failed on attempt ${attempt}: ${replay.verdictReason}`.slice(0, 480),
+        "quality_pending",
+        "every replay and control passed on the candidate revision",
         attempt,
       );
+    } else if (attempt < c.config.limits.maxRepairAttempts) {
+      c.store.candidates.transition(cand.candidateId, "editing", `replay failed on attempt ${attempt}: ${failure}`.slice(0, 480), attempt);
     } else {
       c.store.candidates.transition(
         cand.candidateId,
         "needs_human",
-        `replay failed on the final attempt: ${replay.verdictReason}`.slice(0, 480),
+        `replay failed on the final attempt: ${failure}`.slice(0, 480),
         attempt,
       );
     }
@@ -805,7 +909,14 @@ export function createTools(c: Coordinator): ToolMap {
       correlationId: cand.candidateId,
       detail: { status: gateResult.status, attempt, detail: gateResult.detail },
     });
-    if (gateResult.status === "passed") {
+    if (gateResult.status === "passed" && !finalReplayPassed(cand)) {
+      c.store.candidates.transition(
+        cand.candidateId,
+        "needs_human",
+        "quality gate passed, but the replays of this attempt did not",
+        attempt,
+      );
+    } else if (gateResult.status === "passed") {
       c.store.candidates.put({ ...cand, recommendedAction: "Review and merge the patch; the quality gate passed" });
       c.store.candidates.transition(cand.candidateId, "ready_for_review", "quality gate passed", attempt);
     } else if (gateResult.status === "failed") {

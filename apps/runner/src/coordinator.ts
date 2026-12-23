@@ -13,6 +13,7 @@ import type {
   TargetManifestResolved,
 } from "@encore/contracts";
 import { readApprovedSource } from "@encore/agents";
+import type { DecidedBy, Role } from "@encore/agents";
 import { openRunStore, writeFileAtomic } from "@encore/state";
 import type { EventInput, RunStore } from "@encore/state";
 import { AgentWorkflowRunner } from "@future-agi/omega-core";
@@ -139,9 +140,13 @@ export class Coordinator {
   private target: number;
   private fatal: Error | null = null;
   private busy = 0;
-  private wakeUp: (() => void) | null = null;
+  /** Wake callbacks of the idle lanes: at most one per lane, removed when its poll timer or `wake()` resolves it. */
+  private readonly waiters = new Set<() => void>();
+  private readonly idlePollMs: number;
   private admissionNoted = false;
   private drainExpired = false;
+  /** `performance.now()` when this controller process began `runToCompletion`; health ticks report time since then. */
+  private monotonicStart = performance.now();
 
   constructor(init: CoordinatorInit) {
     this.store = init.store;
@@ -152,6 +157,7 @@ export class Coordinator {
     this.env = init.env;
     this.resumed = init.resumed === true;
     this.clock = init.deps.clock ?? Date.now;
+    this.idlePollMs = init.deps.idlePoll?.ms ?? 50;
     this.labSlots = new Semaphore(this.config.limits.maxActiveLabs);
     this.jctx = { store: this.store, emit: (e) => this.emit(e) };
     const batches = this.store.events.after(0, Number.MAX_SAFE_INTEGER).filter((e) => e.action === "batch.started").length;
@@ -179,6 +185,23 @@ export class Coordinator {
 
   emit(e: EmitInput) {
     return this.store.events.append({ ...e, correlationId: e.correlationId ?? this.run().runId, fixture: this.deps.fixture });
+  }
+
+  /**
+   * Call when an agent decision is recorded. One that the real model did not make disqualifies the run for good:
+   * `qualifying` only ever goes from true to false, and the first such change is reported once.
+   */
+  noteDecision(role: Role, decidedBy: DecidedBy, fallbackReason: string | null): void {
+    if (decidedBy === "model" || !this.run().qualifying) return;
+    this.store.transaction(() => {
+      this.store.runs.update({ qualifying: false });
+      this.emit({
+        actor: "controller",
+        action: "run.disqualified",
+        status: "info",
+        detail: { reason: "policy fallback", role, fallbackReason },
+      });
+    });
   }
 
   now(): string {
@@ -248,6 +271,8 @@ export class Coordinator {
   async labOp(spec: LabOpSpec): Promise<Observation> {
     const { c, kind, attempt, revision } = spec;
     const op = { scenario: spec.scenario, phase: spec.phase, operation: `lab.runCase.${kind}`, attempt };
+    // Neither the key (journalKey hashes the run's baseSha) nor the intent below includes c.sourceSha, so passing a case
+    // with the candidate's SHA keeps the operation key that resume looks up.
     const key = journalKey(this.store, op);
     const record: CaseRecord = { ...c, attempt, revision, candidateId: spec.candidateId ?? c.candidateId };
     const obs = await runJournaled<Observation>(
@@ -356,7 +381,10 @@ export class Coordinator {
   /** Run one Omega workflow unit to completion, or resume it from its newest checkpoint. */
   async runUnit(spec: UnitSpec, opts: { resume?: boolean } = {}): Promise<void> {
     const existing = this.store.workflows.get(spec.key);
-    if (existing && existing.status !== "running") return;
+    if (existing && existing.status !== "running") {
+      if (!opts.resume || existing.status === "succeeded") return;
+      this.store.workflows.finish(spec.key, "running", null);
+    }
     this.store.workflows.start(spec.key, spec.kind, spec.input);
     const built = buildWorkflow(spec.kind, this.tools, this.deps.omega);
     const unit: ActiveUnit = { key: spec.key, fingerprint: built.fingerprint, omegaId: null, error: null };
@@ -404,10 +432,28 @@ export class Coordinator {
     }
   }
 
-  /** Resume every workflow unit a previous process left running. */
+  /** Resume every workflow unit a previous process did not finish: still running, failed or paused. */
   private async recoverUnits(): Promise<void> {
-    for (const row of this.store.workflows.list({ status: "running" })) {
+    for (const row of unfinishedUnits(this.store)) {
+      if (this.drainExpired) return;
       await this.runUnit({ key: row.workflowKey, kind: row.kind as UnitKind, input: row.input as JsonObject }, { resume: true });
+    }
+    if (!this.drainExpired) this.closeUnownedCandidates();
+  }
+
+  /**
+   * The Scout waits for every open candidate. After recovery only the Maintainer can still move one, so a candidate that it
+   * would not pick up has no owner: it goes to a person instead of blocking the run.
+   */
+  private closeUnownedCandidates(): void {
+    if (!this.deps.repair) return;
+    for (const c of this.store.candidates.list()) {
+      if (c.state !== "proposed" && c.state !== "editing" && c.state !== "replaying") continue;
+      const startable = c.state === "proposed" ? c.attempt === 1 : c.state === "editing" && c.attempt === 2;
+      if (startable && !this.store.workflows.get(`repair:${c.candidateId}:${c.attempt}`)) continue;
+      const reason = `no workflow unit owns this repair, which stopped in ${c.state}`;
+      this.store.candidates.transition(c.candidateId, "needs_human", reason, c.attempt);
+      this.store.findings.update(c.findingId, { status: "needs-human" });
     }
   }
 
@@ -603,22 +649,28 @@ export class Coordinator {
       if (this.fatal || this.drainExpired) return;
       if (progressed) continue;
       if (this.isFinished()) return;
-      await new Promise<void>((resolve) => {
-        const timer = setTimeout(resolve, 50);
-        const prev = this.wakeUp;
-        this.wakeUp = () => {
-          clearTimeout(timer);
-          prev?.();
-          resolve();
-        };
-      });
+      await this.idleWait();
     }
   }
 
+  /** Resolves after the poll interval or at the next `wake()`, whichever comes first. */
+  private idleWait(): Promise<void> {
+    return new Promise<void>((resolve) => {
+      const waiter = (): void => {
+        clearTimeout(timer);
+        this.waiters.delete(waiter);
+        resolve();
+      };
+      const timer = setTimeout(waiter, this.idlePollMs);
+      this.waiters.add(waiter);
+      this.deps.idlePoll?.onWait?.(this.waiters.size);
+    });
+  }
+
   private wake(): void {
-    const w = this.wakeUp;
-    this.wakeUp = null;
-    w?.();
+    const waiting = [...this.waiters];
+    this.waiters.clear();
+    for (const waiter of waiting) waiter();
   }
 
   // ---------------------------------------------------------------------------------------------
@@ -632,6 +684,7 @@ export class Coordinator {
           fn();
         } catch (err) {
           this.fatal ??= toError(err);
+          this.wake();
         }
       }, ms);
       t.unref();
@@ -693,8 +746,41 @@ export class Coordinator {
         activeLabs: this.labSlots.active,
         modelCalls: counters.modelCalls ?? 0,
         budgetRemaining: Math.max(0, this.config.limits.modelCallBudget - (counters.modelCalls ?? 0)),
+        // The wall clock can be moved; this cannot. A resumed controller starts a new monotonic clock, told apart by its pid.
+        monotonicMs: Math.max(0, performance.now() - this.monotonicStart),
+        controllerPid: process.pid,
       },
     });
+  }
+
+  /**
+   * Add the run's end, elapsed time, workload and interruptions to manifest.json, keeping every field already there.
+   * The names and counting rules are those of scripts/evidence (workloadOf, interruptionsOf).
+   */
+  private writeManifestSummary(): void {
+    const file = join(this.runDir, "manifest.json");
+    const existing = JSON.parse(readFileSync(file, "utf8")) as Record<string, unknown>;
+    const snap = this.store.snapshot();
+    const { startedAt, endedAt } = snap.run;
+    if (endedAt === null) return;
+    const count = (action: string): number => snap.events.filter((e) => e.action === action).length;
+    const next = {
+      ...existing,
+      endedAt,
+      elapsedMs: Date.parse(endedAt) - Date.parse(startedAt),
+      workload: {
+        cases: snap.cases.length,
+        labExecutions: snap.observations.length,
+        modelCalls: snap.counters.modelCalls,
+        // The sum of the candidates' attempt numbers, as the evidence verifier counts them.
+        repairAttempts: snap.candidates.reduce((n, c) => n + c.attempt, 0),
+      },
+      interruptions: {
+        workerStops: count("worker.stopped"),
+        controllerResumes: count("runner.resumed"),
+      },
+    };
+    writeFileAtomic(file, `${JSON.stringify(next, null, 2)}\n`);
   }
 
   // ---------------------------------------------------------------------------------------------
@@ -703,11 +789,16 @@ export class Coordinator {
 
   async runToCompletion(): Promise<RunSummary> {
     const run = this.run();
+    this.monotonicStart = performance.now();
     this.startTimers();
     try {
       if (run.status === "completed") {
         // Repeated delivery of a finished run does nothing; only an interrupted report is finished.
-        if (this.reportPending()) await this.writeReport();
+        if (this.reportPending()) {
+          // A crash between the summary and the report: write both again (both writes are idempotent).
+          this.writeManifestSummary();
+          await this.writeReport();
+        }
         return this.summary();
       }
       if (this.resumed) await this.recoverUnits();
@@ -729,6 +820,7 @@ export class Coordinator {
         this.store.runs.update({ status: "completed", endedAt: this.now() });
         this.emit({ actor: "controller", action: "run.completed", status: "ok", detail: { cases: this.store.cases.list().length } });
       }
+      this.writeManifestSummary();
       await this.writeReport();
       return this.summary();
     } catch (err) {
@@ -973,6 +1065,11 @@ export interface ResumedRun {
   coordinator: Coordinator;
 }
 
+/** Units that a resume must run again. A failed or paused unit continues from its newest checkpoint, as a killed one does. */
+function unfinishedUnits(store: RunStore) {
+  return store.workflows.list().filter((w) => w.status !== "succeeded");
+}
+
 /** Open an existing run, take its lease and verify it is the same source and manifest. Does not run any work. */
 export async function prepareResume(opts: ResumeRunOptions): Promise<ResumedRun> {
   const env = opts.env ?? process.env;
@@ -1003,7 +1100,7 @@ export async function prepareResume(opts: ResumeRunOptions): Promise<ResumedRun>
       );
     }
     // Refuse before anything is recorded: a unit whose checkpoints cannot be trusted must stay as it is, not turn "failed".
-    for (const row of store.workflows.list({ status: "running" })) {
+    for (const row of run0.status === "completed" ? [] : unfinishedUnits(store)) {
       store.checkpoints.loadLatest(row.workflowKey, workflowFingerprint(row.kind as UnitKind));
     }
     const lease = store.lease.acquire({
@@ -1025,7 +1122,7 @@ export async function prepareResume(opts: ResumeRunOptions): Promise<ResumedRun>
       }
       store.counters.incr("resumes");
       const checkpoint = store.checkpoints.list().at(-1);
-      const running = store.workflows.list({ status: "running" })[0];
+      const unfinished = run0.status === "completed" ? undefined : unfinishedUnits(store)[0];
       coordinator.emit({
         actor: "controller",
         action: "runner.resumed",
@@ -1034,7 +1131,11 @@ export async function prepareResume(opts: ResumeRunOptions): Promise<ResumedRun>
           checkpointGeneration: checkpoint?.generation ?? null,
           lastDurableStep: checkpoint?.step ?? null,
           reusedOperations: store.counters.get().reusedOperations ?? 0,
-          nextAction: running ? `resume ${running.workflowKey}` : run0.status === "completed" ? "write the report" : "continue scheduling",
+          nextAction: unfinished
+            ? `resume ${unfinished.workflowKey}`
+            : run0.status === "completed"
+              ? "write the report"
+              : "continue scheduling",
         },
       });
       if (run0.status !== "completed") store.runs.update({ status: "running" });

@@ -215,6 +215,17 @@ describe("cli with a fixture run", { timeout: 30_000 }, () => {
       expect(result.code, result.stderr).toBe(EXIT.ok);
       return lines(result.stdout)[0] as { verdict: string; counts: { orderId: string; charges: number }[] };
     };
+    // The repair's own replays share the repair attempt number, so only the replays made here are compared.
+    const replayAttempts = (): number[] => {
+      const store = openRunStore(runDir, { readOnly: true });
+      const attempts = store.observations
+        .list(caseId)
+        .filter((o) => o.kind === "replay")
+        .map((o) => o.attempt);
+      store.close();
+      return attempts;
+    };
+    const earlier = replayAttempts();
     const baseline = await replay("baseline");
     expect(baseline.verdict).toBe("fail");
     expect(baseline.counts.find((c) => c.orderId === "A")?.charges).toBe(2);
@@ -227,14 +238,50 @@ describe("cli with a fixture run", { timeout: 30_000 }, () => {
     expect(text.stdout).toContain("order A: charges=2");
 
     // Each replay is stored under its own fresh attempt.
-    const store = openRunStore(runDir, { readOnly: true });
-    const attempts = store.observations
-      .list(caseId)
-      .filter((o) => o.kind === "replay")
-      .map((o) => o.attempt);
-    store.close();
-    expect(new Set(attempts).size).toBe(attempts.length);
-    expect(attempts.length).toBeGreaterThanOrEqual(3);
+    const made = replayAttempts().slice(earlier.length);
+    expect(made).toHaveLength(3);
+    expect(new Set([...made, ...earlier]).size).toBe(made.length + new Set(earlier).size);
+  });
+
+  it("records the candidate SHA on a candidate replay and refuses a candidate with no commit", async () => {
+    const view = await status();
+    const caseId = view.cases.find((c) => c.phase === "reproduced")?.caseId ?? "";
+    const args = ["replay", "--run", runId, "--case", caseId, "--revision", "candidate"];
+    const read = () => {
+      const store = openRunStore(runDir, { readOnly: true });
+      const finding = store.findings.list().find((f) => f.reproductionCaseIds.includes(caseId));
+      const candidate = store.candidates.list(finding?.findingId).at(-1);
+      const observations = store.observations.list(caseId);
+      const baseSha = store.runs.get()?.baseSha;
+      store.close();
+      if (!candidate) throw new Error("no candidate");
+      return { candidate, observations, baseSha };
+    };
+
+    expect((await cli(args, env())).code).toBe(EXIT.ok);
+    const { candidate, observations, baseSha } = read();
+    const latest = observations.filter((o) => o.kind === "replay" && o.revision === "candidate").sort((a, b) => b.attempt - a.attempt)[0];
+    expect(candidate.candidateSha).not.toBe(baseSha);
+    expect(latest?.sourceSha).toBe(candidate.candidateSha);
+
+    const put = (next: typeof candidate): void => {
+      const store = openRunStore(runDir);
+      store.lease.acquire({ owner: "cli-test", ttlMs: 60_000 });
+      store.candidates.put(next);
+      store.lease.release();
+      store.close();
+    };
+    put({ ...candidate, candidateSha: null });
+    try {
+      const refused = await cli(args, env());
+      expect(refused.code).toBe(EXIT.refused);
+      expect(refused.stderr).toContain("candidate has no commit to replay");
+      const after = read();
+      expect(after.observations).toHaveLength(observations.length);
+      expect(after.candidate.state).toBe("needs_human");
+    } finally {
+      put(candidate);
+    }
   });
 
   it("exits 6 for an unknown case and 4 while another controller holds the lease", async () => {

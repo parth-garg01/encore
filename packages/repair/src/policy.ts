@@ -14,6 +14,8 @@ interface HunkLine {
 
 interface DetailedFile extends DiffFile {
   hunks: HunkLine[][];
+  /** File mode on the new side, when the patch states it. */
+  newMode: string | null;
 }
 
 export interface PolicyViolation {
@@ -132,6 +134,7 @@ function parseDetailed(patch: string): DetailedFile[] {
         removed: 0,
         binary: false,
         hunks: [],
+        newMode: null,
       };
       if (h && h.a !== h.b) {
         cur.oldPath = h.a;
@@ -142,6 +145,8 @@ function parseDetailed(patch: string): DetailedFile[] {
       continue;
     }
     if (!cur) continue;
+    const mode = /^(?:new file mode|new mode|index [0-9a-f]+\.\.[0-9a-f]+) (\d{6})$/.exec(line);
+    if (mode) cur.newMode = mode[1] ?? null;
     if (line.startsWith("new file mode")) cur.status = "added";
     else if (line.startsWith("deleted file mode")) cur.status = "deleted";
     else if (line.startsWith("rename from ")) {
@@ -381,6 +386,8 @@ export function validateDiff(input: DiffPolicyInput): DiffPolicyResult {
     }
     if (f.binary) add("binary", `${f.path} is a binary change`, f.path);
     if (f.status === "deleted") add("deleted-file", `${f.path} is deleted; deleting files is not allowed`, f.path);
+    if (f.newMode === "120000" || f.newMode === "160000")
+      add("not-a-regular-file", `${f.path} is a symlink or submodule; only regular files are allowed`, f.path);
 
     const rel = prefix !== "" && f.path.startsWith(`${prefix}/`) ? f.path.slice(prefix.length + 1) : f.path;
     if (f.status !== "deleted" && covers(regressionDir, rel) && rel !== regressionDir) {

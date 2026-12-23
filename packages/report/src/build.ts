@@ -1,4 +1,4 @@
-import { ATTRIBUTION, ReportRecord, SCHEMA_VERSION } from "@encore/contracts";
+import { ATTRIBUTION, ReportRecord, SCHEMA_VERSION, finalReplayPassed } from "@encore/contracts";
 import type { Candidate, EventRecord, Finding, GateEvidence, RunSnapshot } from "@encore/contracts";
 
 const TERMINAL_PHASES = new Set(["passed", "reproduced", "inconclusive", "blocked"]);
@@ -15,13 +15,8 @@ function byKey<T>(items: readonly T[], key: (t: T) => string): T[] {
   });
 }
 
-function isVerified(c: Candidate): boolean {
-  return (
-    c.state === "ready_for_review" &&
-    c.gate?.status === "passed" &&
-    c.verification.length > 0 &&
-    c.verification.every((v) => v.verdict === "pass")
-  );
+export function isVerified(c: Candidate): boolean {
+  return c.state === "ready_for_review" && c.gate?.status === "passed" && finalReplayPassed(c);
 }
 
 /** Relative, non-traversing paths only. */
@@ -29,6 +24,15 @@ function safeRelativePath(p: string): boolean {
   if (p.length === 0) return false;
   if (p.startsWith("/") || p.startsWith("\\") || /^[A-Za-z]:/.test(p) || p.startsWith("~")) return false;
   return !p.split(/[\\/]/).includes("..");
+}
+
+const ACTION_LIMIT = 500;
+
+/** A next action is one summary line, so long text is cut there. The sections below hold the full text. */
+function fitAction(text: string): string {
+  if (text.length <= ACTION_LIMIT) return text;
+  // Do not leave half of a surrogate pair at the cut.
+  return `${text.slice(0, ACTION_LIMIT - 3).replace(/[\uD800-\uDBFF]$/, "")}...`;
 }
 
 function plural(n: number, one: string, many: string): string {
@@ -41,15 +45,36 @@ function lastEventAt(events: readonly EventRecord[]): string | null {
   return best?.at ?? null;
 }
 
+/** Only a passed case shows that a defect is absent: a blocked or inconclusive case shows nothing (D-016). */
+function cleanHeadline(t: Totals): string {
+  const finished = `Encore finished ${t.casesFinished} of ${t.casesPlanned} planned cases`;
+  const without = `(${t.casesBlocked} blocked, ${t.casesInconclusive} inconclusive)`;
+  if (t.casesFinished === 0) return `${finished}, so there is no result yet.`;
+  if (t.casesPassed === 0) return `${finished}, but none gave a valid result ${without}, so this run cannot rule out defects.`;
+  if (t.casesPassed < t.casesFinished) return `${finished}; ${t.casesPassed} gave a valid result and showed no defects ${without}.`;
+  return t.casesFinished === t.casesPlanned
+    ? `Encore finished ${t.casesFinished} ${plural(t.casesFinished, "case", "cases")} and found no defects.`
+    : `${finished} and found no defects so far.`;
+}
+
+/** The "What broke" text of a report without findings. It must make the same claim as the headline. */
+export function noFindingsText(t: Totals): string {
+  if (t.failedAttempts > 0)
+    return `${t.failedAttempts} failed ${plural(t.failedAttempts, "attempt was", "attempts were")} recorded, but no distinct finding.`;
+  if (t.casesPlanned === 0) return "No cases ran, so nothing was checked.";
+  if (t.casesFinished === 0) return "No case has finished, so there is no result yet.";
+  if (t.casesPassed === 0) return "No case gave a valid result, so defects cannot be ruled out.";
+  const without = t.casesFinished - t.casesPassed;
+  if (without === 0) return "No defects were found.";
+  return `No defects were found in the ${t.casesPassed} ${plural(t.casesPassed, "case", "cases")} that gave a valid result. ${without} ${plural(without, "case", "cases")} gave none.`;
+}
+
 function buildHeadline(t: Totals, partial: boolean, fixture: boolean): string {
   let s: string;
   if (t.casesPlanned === 0) {
     s = "No cases ran in this run, so there is nothing to report yet.";
   } else if (t.distinctFindings === 0 && t.failedAttempts === 0) {
-    s =
-      t.casesFinished === t.casesPlanned
-        ? `Encore finished ${t.casesFinished} ${plural(t.casesFinished, "case", "cases")} and found no defects.`
-        : `Encore finished ${t.casesFinished} of ${t.casesPlanned} planned cases and found no defects so far.`;
+    s = cleanHeadline(t);
   } else if (t.distinctFindings === 0) {
     s = `Encore finished ${t.casesFinished} of ${t.casesPlanned} planned cases and recorded ${t.failedAttempts} failed ${plural(t.failedAttempts, "attempt", "attempts")} without a distinct finding.`;
   } else {
@@ -108,6 +133,7 @@ function buildNextActions(
   findings: Finding[],
   candidates: Candidate[],
   capabilities: RunSnapshot["capabilities"],
+  withoutResult: number,
 ): string[] {
   const actions: string[] = [];
   for (const c of candidates) {
@@ -136,8 +162,13 @@ function buildNextActions(
     if (f.status === "open" && !withCandidates.has(f.findingId)) actions.push(`Decide how to repair ${f.findingId}.`);
   }
   if (partial) actions.push("Resume or finish the run before relying on these totals.");
-  if (actions.length === 0) actions.push("No action needed.");
-  return actions;
+  if (actions.length === 0)
+    actions.push(
+      withoutResult === 0
+        ? "No action needed."
+        : `Find out why ${withoutResult} ${plural(withoutResult, "case", "cases")} gave no valid result, then run ${plural(withoutResult, "it", "them")} again.`,
+    );
+  return actions.map(fitAction);
 }
 
 /** Pure and deterministic: the same snapshot always yields the same report. */
@@ -201,7 +232,7 @@ export function buildReport(snapshot: RunSnapshot): ReportRecord {
     candidates,
     capabilities,
     qualityEvidence: buildQualityEvidence(candidates),
-    nextActions: buildNextActions(partial, findings, candidates, capabilities),
+    nextActions: buildNextActions(partial, findings, candidates, capabilities, totals.casesBlocked + totals.casesInconclusive),
     attribution: ATTRIBUTION,
     evidence: buildEvidence(snapshot, findings, candidates),
   };

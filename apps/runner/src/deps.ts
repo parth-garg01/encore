@@ -48,6 +48,8 @@ export interface CoordinatorDeps {
   clock?: () => number;
   /** Drill-only test barrier. The coordinator calls it only when ENCORE_DRILL_BARRIER names the point, once per run. */
   barrier?: (point: DrillPoint, info: Record<string, unknown>) => void;
+  /** Test-only: how long an idle lane waits before it polls again (default 50 ms); `onWait` gets the number of waiting lanes. */
+  idlePoll?: { ms: number; onWait?: (waiters: number) => void };
   /** Late-bound budget and agent-event sink created with `createModelHooks()`. */
   modelHooks?: ModelHooks;
   /** Test hook called at the start of every workflow tool step. */

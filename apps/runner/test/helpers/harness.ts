@@ -16,6 +16,11 @@ export interface HarnessOptions {
   gate?: GateStatus;
   report?: boolean;
   scripted?: ModelProvider;
+  /**
+   * Test-only: start the run as a real-model, real-lab run would (qualifying=true). The model and lab stay fixtures;
+   * no production code path can do this.
+   */
+  startQualifying?: boolean;
   timeoutS?: number;
   toolHook?: CoordinatorDeps["toolHook"];
 }
@@ -34,6 +39,8 @@ export function makeHarness(opts: HarnessOptions = {}): Harness {
     timeoutS: opts.timeoutS ?? 5,
     env: {},
     onEvent: hooks.onAgentEvent,
+    // Scripted providers fail some roles on purpose; tests must not wait out the production backoff (D-025).
+    retry: { backoffMs: () => 0 },
     ...(opts.scripted ? { innerOverride: opts.scripted } : {}),
   });
   const lab = createFixtureLab({ delayMs: 5, ...opts.lab });
@@ -50,8 +57,8 @@ export function makeHarness(opts: HarnessOptions = {}): Harness {
           },
     gate: createFixtureGate(opts.gate ?? "unverified"),
     report: opts.report === false ? null : createFixtureReport(),
-    omega,
-    fixture: true,
+    omega: opts.startQualifying ? { ...omega, qualifying: true } : omega,
+    fixture: opts.startQualifying !== true,
     modelHooks: hooks,
     ...(opts.toolHook ? { toolHook: opts.toolHook } : {}),
   };
