@@ -383,7 +383,7 @@ dl.facts dd {
 }
 
 .axis {
-  height: 1.6rem;
+  min-height: 1.6rem;
   font-size: 0.75rem;
   color: var(--muted);
 }
