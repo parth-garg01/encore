@@ -38,6 +38,46 @@ describe("barrier server", () => {
     }
   });
 
+  it("a discarded hold is not counted, and the barrier holds the next arrival instead (D-032)", async () => {
+    const holds: BarrierHold[] = [];
+    const server = await startBarrierServer(
+      { labId: "lab_z", hook: "H2", interruptions: 2, targetOrderId: "A" },
+      { onHold: (h) => holds.push(h) },
+    );
+    const arrive = (pid: number, signal?: AbortSignal) =>
+      fetch(`${server.url}/barrier`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ hook: "H2", ctx: { orderId: "A" }, pid, labId: "lab_z" }),
+        ...(signal ? { signal } : {}),
+      });
+    try {
+      const first = arrive(10);
+      await expect.poll(() => holds.length).toBe(1);
+      const gone = new AbortController();
+      const second = arrive(10, gone.signal).catch(() => null);
+      await expect.poll(() => holds.length).toBe(2);
+      holds[0]!.release();
+      await first;
+      // The client of the second hold is gone, as after a kill; discarding it still arms the barrier again, once.
+      gone.abort();
+      await second;
+      holds[1]!.discard();
+      holds[1]!.discard();
+      expect(server.interruptionsDone()).toBe(1);
+
+      const third = arrive(11);
+      await expect.poll(() => holds.length).toBe(3);
+      holds[2]!.release();
+      await third;
+      expect((await arrive(11)).status).toBe(200);
+      expect(holds).toHaveLength(3);
+      expect(server.interruptionsDone()).toBe(2);
+    } finally {
+      await server.close();
+    }
+  });
+
   it("close() releases a pending hold", async () => {
     const holds: BarrierHold[] = [];
     const server = await startBarrierServer(

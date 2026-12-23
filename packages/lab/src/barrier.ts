@@ -32,12 +32,14 @@ export interface BarrierHold {
   at: string;
   /** Answers the waiting client with `{action:"continue"}`. Safe to call twice and after the client is gone. */
   release(): void;
+  /** Releases a hold that is not an interruption and arms the barrier again. Safe to call twice and after the client is gone. */
+  discard(): void;
 }
 
 export interface BarrierServer {
   url: string;
   port: number;
-  /** Number of holds that happened so far. */
+  /** Number of holds that happened so far, without the discarded ones. */
   interruptionsDone(): number;
   passes(): BarrierPass[];
   /** Releases every pending hold, drops all connections and stops listening. */
@@ -168,7 +170,16 @@ export async function startBarrierServer(plan: BarrierPlan, o: BarrierCallbacks)
       released = true;
       pending.delete(entry);
     });
-    o.onHold({ hook: hook.data, ctx, pid: b.pid, at: pass.at, release: entry.release });
+    let discarded = false;
+    const discard = (): void => {
+      if (!discarded) {
+        discarded = true;
+        remaining += 1;
+        done -= 1;
+      }
+      entry.release();
+    };
+    o.onHold({ hook: hook.data, ctx, pid: b.pid, at: pass.at, release: entry.release, discard });
   };
 
   const server = http.createServer((req, res) => {

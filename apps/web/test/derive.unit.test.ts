@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Candidate, CaseRecord, Finding, RunRecord } from "@encore/contracts";
-import { nightSentence, noDecisionsText } from "../src/derive.ts";
+import { blockedCaseText, nightSentence, noDecisionsText } from "../src/derive.ts";
 
 const ID = "run_20261221T120000Z_test01";
 const run = (over: Partial<RunRecord> = {}) => ({ runId: ID, profile: "overnight", status: "completed", ...over }) as RunRecord;
@@ -64,5 +64,21 @@ describe("noDecisionsText", () => {
     expect(noDecisionsText(cases("passed", "blocked", "inconclusive"))).toBe(
       "No finding or repair is waiting for you, but 2 cases gave no valid result (1 blocked, 1 inconclusive).",
     );
+  });
+});
+
+describe("blockedCaseText", () => {
+  const blocked = (...transitions: { to: string; reason: string }[]) =>
+    ({ caseId: "case_0001", phase: "blocked", reason: "why the case was planned", transitions }) as unknown as CaseRecord;
+
+  it("gives the reason of the move to blocked, not the reason for planning the case", () => {
+    const text = blockedCaseText(
+      blocked({ to: "control", reason: "start" }, { to: "blocked", reason: "no-fault control failed: worker did not start" }),
+    );
+    expect(text).toBe("Case case_0001 is blocked. Reason: no-fault control failed: worker did not start");
+  });
+
+  it("says so when no reason is recorded", () => {
+    expect(blockedCaseText(blocked())).toBe("Case case_0001 is blocked. No reason is recorded.");
   });
 });
