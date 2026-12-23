@@ -16,9 +16,11 @@ export ENCORE_RUNS_DIR=.encore/demo-runs
 RUN=run_20261222T173353Z_8d1471
 ```
 
-The commands below use `$RUN`. Those marked **tested** were run against a copy like this one. Those marked **to confirm** start the lab and have not been tried for this script, so rehearse them first.
+The commands below use `$RUN`. Those marked **tested** were run against a copy like this one.
 
-Do not commit during a take. A resume or baseline replay exits 5 if the source commit changed.
+Do not use `encore replay --revision baseline` in the video. It refuses to run unless the checkout is at `8adfbcd`, the commit of the run. The lab command in shot 1 does the same job without that limit.
+
+Do not commit during a drill. The resume exits 5 if the source commit changed.
 
 ## Shots
 
@@ -33,7 +35,7 @@ node -e 'console.table(JSON.parse(require("fs").readFileSync(process.argv[1], "u
 
 The table shows order A with 2 successful charges, 1 order and 1 receipt. Order C, which was not interrupted, has 1 of each. The worker was stopped once at H2, with a single delivery. Attempts 2 and 3 gave the same counts, and the control gave 1 of each for both orders.
 
-For live footage, run the case again. **To confirm:**
+For live footage, run the case again. This takes a few seconds. **Tested:**
 
 ```bash
 node packages/lab/src/cli.ts replay \
@@ -41,7 +43,7 @@ node packages/lab/src/cli.ts replay \
   --source examples/checkout --out .encore/demo-h2
 ```
 
-It should exit 1, because the case fails on the original code.
+It exits 1, because the case fails on the original code. Order A has 2 charges.
 
 > "This customer placed one ₹500 order. The worker died after the charge and before saving the order. The retry charged them again."
 
@@ -81,7 +83,7 @@ Show the run ID, then the nine `PASS` lines. The supporting run is `run_20261222
 
 It took about four and a half minutes, so this shot needs a labelled cut. With the real lab, a drill also runs Tirion and uses the Claude plan. Keep **policy model, non-qualifying drill** on screen. This is a separate run: Encore did not crash during the six-hour run.
 
-A new drill on the final code would be better footage, because this one ran on an older commit, `6517d77`.
+That run is on an older commit, `6517d77`. Use the new drill instead if it passes, and update the run ID, times and counts in this shot. `PENDING: run ID and result of the real-lab drill on the current code.`
 
 > "Now we kill Encore. A new process picks up from the last checkpoint. The finished case is not run again."
 
@@ -107,11 +109,13 @@ Orders A, B and C each have 1 charge, 1 order and 1 receipt. A took 2 attempts, 
 
 The patch also passed on new orders and on two earlier problem cases, with a control for each.
 
-For live footage. **To confirm:**
+For live footage, replay it on the patch. This also takes a few seconds. **Tested:**
 
 ```bash
 npm run encore -- replay --run $RUN --case case_20261222T183353Z_2573a7 --revision candidate
 ```
+
+It prints a pass. This replay uses only orders A and C, so use the saved table above when you talk about order B.
 
 > "Tirion wrote this patch and its test. Same order, same interruption, one charge. The second ₹500 order still goes through."
 
@@ -143,9 +147,9 @@ It prints 6.25 hours, 76 cases, 404 lab executions, 156 model calls and 323 work
 
 Then open `.encore/demo-runs/$RUN/report.html` and show the start and end times and the "What needs you" section. The report's headline says "16 distinct defects". Do not repeat that phrase, because the findings share one root cause.
 
-> "It ran for six and a quarter hours without crashing. 62 of 76 cases reproduced a failure. They come down to one weakness: a repeated job isn't safe. Eight cases were blocked by a bug in our own lab, and we're fixing it."
+> "It ran for six and a quarter hours without crashing. 62 of 76 cases reproduced a failure. They come down to one weakness: a repeated job isn't safe. Eight cases were blocked by a bug in our own lab, which we fixed after the run."
 
-Say "we fixed it" only if D-032 is fixed and merged by then.
+The fix is `ce14377`. The blocked combination then passed 35 of 35 executions on the real lab. Do not suggest that the six-hour run includes that result.
 
 ### 8. Credits, 2:50 to 2:57
 
