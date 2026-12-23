@@ -213,7 +213,32 @@ function RunOverview({ runId, tab }: { runId: string; tab: RunTab }) {
     );
   }
 
-  const { run, cases, findings, candidates, capabilities } = detail.data;
+  return (
+    <RunView
+      data={detail.data}
+      tab={tab}
+      events={events}
+      connection={connection}
+      selectedSeq={selectedSeq}
+      fresh={fresh}
+      onSelect={setSelectedSeq}
+    />
+  );
+}
+
+interface RunViewProps {
+  data: ApiRunResponse;
+  tab: RunTab;
+  events: EventRecord[];
+  connection: ConnectionState;
+  selectedSeq: number | null;
+  fresh: ReadonlySet<number>;
+  onSelect: (seq: number) => void;
+}
+
+/** The loaded run, without data loading, so that a test can render each state. */
+export function RunView({ data, tab, events, connection, selectedSeq, fresh, onSelect }: RunViewProps) {
+  const { run, cases, findings, candidates, capabilities } = data;
   const state = runStateText(run, cases, events, connection);
   const decisions = outstandingDecisions(findings, candidates);
   const selected = events.find((e) => e.seq === selectedSeq) ?? null;
@@ -249,7 +274,7 @@ function RunOverview({ runId, tab }: { runId: string; tab: RunTab }) {
       <RunTabs runId={run.runId} current={tab} counts={{ findings: findings.length, cases: cases.length, events: events.length }} />
       <TabPanel id="timeline" current={tab}>
         <h2>Timeline</h2>
-        <Timeline events={events} selectedSeq={selected?.seq ?? null} freshSeqs={fresh} onSelect={setSelectedSeq} />
+        <Timeline events={events} selectedSeq={selected?.seq ?? null} freshSeqs={fresh} onSelect={onSelect} />
         {tab === "timeline" ? <EventDetail event={selected} /> : null}
       </TabPanel>
       <TabPanel id="findings" current={tab}>
@@ -260,7 +285,7 @@ function RunOverview({ runId, tab }: { runId: string; tab: RunTab }) {
       </TabPanel>
       <TabPanel id="events" current={tab}>
         <div className="two-col events-col">
-          <EventList events={events} selectedSeq={selected?.seq ?? null} freshSeqs={fresh} onSelect={setSelectedSeq} />
+          <EventList events={events} selectedSeq={selected?.seq ?? null} freshSeqs={fresh} onSelect={onSelect} />
           {tab === "events" ? <EventDetail event={selected} /> : null}
         </div>
       </TabPanel>

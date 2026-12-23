@@ -179,7 +179,7 @@ function ReplayCommand({ command }: { command: string }) {
   );
 }
 
-function FindingContent({ runId, data }: { runId: string; data: ApiFindingResponse }) {
+export function FindingContent({ runId, data }: { runId: string; data: ApiFindingResponse }) {
   const { finding, observations, candidates, timeline } = data;
   const candidate = candidates.find((c) => c.patchPath) ?? candidates[0];
   const gate = candidate?.gate ?? null;
