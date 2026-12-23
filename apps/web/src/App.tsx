@@ -2,20 +2,15 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ApiRunResponse, EventRecord, RunRecord } from "@encore/contracts";
 import { createEventFeed, fetchRun, fetchRuns } from "./api.ts";
 import type { ConnectionState } from "./api.ts";
-import {
-  blockedCaseText,
-  isTerminalStatus,
-  nightSentence,
-  noDecisionsText,
-  outstandingDecisions,
-  runStateText,
-  stateBanner,
-} from "./derive.ts";
+import { isTerminalStatus, nightSentence, noDecisionsText, outstandingDecisions, runStateText, stateBanner } from "./derive.ts";
 import { About } from "./components/About.tsx";
 import { EventDetail } from "./components/EventDetail.tsx";
 import { EventList } from "./components/EventList.tsx";
 import { FindingView } from "./components/FindingView.tsx";
 import { Capabilities, Decisions, ExportLinks, StateBanner } from "./components/Panels.tsx";
+import { Cases } from "./components/Cases.tsx";
+import { RunTabs, TabPanel, toRunTab } from "./components/RunTabs.tsx";
+import type { RunTab } from "./components/RunTabs.tsx";
 import { StatusStrip } from "./components/StatusStrip.tsx";
 import { Timeline } from "./components/Timeline.tsx";
 
@@ -23,7 +18,8 @@ import { Timeline } from "./components/Timeline.tsx";
 // Hash routing
 // ---------------------------------------------------------------------------
 
-type Route = { name: "overview"; runId: string | null } | { name: "about" } | { name: "finding"; runId: string; findingId: string };
+type Route =
+  { name: "overview"; runId: string | null; tab: RunTab } | { name: "about" } | { name: "finding"; runId: string; findingId: string };
 
 function safeDecode(s: string): string {
   try {
@@ -38,9 +34,9 @@ export function parseRoute(hash: string): Route {
   if (parts[0] === "about") return { name: "about" };
   if (parts[0] === "runs" && parts[1]) {
     if (parts[2] === "findings" && parts[3]) return { name: "finding", runId: parts[1], findingId: parts[3] };
-    return { name: "overview", runId: parts[1] };
+    return { name: "overview", runId: parts[1], tab: toRunTab(parts[2]) };
   }
-  return { name: "overview", runId: null };
+  return { name: "overview", runId: null, tab: "timeline" };
 }
 
 function useRoute(): Route {
@@ -170,7 +166,7 @@ function Header({ route, runs, selectedRunId }: { route: Route; runs: RunRecord[
 // Overview
 // ---------------------------------------------------------------------------
 
-function RunOverview({ runId }: { runId: string }) {
+function RunOverview({ runId, tab }: { runId: string; tab: RunTab }) {
   const [events, setEvents] = useState<EventRecord[]>([]);
   const { detail, reload: reloadDetail } = useRunDetail(runId, events.length);
   const [connection, setConnection] = useState<ConnectionState>("connecting");
@@ -232,40 +228,58 @@ function RunOverview({ runId }: { runId: string }) {
       <StatusStrip run={run} events={events} state={state} connection={connection} decisionCount={decisions.length} />
       <StateBanner info={stateBanner(state)} />
       {blockedCases.length > 0 || blockedCaps.length > 0 ? (
-        <ul className="plain blocked" data-testid="blocked">
-          {blockedCases.map((c) => (
-            <li key={c.caseId} className="tone-red">
-              {blockedCaseText(c)}
-            </li>
-          ))}
-          {blockedCaps.map((c) => (
-            <li key={c.name} className="tone-red">
-              Blocked: capability {c.name} ({c.detail})
-            </li>
-          ))}
-        </ul>
+        <p className="banner tone-red" data-testid="blocked">
+          Blocked:{" "}
+          {blockedCases.length > 0 ? (
+            <a href={`#/runs/${encodeURIComponent(run.runId)}/cases`}>
+              {blockedCases.length} {blockedCases.length === 1 ? "case" : "cases"}
+            </a>
+          ) : null}
+          {blockedCases.length > 0 && blockedCaps.length > 0 ? " and " : null}
+          {blockedCaps.length > 0 ? (
+            <a href={`#/runs/${encodeURIComponent(run.runId)}/report`}>{blockedCaps.map((c) => c.name).join(", ")}</a>
+          ) : null}
+        </p>
       ) : null}
       {connection === "disconnected" ? (
         <p className="banner tone-orange" role="alert">
           Disconnected — the live feed cannot reach the Encore API. Showing the events received so far.
         </p>
       ) : null}
-      <h2>Timeline</h2>
-      <Timeline events={events} selectedSeq={selected?.seq ?? null} freshSeqs={fresh} onSelect={setSelectedSeq} />
-      <div className="two-col">
-        <EventDetail event={selected} />
-        <div>
-          <Decisions runId={run.runId} decisions={decisions} emptyText={noDecisionsText(cases)} />
-          <Capabilities capabilities={capabilities} />
-          <ExportLinks runId={run.runId} />
+      <RunTabs runId={run.runId} current={tab} counts={{ findings: findings.length, cases: cases.length, events: events.length }} />
+      <TabPanel id="timeline" current={tab}>
+        <h2>Timeline</h2>
+        <Timeline events={events} selectedSeq={selected?.seq ?? null} freshSeqs={fresh} onSelect={setSelectedSeq} />
+        {tab === "timeline" ? <EventDetail event={selected} /> : null}
+      </TabPanel>
+      <TabPanel id="findings" current={tab}>
+        <Decisions runId={run.runId} decisions={decisions} emptyText={noDecisionsText(cases)} />
+      </TabPanel>
+      <TabPanel id="cases" current={tab}>
+        <Cases runId={run.runId} cases={cases} findings={findings} />
+      </TabPanel>
+      <TabPanel id="events" current={tab}>
+        <div className="two-col events-col">
+          <EventList events={events} selectedSeq={selected?.seq ?? null} freshSeqs={fresh} onSelect={setSelectedSeq} />
+          {tab === "events" ? <EventDetail event={selected} /> : null}
         </div>
-      </div>
-      <EventList events={events} selectedSeq={selected?.seq ?? null} freshSeqs={fresh} onSelect={setSelectedSeq} />
+      </TabPanel>
+      <TabPanel id="report" current={tab}>
+        <ExportLinks runId={run.runId} />
+        <Capabilities capabilities={capabilities} />
+      </TabPanel>
     </>
   );
 }
 
-function Overview({ runs, selectedRunId, reloadRuns }: { runs: RunsState; selectedRunId: string | null; reloadRuns: () => void }) {
+interface OverviewProps {
+  runs: RunsState;
+  selectedRunId: string | null;
+  tab: RunTab;
+  reloadRuns: () => void;
+}
+
+function Overview({ runs, selectedRunId, tab, reloadRuns }: OverviewProps) {
   if (runs.status === "loading") {
     return (
       <main className="page" id="main">
@@ -295,7 +309,7 @@ function Overview({ runs, selectedRunId, reloadRuns }: { runs: RunsState; select
           {nightSentence(null, [], [], [])}
         </p>
       ) : (
-        <RunOverview runId={selectedRunId} />
+        <RunOverview runId={selectedRunId} tab={tab} />
       )}
     </main>
   );
@@ -326,7 +340,7 @@ export function App() {
       ) : route.name === "finding" ? (
         <FindingView key={`${route.runId}/${route.findingId}`} runId={route.runId} findingId={route.findingId} />
       ) : (
-        <Overview key={selectedRunId ?? "none"} runs={runs} selectedRunId={selectedRunId} reloadRuns={reload} />
+        <Overview key={selectedRunId ?? "none"} runs={runs} selectedRunId={selectedRunId} tab={route.tab} reloadRuns={reload} />
       )}
       <footer className="site-footer">Encore — an overnight reliability shift. Synthetic data, loopback only.</footer>
     </>

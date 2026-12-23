@@ -56,14 +56,7 @@ export function StatusStrip({ run, events, state, connection, decisionCount }: P
         <div>
           <dt>Decisions</dt>
           <dd>
-            <a
-              href={`#/runs/${encodeURIComponent(run.runId)}`}
-              data-testid="decision-count"
-              onClick={(ev) => {
-                ev.preventDefault();
-                document.getElementById("decisions")?.scrollIntoView({ block: "start" });
-              }}
-            >
+            <a href={`#/runs/${encodeURIComponent(run.runId)}/findings`} data-testid="decision-count">
               {decisionCount} outstanding
             </a>
           </dd>

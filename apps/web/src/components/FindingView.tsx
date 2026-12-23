@@ -278,7 +278,7 @@ export function FindingView({ runId, findingId }: { runId: string; findingId: st
   return (
     <main className="page" id="main" data-testid="finding-view">
       <p>
-        <a href={`#/runs/${encodeURIComponent(runId)}`}>← Back to run {runId}</a>
+        <a href={`#/runs/${encodeURIComponent(runId)}/findings`}>← Back to the findings of {runId}</a>
       </p>
       {load.state === "loading" ? (
         <p role="status">Loading finding…</p>

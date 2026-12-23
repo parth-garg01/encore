@@ -26,6 +26,8 @@ async function openOverview(page: Page): Promise<void> {
   await expect(eventRows(page)).toHaveCount(10);
 }
 
+const openTab = (page: Page, name: string) => page.getByRole("tab", { name: new RegExp(`^${name}`) }).click();
+
 test.beforeEach(async ({ request }) => {
   await control(request, "reset");
 });
@@ -86,6 +88,7 @@ test("3. selecting an event shows its detail and supports keyboard navigation", 
 
 test("4. finding view shows before/after, ids, diff, unavailable quality and the verification timeline", async ({ page }) => {
   await openOverview(page);
+  await openTab(page, "Findings");
   await page
     .getByTestId("decisions")
     .getByRole("link", { name: new RegExp(FINDING_ID) })
@@ -203,6 +206,7 @@ test("8. empty states: no runs, and a run without events", async ({ page }) => {
 
 test("9. export links point at the report and its artifacts", async ({ page }) => {
   await openOverview(page);
+  await openTab(page, "Report");
   const links = page.getByTestId("export-links").getByRole("link");
   await expect(links).toHaveCount(3);
   const hrefs = await links.evaluateAll((els) => els.map((el) => el.getAttribute("href") ?? ""));
@@ -247,7 +251,10 @@ test("12. no page-level horizontal scroll on overview, finding and about", async
     expect(scrollWidth).toBeLessThanOrEqual(innerWidth + 1);
   };
   await openOverview(page);
-  await noOverflow();
+  for (const name of ["Timeline", "Findings", "Cases", "Events", "Report"]) {
+    await openTab(page, name);
+    await noOverflow();
+  }
 
   await page.goto(`/${FINDING_HASH}`);
   await expect(page.getByTestId("before-after")).toBeVisible();
@@ -278,4 +285,42 @@ test("13. accessibility smoke: chips have text and event buttons are labelled", 
     .evaluateAll((els) => els.map((el) => (el.textContent ?? "").trim()));
   expect(listButtons).toHaveLength(10);
   for (const text of listButtons) expect(text).not.toBe("");
+});
+
+test("14. each tab shows only its own part, has an address, and works from the keyboard", async ({ page, request }) => {
+  await openOverview(page);
+  const timeline = page.getByTestId("timeline");
+  const list = page.getByTestId("event-list");
+  await expect(timeline).toBeVisible();
+  await expect(list).toBeHidden();
+
+  await openTab(page, "Events");
+  await expect(page).toHaveURL(/\/events$/);
+  await expect(list).toBeVisible();
+  await expect(timeline).toBeHidden();
+
+  // The selection and the live feed carry over between tabs.
+  await page.getByTestId("event-row-6").getByRole("button").click();
+  await expect(page.getByTestId("event-detail")).toContainText("Event #6");
+  await openTab(page, "Timeline");
+  await expect(page.getByTestId("event-detail")).toContainText("Event #6");
+  await control(request, "append");
+  await expect(eventRows(page)).toHaveCount(11);
+
+  await page.getByRole("tab", { name: /^Timeline/ }).focus();
+  await page.keyboard.press("ArrowRight");
+  const findings = page.getByRole("tab", { name: /^Findings/ });
+  await expect(findings).toBeFocused();
+  await expect(findings).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByTestId("decisions")).toBeVisible();
+
+  await openTab(page, "Cases");
+  await expect(page.getByTestId("cases").locator("tbody tr").first()).toBeVisible();
+  await openTab(page, "Report");
+  await expect(page.getByTestId("export-links")).toBeVisible();
+
+  await page.goBack();
+  await expect(page.getByTestId("cases")).toBeVisible();
+  await page.reload();
+  await expect(page.getByTestId("cases")).toBeVisible();
 });
