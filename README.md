@@ -101,7 +101,7 @@ If PostgreSQL is missing on macOS, run `brew install postgresql@17`, then set `E
 node ops/bootstrap.ts --build-redis
 ```
 
-The build goes into `.encore/cache`, where the lab looks for it. This path has unit tests with a stand-in build, but we have not run the full Redis build since changing it. If the lab still cannot find Redis, set `ENCORE_REDIS_BIN` to the path the command prints.
+The build goes into `.encore/cache`, where the lab looks for it. It took 54 seconds in a fresh clone on our Mac, and `doctor` then found Redis with no extra settings.
 
 ### Configuration
 
@@ -282,22 +282,35 @@ For a drill with no Tirion or model use:
 ENCORE_MODEL=policy npm run encore -- drill --kill-after case-active --lab fixture --seed 7
 ```
 
-The drill checks that finished work was not repeated, interrupted operations were recovered under their original IDs, every case appears once, the event log has no gaps, and the report matches the stored state. It writes the details to `runs/<run-id>/drill.json`.
+The drill checks that finished work was not repeated, interrupted operations were recovered under their original IDs, every case appears once, the event log has no gaps, the report matches the stored state, and no Tirion process is left behind. It writes the details to `runs/<run-id>/drill.json`.
 
-All four real-lab points passed 9 of 9 checks on 22 December 2026. **These drills used the `policy` model and are non-qualifying.** They ran on `6517d77` and `8dc93e7`, before later changes to the resume code. The six-hour run had no crash, so it does not test recovery.
+The latest real-lab drill is `run_20261223T005941Z_7e92c7`, on commit `a27e140`, killed at `case-active`. It passed all 10 checks and `verify:evidence --expect recovery`, and took about four and a half minutes. All three of its repairs stopped at `quality_pending`. Its evidence is in `evidence/recovery`, local, not published yet.
 
-`PENDING: run ID and result of the real-lab drill on the current code.`
+**All our real-lab drills used the `policy` model and are non-qualifying.** The six-hour run had no crash, so it does not test recovery.
+
+The other three points passed the 9 checks that existed on 22 December 2026. They ran on `6517d77` and `8dc93e7`, before later changes to the resume code, and have not been repeated since.
 
 | Point | Run |
 | --- | --- |
-| `case-active` | `run_20261222T094858Z_e6b322` |
 | `checkpoint` | `run_20261222T095327Z_c3e6df` |
 | `report` | `run_20261222T100229Z_af7cf6` |
 | `repair-complete` | `run_20261222T100702Z_d31952` |
 
+Those older checks missed a real bug, D-035. Tirion survived when Encore was killed, and the resumed run started a second Tirion in the same directory. Encore now stops the old one and confirms it is gone before it tries again. The tenth check covers this.
+
 An earlier `report` drill, `run_20261222T095707Z_52f54e`, failed three checks because a commit landed while it was running. Encore refused to resume against changed source, which is what it should do.
 
-To resume a run that stopped for any other reason:
+### If Encore is killed
+
+**Resume the run, even if you no longer need it.** Tirion keeps running after Encore is killed, and only a resume stops it. This is D-036, which is open. A process from a regression test can also be left behind, and a resume does not look for that one.
+
+If you will not resume, find the leftover processes and stop the ones that belong to that run:
+
+```bash
+pgrep -fl tirion
+```
+
+To resume a run:
 
 ```bash
 npm run encore -- resume --run RUN_ID
@@ -353,7 +366,7 @@ By default the roles and Tirion share your Claude plan, so one can exhaust the o
 
 **A setting in `.env` is ignored.** Load it into the shell as shown under Configuration.
 
-**Port already in use.** Set `ENCORE_PORT_BASE` to a free range, for example 15000.
+**Port already in use.** Set `ENCORE_PORT_BASE` to a free range, for example 15000. This also applies to `npm run verify` and the integration tests. One of our `verify` attempts failed because old test services still held port 16000.
 
 **Exit 4.** Another process holds the run. After a crash, the hold expires within 15 seconds.
 
@@ -363,7 +376,9 @@ By default the roles and Tirion share your Claude plan, so one can exhaust the o
 
 **A good patch is `needs_human` after an H1 case with two stops.** This is D-034, which is open. A patch that charges only once reaches H1 only once, so the lab cannot make the second stop and reports `inconclusive`. Review that patch yourself.
 
-**A repair is `needs_human`.** Read `tirion-result.json` in its repair directory. The causes seen so far are an exhausted plan quota and Tirion asking for a permission. Encore keeps Tirion in `fail-on-ask` mode on purpose.
+**A repair is `needs_human`.** Read `tirion-result.json` in its repair directory. The causes seen so far are an exhausted plan quota, Tirion asking for a permission and Tirion reaching its time limit. Encore keeps Tirion in `fail-on-ask` mode on purpose.
+
+**Tirion hangs until its time limit on macOS.** On our Mac, reading `~/Documents` blocked for programs started from the terminal, and Tirion hung when its worktree was under that folder. An unanswered macOS privacy prompt is the likely reason. Check the terminal's access under Privacy & Security, Files and Folders, or keep the repository outside `~/Documents`.
 
 **A repair stays at `quality_pending`.** The SonarQube gate is not configured or has no result for that exact commit. Encore looks results up but does not upload an analysis, so setting the token alone does not pass a local candidate.
 
@@ -384,9 +399,9 @@ npm run test:e2e
 
 Two more commands run groups of checks. Add `-- --plan` to either one to see what it would do without running anything.
 
-`npm run verify` runs every local suite. The smoke suite makes one real Tirion edit, unless you set `ENCORE_SKIP_REAL_TIRION=1`. `TO CONFIRM: result of a full npm run verify on the current code.`
+`npm run verify` runs every local suite. The smoke suite makes one real Tirion edit, unless you set `ENCORE_SKIP_REAL_TIRION=1`. With that setting, all 7 suites passed on `ff457a6`.
 
-`npm run test:sponsors` makes a real Omega handoff, a real Tirion edit and a SonarQube lookup, and uses your Claude plan. We ran it on `811eaac`. Omega passed, SonarQube was blocked because it is not configured, and Tirion failed by reaching its 600-second limit. The same Tirion test passed in 21 seconds when repeated alone.
+`npm run test:sponsors` makes a real Omega handoff, a real Tirion edit and a SonarQube lookup, and uses your Claude plan. We ran it on `811eaac`. Omega passed, SonarQube was blocked because it is not configured, and Tirion failed by reaching its 600-second limit. The same Tirion test passed in 21 seconds when repeated alone. The [final report](docs/final-report.md) covers what we know about the timeout.
 
 Test results and remaining work are in the [final report](docs/final-report.md), the test coverage is in the [acceptance matrix](docs/acceptance.md), and defects are in the [defect register](docs/defects.md).
 
