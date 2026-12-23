@@ -1,7 +1,9 @@
 import { spawn } from "node:child_process";
+import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { plainText, sanitizeDetail } from "@encore/contracts";
+import type { EditorRecord } from "./leftover-editor.ts";
 
 export type TirionClass = "success" | "connection-lost" | "timeout" | "malformed" | "refusal" | "failed" | "bad-command" | "spawn-error";
 
@@ -105,6 +107,26 @@ function killGroup(pid: number | undefined, signal: NodeJS.Signals): void {
   }
 }
 
+const STOP_SIGNALS = ["SIGTERM", "SIGINT", "SIGHUP"] as const;
+
+/** The editor has its own process group, so it would outlive a controller that is stopped. Returns the function that undoes this. */
+function stopWithController(pid: number | undefined): () => void {
+  const onExit = (): void => killGroup(pid, "SIGKILL");
+  const onSignal = (signal: NodeJS.Signals): void => {
+    onExit();
+    undo();
+    // Without another handler, the signal must still end this process.
+    if (process.listenerCount(signal) === 0) process.kill(process.pid, signal);
+  };
+  const undo = (): void => {
+    process.off("exit", onExit);
+    for (const s of STOP_SIGNALS) process.off(s, onSignal);
+  };
+  process.once("exit", onExit);
+  for (const s of STOP_SIGNALS) process.on(s, onSignal);
+  return undo;
+}
+
 export async function runTirion(opts: {
   bin: string;
   promptFile: string;
@@ -113,6 +135,8 @@ export async function runTirion(opts: {
   env?: NodeJS.ProcessEnv;
   model?: string;
   graceMs?: number;
+  /** Where to record the running editor, for `stopLeftoverEditor` after a crash of this process. */
+  recordFile?: string;
 }): Promise<TirionRun> {
   const args = tirionArgs({ promptFile: opts.promptFile, timeoutS: opts.timeoutS, cwd: opts.cwd });
   const env = tirionEnv(opts.env ?? process.env, opts.model);
@@ -132,15 +156,20 @@ export async function runTirion(opts: {
     let settled = false;
     let escalate: NodeJS.Timeout | null = null;
 
+    const spawnedFrom = Date.now();
     const child = spawn(opts.bin, args, { cwd: opts.cwd, env, detached: true, stdio: ["ignore", "pipe", "pipe"], shell: false });
+
+    const undoStop = stopWithController(child.pid);
 
     const finish = (r: { exitCode: number | null; signal: string | null; spawnError: Error | null }): void => {
       if (settled) return;
       settled = true;
       clearTimeout(wall);
       if (escalate) clearTimeout(escalate);
+      undoStop();
       // A timed-out run may leave descendants behind; make sure none can keep editing the worktree.
       if (timedOut) killGroup(child.pid, "SIGKILL");
+      if (opts.recordFile) fs.rmSync(opts.recordFile, { force: true });
       resolve({ ...r, stdout, timedOut });
     };
 
@@ -149,6 +178,18 @@ export async function runTirion(opts: {
       killGroup(child.pid, "SIGTERM");
       escalate = setTimeout(() => killGroup(child.pid, "SIGKILL"), KILL_ESCALATION_MS);
     }, wallMs);
+
+    if (opts.recordFile && child.pid !== undefined) {
+      const record: EditorRecord = { pid: child.pid, spawnedFrom, spawnedTo: Date.now() };
+      try {
+        fs.writeFileSync(`${opts.recordFile}.tmp`, JSON.stringify(record));
+        fs.renameSync(`${opts.recordFile}.tmp`, opts.recordFile);
+      } catch (e) {
+        // An editor that a later process cannot find must not run.
+        killGroup(child.pid, "SIGKILL");
+        finish({ exitCode: null, signal: null, spawnError: e instanceof Error ? e : new Error(String(e)) });
+      }
+    }
 
     child.stdout.setEncoding("utf8");
     child.stdout.on("data", (chunk: string) => {

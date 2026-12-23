@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // Fake Tirion for unit tests. Behaviour is selected with FAKE_TIRION_MODE; nothing here talks to a network or a model.
+import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -105,6 +106,34 @@ if (!promptArg || !promptArg.startsWith("@") || !fs.existsSync(promptArg.slice(1
     case "sleep":
       setTimeout(() => out({ final_text: "late", outcome: { status: "success" } }, 0), 60_000);
       break;
+    case "linger": {
+      // An editor at work: it writes to the worktree until it is stopped. It ends alone after 40 s, so no test can leak it.
+      const beat = (name) => {
+        fs.appendFileSync(process.env.FAKE_TIRION_PIDS, `${process.pid}\n`);
+        setInterval(() => {
+          try {
+            write(`src/${name}.ts`, `export const at = ${Date.now()};\n`);
+          } catch {
+            // the worktree was removed under the editor
+          }
+        }, 40);
+        setTimeout(() => process.exit(0), 40_000);
+      };
+      if (process.env.FAKE_TIRION_IGNORE_TERM) process.on("SIGTERM", () => {});
+      if (process.env.FAKE_TIRION_HELPER === undefined) {
+        // The real Tirion starts its model process in a process group of its own.
+        spawn(process.execPath, process.argv.slice(1), {
+          detached: process.env.FAKE_TIRION_CHILD !== "same-group",
+          stdio: "ignore",
+          env: { ...process.env, FAKE_TIRION_HELPER: "1" },
+        });
+        beat("orphan-editor");
+      } else {
+        process.title = "fake-model";
+        beat("orphan-helper");
+      }
+      break;
+    }
     case "retries":
       write("src/worker.ts", `${FIXED_WORKER}const retry = { attempts: 1 };\n`);
       write("test/regression/duplicate-charge.test.ts", REGRESSION_TEST);
