@@ -28,6 +28,7 @@ import {
   snapshotTree,
   worktreeGitDir,
 } from "./git.ts";
+import { LeftoverEditorError, stopLeftoverEditor } from "./leftover-editor.ts";
 import { validateDiff } from "./policy.ts";
 import type { DiffPolicyResult } from "./policy.ts";
 import { buildRepairRequestMarkdown } from "./request.ts";
@@ -233,6 +234,14 @@ export async function runRepair(req: RepairRequest, deps: RepairDeps): Promise<R
 
     fs.mkdirSync(evidenceDir, { recursive: true });
     const requestFile = path.resolve(evidenceDir, "request.md");
+    const recordFile = path.join(evidenceDir, "editor.json");
+    // A controller that was killed during this attempt leaves its editor running in the same worktree path.
+    const stopped = await stopLeftoverEditor({ recordFile, promptFile: requestFile, cwd: worktreeDir });
+    if (stopped.length > 0) {
+      const text = `An editor that an interrupted run left behind was stopped before this one started (pid ${stopped.join(", ")}).`;
+      cand = { ...cand, limitations: [...cand.limitations, limit(text, 500)] };
+      emit("tirion.leftover_stopped", "info", { candidateId: req.candidateId, attempt: req.attempt, processes: stopped.length });
+    }
     writeAtomic(requestFile, buildRepairRequestMarkdown(req, { sourcePrefix, followUp: deps.followUp ?? null }));
 
     await addWorktree(repoTop, worktreeDir, branch, start);
@@ -246,6 +255,7 @@ export async function runRepair(req: RepairRequest, deps: RepairDeps): Promise<R
       promptFile: requestFile,
       cwd: worktreeDir,
       timeoutS: req.timeoutS,
+      recordFile,
       env: deps.env,
       model: deps.tirionModel,
     });
@@ -409,7 +419,7 @@ export async function runRepair(req: RepairRequest, deps: RepairDeps): Promise<R
     keepWorktree = false;
     retryable = false;
     try {
-      cand = advanceCandidate(cand, "needs_human", `unexpected error: ${message}`, clock);
+      cand = advanceCandidate(cand, "needs_human", e instanceof LeftoverEditorError ? message : `unexpected error: ${message}`, clock);
     } catch {
       /* already terminal or in a state that cannot move; keep the record as is */
     }
