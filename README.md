@@ -6,7 +6,7 @@ The bug it looks for is a common one. A worker charges a customer ₹500 and die
 
 > Built for WeMakeDevs Night Shift with Sonar's Tirion and SonarQube Cloud, and Future AGI's Omega. Sonar and Future AGI sponsor the hackathon.
 
-**[Watch the demo video](https://youtu.be/IbE50bk69gc)** (2:23)
+**[Watch the demo video](https://youtu.be/IbE50bk69gc)** (2:23) · **[Read the morning report](morning-report/README.md)**
 
 ## What the agents do
 
@@ -198,6 +198,8 @@ npm run encore -- dashboard --run latest
 ```
 
 The reports are written to `runs/<run-id>/`. The dashboard listens on 127.0.0.1 and is read-only. Stop it with Ctrl+C.
+
+Every run ends with a one-page morning note, `morning.html` and `morning.md`, beside the full report. It says what broke, what was fixed, what went wrong on Encore's side and what needs a decision. `encore report --run latest --voice` also reads it out into `morning.m4a` on a Mac.
 
 A run page has five tabs: Timeline, Findings, Cases, Events, and Report and setup. Each has its own address, such as `#/runs/RUN_ID/findings`, so you can link to it. If any cases were blocked, one line at the top says how many, and the Cases tab gives the reasons.
 

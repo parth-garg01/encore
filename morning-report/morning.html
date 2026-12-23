@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Good morning from Encore</title>
+<style>
+:root { color-scheme: light; --ink: #1b1f2a; --paper: #faf7f2; --orange: #e65809; --dawn: #ffb48a; --quiet: #5c6170; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 18px/1.5 "Avenir Next", "Segoe UI", system-ui, sans-serif; }
+header { background: var(--ink); color: var(--paper); padding: 3rem 1.5rem 0; }
+header > *, main { max-width: 64rem; margin-inline: auto; }
+h1 { font: 900 clamp(2.6rem, 7vw, 4.6rem)/1.05 "Iowan Old Style", Georgia, serif; margin: 0 auto 0.8rem; }
+.lead { font-size: clamp(1.2rem, 2.6vw, 1.6rem); line-height: 1.35; max-width: 64rem; margin-block: 0 2rem; text-wrap: pretty; }
+.night { display: block; width: 100%; height: 84px; }
+.night rect { fill: var(--dawn); }
+.hours { display: flex; justify-content: space-between; color: #c9cbd3; font-size: 0.85rem; padding-block: 0.4rem 1rem; }
+.practice { background: var(--orange); padding: 0.5rem 0.8rem; font-weight: 700; }
+main { max-width: 67rem; padding: 2.2rem 1.5rem 3rem; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr)); gap: 1.8rem 3rem; }
+h2 { font: 800 1.35rem/1.2 "Iowan Old Style", Georgia, serif; margin: 0 0 0.5rem; }
+section p { margin: 0 0 0.6rem; text-wrap: pretty; }
+.need { background: #b84300; color: #fff; padding: 1.2rem 1.4rem 0.8rem; font-weight: 600; }
+details, footer { grid-column: 1 / -1; }
+summary { cursor: pointer; font-weight: 700; padding-block: 0.4rem; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 0.95rem; }
+th, td { text-align: left; padding: 0.4rem 0.8rem 0.4rem 0; border-bottom: 1px solid #ddd6c9; }
+td:nth-child(2) { font-variant-numeric: tabular-nums; }
+a { color: #a33c00; }
+footer { color: var(--quiet); font-size: 0.9rem; }
+</style>
+</head>
+<body>
+<header>
+<h1>Good morning.</h1>
+<p class="lead">I crashed your checkout worker 323 times in 6 hours 15 minutes. It broke, and nothing is ready to merge.</p>
+<svg class="night" viewBox="0 0 750 84" preserveAspectRatio="none" role="img" aria-label="323 worker crashes across the night"><rect x="0" y="15.42857142857143" width="7" height="68.57142857142857"/><rect x="20" y="26.857142857142854" width="7" height="57.142857142857146"/><rect x="40" y="38.285714285714285" width="7" height="45.714285714285715"/><rect x="60" y="4" width="7" height="80"/><rect x="80" y="4" width="7" height="80"/><rect x="100" y="4" width="7" height="80"/><rect x="120" y="4" width="7" height="80"/><rect x="140" y="26.857142857142854" width="7" height="57.142857142857146"/><rect x="160" y="38.285714285714285" width="7" height="45.714285714285715"/><rect x="180" y="44" width="7" height="40"/><rect x="200" y="15.42857142857143" width="7" height="68.57142857142857"/><rect x="220" y="15.42857142857143" width="7" height="68.57142857142857"/><rect x="240" y="15.42857142857143" width="7" height="68.57142857142857"/><rect x="260" y="72.57142857142857" width="7" height="11.428571428571429"/><rect x="280" y="15.42857142857143" width="7" height="68.57142857142857"/><rect x="300" y="38.285714285714285" width="7" height="45.714285714285715"/><rect x="320" y="55.42857142857143" width="7" height="28.571428571428573"/><rect x="340" y="49.714285714285715" width="7" height="34.285714285714285"/><rect x="360" y="49.714285714285715" width="7" height="34.285714285714285"/><rect x="380" y="49.714285714285715" width="7" height="34.285714285714285"/><rect x="400" y="32.57142857142857" width="7" height="51.42857142857143"/><rect x="420" y="49.714285714285715" width="7" height="34.285714285714285"/><rect x="440" y="15.42857142857143" width="7" height="68.57142857142857"/><rect x="460" y="44" width="7" height="40"/><rect x="480" y="15.42857142857143" width="7" height="68.57142857142857"/><rect x="500" y="61.14285714285714" width="7" height="22.857142857142858"/><rect x="520" y="44" width="7" height="40"/><rect x="540" y="61.14285714285714" width="7" height="22.857142857142858"/><rect x="560" y="32.57142857142857" width="7" height="51.42857142857143"/><rect x="580" y="44" width="7" height="40"/><rect x="600" y="38.285714285714285" width="7" height="45.714285714285715"/><rect x="620" y="49.714285714285715" width="7" height="34.285714285714285"/><rect x="640" y="49.714285714285715" width="7" height="34.285714285714285"/><rect x="660" y="49.714285714285715" width="7" height="34.285714285714285"/><rect x="680" y="26.857142857142854" width="7" height="57.142857142857146"/><rect x="700" y="49.714285714285715" width="7" height="34.285714285714285"/><rect x="720" y="49.714285714285715" width="7" height="34.285714285714285"/><rect x="740" y="49.714285714285715" width="7" height="34.285714285714285"/></svg>
+<div class="hours"><span>23:03 IST</span><span>taller bar, more crashes</span><span>05:18 IST</span></div>
+</header>
+<main>
+<section>
+<h2>What broke</h2>
+<p>62 of 76 cases failed three times out of three, while the same orders were fine without a crash.</p>
+<p>I filed 16 findings, but every one breaks the same rule: one order, one charge. Expect one weakness, not 16.</p>
+<p>Your checkout overcharged my pretend customers by ₹3,11,290. No real money moved.</p>
+</section>
+<section>
+<h2>What I fixed</h2>
+<p>Tirion wrote 16 patches. All of them survived the same crash when I replayed it.</p>
+<p>That is not the same as fixed. None has passed the SonarQube gate, so I count zero finished repairs.</p>
+</section>
+<section>
+<h2>What went wrong on my side</h2>
+<p>My own test lab failed in 8 cases. They say nothing about your checkout.</p>
+<p>2 cases failed in a different way each time, so I called them inconclusive.</p>
+</section>
+<section class="need">
+<h2>What I need from you</h2>
+<p>Do not merge the 16 waiting patches yet. Put one through SonarQube first.</p>
+<p>Run the 10 cases without an answer again.</p>
+</section>
+<details>
+<summary>Every patch (16)</summary>
+<div class="scroll"><table>
+<thead><tr><th>Where I crashed the worker</th><th>Lines</th><th>SonarQube</th><th>Patch</th></tr></thead>
+<tbody>
+<tr><td>after the charge, before the answer arrived</td><td>91</td><td>unavailable</td><td><a href="../evidence/overnight/repairs/cand_20261222T173412Z_d7448e/patch.diff">diff</a></td></tr>
+<tr><td>after the charge, before saving the order</td><td>85</td><td>unavailable</td><td><a href="../evidence/overnight/repairs/cand_20261222T173558Z_29b961/patch.diff">diff</a></td></tr>
+<tr><td>after saving the order, before the receipt</td><td>87</td><td>unavailable</td><td><a href="../evidence/overnight/repairs/cand_20261222T174408Z_ca0a14/patch.diff">diff</a></td></tr>
+<tr><td>after the receipt, before closing the job</td><td>84</td><td>unavailable</td><td><a href="../evidence/overnight/repairs/cand_20261222T175413Z_cb71f8/patch.diff">diff</a></td></tr>
+<tr><td>after the charge, before saving the order</td><td>91</td><td>unavailable</td><td><a href="../evidence/overnight/repairs/cand_20261222T180410Z_f29f31/patch.diff">diff</a></td></tr>
+<tr><td>after saving the order, before the receipt</td><td>79</td><td>unavailable</td><td><a href="../evidence/overnight/repairs/cand_20261222T180555Z_ea9cbb/patch.diff">diff</a></td></tr>
+<tr><td>after the charge, before the answer arrived</td><td>76</td><td>unavailable</td><td><a href="../evidence/overnight/repairs/cand_20261222T181409Z_1e4435/patch.diff">diff</a></td></tr>
+<tr><td>before the charge</td><td>82</td><td>unavailable</td><td><a href="../evidence/overnight/repairs/cand_20261222T181543Z_e2afea/patch.diff">diff</a></td></tr>
+<tr><td>after the charge, before the answer arrived</td><td>78</td><td>unavailable</td><td><a href="../evidence/overnight/repairs/cand_20261222T182412Z_818d98/patch.diff">diff</a></td></tr>
+<tr><td>before the charge</td><td>79</td><td>unavailable</td><td><a href="../evidence/overnight/repairs/cand_20261222T182557Z_56b740/patch.diff">diff</a></td></tr>
+<tr><td>after the charge, before saving the order</td><td>80</td><td>unavailable</td><td><a href="../evidence/overnight/repairs/cand_20261222T183410Z_8fadef/patch.diff">diff</a></td></tr>
+<tr><td>after saving the order, before the receipt</td><td>73</td><td>unavailable</td><td><a href="../evidence/overnight/repairs/cand_20261222T183602Z_3dada0/patch.diff">diff</a></td></tr>
+<tr><td>after the receipt, before closing the job</td><td>83</td><td>unavailable</td><td><a href="../evidence/overnight/repairs/cand_20261222T184408Z_b8f1e9/patch.diff">diff</a></td></tr>
+<tr><td>after the receipt, before closing the job</td><td>93</td><td>unavailable</td><td><a href="../evidence/overnight/repairs/cand_20261222T185423Z_bc3ff3/patch.diff">diff</a></td></tr>
+<tr><td>no crash point recorded</td><td>91</td><td>unavailable</td><td><a href="../evidence/overnight/repairs/cand_20261222T201405Z_2ad5dc/patch.diff">diff</a></td></tr>
+<tr><td>after the receipt, before closing the job</td><td>90</td><td>unavailable</td><td><a href="../evidence/overnight/repairs/cand_20261222T231417Z_8c5e89/patch.diff">diff</a></td></tr>
+</tbody>
+</table></div>
+</details>
+<footer>Run run_20261222T173353Z_8d1471. The <a href="../evidence/overnight/report.html">full report</a> has the evidence for every line.</footer>
+</main>
+</body>
+</html>

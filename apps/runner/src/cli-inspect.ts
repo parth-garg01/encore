@@ -1,4 +1,5 @@
 // `status`, `replay`, `report` and `dashboard`.
+import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -182,6 +183,17 @@ function savedManifestPath(runDir: string): string | undefined {
 
 const FORMATS = ["json", "md", "html"] as const;
 
+/** Reads the note out with the speech program of macOS. The text goes in on stdin, never on the command line. */
+export function speak(speech: string, file: string, program = "/usr/bin/say"): string {
+  const said = spawnSync(program, ["-r", "185", "--data-format=aac", "-o", file, "-f", "-"], {
+    input: speech,
+    encoding: "utf8",
+    timeout: 120_000,
+  });
+  if (said.error || said.status !== 0) throw new CapabilityError("the voice note needs the `say` program of macOS");
+  return file;
+}
+
 export async function reportCommand(flags: Flags): Promise<number> {
   const wanted = (text(flags, "formats") ?? FORMATS.join(",")).split(",").map((f) => f.trim());
   const unknown = wanted.find((f) => !(FORMATS as readonly string[]).includes(f));
@@ -195,13 +207,26 @@ export async function reportCommand(flags: Flags): Promise<number> {
     if (isUnavailable(loaded)) throw new CapabilityError(loaded.unavailable.detail);
     renderer = loaded;
   }
-  const report = renderer.buildReport(withReadStore(runDir, (s) => s.snapshot()));
+  const snapshot = withReadStore(runDir, (s) => s.snapshot());
+  const report = renderer.buildReport(snapshot);
   const render = { json: renderer.renderJson, md: renderer.renderMarkdown, html: renderer.renderHtml };
   const files: string[] = [];
   for (const format of FORMATS.filter((f) => wanted.includes(f))) {
     const file = join(runDir, `report.${format}`);
     writeFileAtomic(file, render[format](report));
     files.push(file);
+  }
+  const morning = renderer.renderMorning?.(snapshot, report);
+  if (morning) {
+    for (const format of ["md", "html"] as const) {
+      const file = join(runDir, `morning.${format}`);
+      writeFileAtomic(file, morning[format]);
+      files.push(file);
+    }
+  }
+  if (flags.has("voice")) {
+    if (!morning) throw new CapabilityError("this run has no morning note to read out");
+    files.push(speak(morning.speech, join(runDir, "morning.m4a")));
   }
   if (flags.has("json")) printJson({ runId, files, partial: report.partial, totals: report.totals });
   else for (const file of files) print(`wrote ${file}`);

@@ -880,11 +880,17 @@ export class Coordinator {
         actor: "report",
       },
       async () => {
-        const record = report.buildReport(this.store.snapshot());
+        const snapshot = this.store.snapshot();
+        const record = report.buildReport(snapshot);
         writeFileAtomic(join(this.runDir, "report.json"), report.renderJson(record));
         this.barrier("report", { file: "report.json" });
         writeFileAtomic(join(this.runDir, "report.md"), report.renderMarkdown(record));
         writeFileAtomic(join(this.runDir, "report.html"), report.renderHtml(record));
+        const morning = report.renderMorning?.(snapshot, record);
+        if (morning) {
+          writeFileAtomic(join(this.runDir, "morning.md"), morning.md);
+          writeFileAtomic(join(this.runDir, "morning.html"), morning.html);
+        }
         return { files: ["report.json", "report.md", "report.html"], partial: record.partial };
       },
       async () => ({ kind: "retry", reason: "report files are rewritten atomically" }),

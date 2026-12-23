@@ -95,8 +95,13 @@ const COMMANDS = new Map<string, CommandSpec>([
   [
     "report",
     {
-      summary: "Rebuild the report of a run from its stored state.",
-      flags: { run: runOrLatest, formats: { value: "html,md,json", help: "formats to write (default all)" }, json },
+      summary: "Rebuild the report and the morning note of a run from its stored state.",
+      flags: {
+        run: runOrLatest,
+        formats: { value: "html,md,json", help: "formats to write (default all)" },
+        voice: { help: "also read the morning note out into morning.m4a (macOS)" },
+        json,
+      },
       run: reportCommand,
     },
   ],

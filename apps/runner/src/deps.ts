@@ -29,6 +29,8 @@ export interface ReportDeps {
   renderMarkdown(report: ReportRecord): string;
   renderHtml(report: ReportRecord): string;
   renderJson(report: ReportRecord): string;
+  /** The one-page handover. Absent in the fixture report. */
+  renderMorning?(snapshot: RunSnapshot, report: ReportRecord): { md: string; html: string; speech: string };
 }
 
 export interface CoordinatorDeps {
