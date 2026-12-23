@@ -12,7 +12,7 @@ The times are where each shot starts, to the nearest second.
 | --- | --- | --- |
 | 0:00 | A ₹500 order goes from the queue to the worker to payments, and is charged twice | The worker dies after the charge and before it saves the order. The retry charges the customer again |
 | 0:11 | Title, with the credit to Parth Garg | Encore makes that moment happen on purpose, proves the damage and writes a repair for review |
-| 0:23 | File writes from three Tirion sessions | Tirion wrote much of Encore, on three branches started about a minute apart |
+| 0:23 | File writes from three Tirion sessions | Tirion wrote much of Encore, on three branches that all started within about a minute |
 | 0:33 | Live recording of Tirion fixing a dashboard label | It finds the rule, changes one line, then runs the tests, the linter and the build |
 | 0:47 | Dashboard timeline during a real run | What Scout, the lab, Examiner, Maintainer and Tirion each do |
 | 1:11 | Two terminals: Encore running, and `kill -9` | We stop Encore while a repair is running. The run is still on disk |
@@ -70,5 +70,5 @@ npm run encore -- replay --run latest --case CASE_ID --revision candidate
 ## Before uploading
 
 - Watch the final render once with sound. Check that the subtitles match the voice and that no private path or token is visible.
-- If a patch has a SonarQube result by then, the gate shot is out of date. It says the gate is still pending for all 16.
+- If a patch has a SonarQube result by then, the gate shot is out of date. It says that none of the 16 has been checked yet.
 - Add the link to the README.
