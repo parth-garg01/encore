@@ -4,34 +4,44 @@ Target length is 2:57, and the final video must stay under three minutes. Every 
 
 ## Before recording
 
-Work in a checkout of the commit you plan to show, with the lab set up as described in the [README](../README.md). Build the dashboard and make sure no other run is active.
+The main run is `run_20261222T173353Z_8d1471`, the six-hour qualifying run on commit `8adfbcd`. Its files are in the ignored `runs/` directory of the checkout that made them, and are local, not published yet. Record from that checkout.
+
+Do not work on the original run. It is evidence, and some commands write to it. Make a copy, about 110 MB, and point Encore at the copy:
 
 ```bash
 npm run build
-npm run encore -- doctor
+mkdir -p .encore/demo-runs
+cp -R runs/run_20261222T173353Z_8d1471 .encore/demo-runs/
+export ENCORE_RUNS_DIR=.encore/demo-runs
+RUN=run_20261222T173353Z_8d1471
 ```
 
+The commands below use `$RUN`. Those marked **tested** were run against a copy like this one. Those marked **to confirm** start the lab and have not been tried for this script, so rehearse them first.
+
 Do not commit during a take. A resume or baseline replay exits 5 if the source commit changed.
-
-The shots below point to runs from 22 December 2026. Their evidence is in the ignored `runs/` directory of the checkout that made them, so record there, or make new runs and update the IDs. Commands that read or replay an old run need that same checkout, and a baseline replay also needs the commit the run started from. Do not touch a checkout that has the six-hour run in progress.
-
-Shots 1 and 3 run the lab. Shot 4 with the real lab also runs Tirion and uses the Claude plan. The rest only read saved evidence.
 
 ## Shots
 
 ### 1. The problem, 0:00 to 0:15
 
-Show one ₹500 order charged twice after a real interruption.
+Show one ₹500 order charged twice after a real interruption. **Tested:**
+
+```bash
+node -e 'console.table(JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).counts)' \
+  .encore/demo-runs/$RUN/cases/case_20261222T183353Z_2573a7/observation-exercise-1.json
+```
+
+The table shows order A with 2 successful charges, 1 order and 1 receipt. Order C, which was not interrupted, has 1 of each. The worker was stopped once at H2, with a single delivery. Attempts 2 and 3 gave the same counts, and the control gave 1 of each for both orders.
+
+For live footage, run the case again. **To confirm:**
 
 ```bash
 node packages/lab/src/cli.ts replay \
-  --case runs/run_20261222T094858Z_e6b322/cases/case_20261222T094858Z_8983fc/case.json \
+  --case .encore/demo-runs/$RUN/cases/case_20261222T183353Z_2573a7/case.json \
   --source examples/checkout --out .encore/demo-h2
 ```
 
-This is a single delivery stopped at H2. In the recorded run, order A ended with 2 successful charges, 1 order and 1 receipt in all three attempts, and the control ended with 1 of each. The lab command exits 1 because the case failed, as expected.
-
-The case comes from a drill that used the `policy` model, so label it **non-qualifying drill, real lab**.
+It should exit 1, because the case fails on the original code.
 
 > "This customer placed one ₹500 order. The worker died after the charge and before saving the order. The retry charged them again."
 
@@ -51,19 +61,13 @@ The three branches started from `351cf3f`. The handoffs record the same start ti
 
 ### 3. Finding the failure, 0:35 to 1:00
 
-Open the dashboard on the main run and step through Scout, Examiner and Maintainer.
+Open the dashboard on the copy. **Tested:**
 
 ```bash
-npm run encore -- dashboard --run run_20261222T101217Z_2a4673
+npm run encore -- dashboard --run $RUN
 ```
 
-Use case `case_20261222T101221Z_1d8821`, which Scout planned at H2 with a duplicate delivery. Show Scout's reason, the interruption, and the stored counts. Order A had 3 charges, 2 orders and 2 receipts in all three attempts, and the control passed. This run used `claude-code:claude-sonnet-5-5` and is marked qualifying. It lasted 3 minutes 43 seconds, so do not call it overnight.
-
-If you need live footage of a worker being stopped, run a new smoke run and use its own ID and numbers:
-
-```bash
-npm run encore -- run --target checkout --profile smoke --seed 42
-```
+Open the finding `fnd_20261222T183410Z_b6b747`, which belongs to the case in shot 1. Show why Scout chose it: H2 had been covered only with duplicate deliveries, so a single delivery was new. Then show the interruption, the stored counts and Examiner's analysis.
 
 > "Scout picks where to interrupt. The lab stops the worker there. Plain code counts the charges, orders and receipts, and Examiner explains the result."
 
@@ -75,32 +79,39 @@ ENCORE_MODEL=policy npm run encore -- drill --kill-after case-active --seed 7
 
 Show the run ID, then the nine `PASS` lines. The supporting run is `run_20261222T094858Z_e6b322`. The drill killed Encore with one case finished and two operations in flight. The new process recovered both under their original IDs and did not repeat the finished case. All four cases appear once, and the 201 events have no gaps.
 
-It took about four and a half minutes, so this shot needs a labelled cut. Keep **policy model, non-qualifying drill** on screen.
+It took about four and a half minutes, so this shot needs a labelled cut. With the real lab, a drill also runs Tirion and uses the Claude plan. Keep **policy model, non-qualifying drill** on screen. This is a separate run: Encore did not crash during the six-hour run.
+
+A new drill on the final code would be better footage, because this one ran on an older commit, `6517d77`.
 
 > "Now we kill Encore. A new process picks up from the last checkpoint. The finished case is not run again."
 
 ### 5. The fix, 1:30 to 2:00
 
-Show the patch and its regression test:
+Show the patch for the same finding, `cand_20261222T183410Z_8fadef`. **Tested**, in the repository that made the run:
 
 ```bash
-less runs/run_20261222T101217Z_2a4673/repairs/cand_20261222T101432Z_bbed49/patch.diff
+git show dc79af6a38 -- examples/checkout/src
+git show dc79af6a38 -- examples/checkout/test/regression
 ```
 
-Tirion session `sess_96bf171ca3a37d4b` changed 5 files and 70 lines. It added an idempotency key to the charge and receipt, and a locked check before the order insert. The regression test failed on the original code and passed on the patch.
+Tirion session `sess_b0e9f4f72573dfe7` changed 4 files and 80 lines in 55 seconds. It added an idempotency key to the charge and the receipt, and a lock with a check before the order insert. The regression test failed on the original code and passed on the patch.
 
-Then replay the same interruption on the patch:
+Then show the replay of the same interruption on the patch. **Tested:**
 
 ```bash
-node packages/lab/src/cli.ts replay \
-  --case runs/run_20261222T101217Z_2a4673/cases/case_20261222T101225Z_a0757c/case.json \
-  --source runs/run_20261222T101217Z_2a4673/repairs/cand_20261222T101432Z_bbed49/cand_20261222T101432Z_bbed49-a1/examples/checkout \
-  --out .encore/demo-fixed
+node -e 'console.table(JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).counts)' \
+  .encore/demo-runs/$RUN/repairs/cand_20261222T183410Z_8fadef/replay/1/original/observation-replay-1.json
 ```
 
-In the recorded replay, orders A and B each had 1 charge, 1 order and 1 receipt. They are two real purchases by the same customer for the same amount. Try this command before filming: it has been checked against the CLI source but not run on this candidate.
+Orders A, B and C each have 1 charge, 1 order and 1 receipt. A took 2 attempts, which shows that it was interrupted and retried. A and B are two real purchases by the same customer for the same ₹500. Encore added B for the replay.
 
-Do not use `encore replay --revision candidate` here. It has a known path problem on real runs, described in the README.
+The patch also passed on new orders and on two earlier problem cases, with a control for each.
+
+For live footage. **To confirm:**
+
+```bash
+npm run encore -- replay --run $RUN --case case_20261222T183353Z_2573a7 --revision candidate
+```
 
 > "Tirion wrote this patch and its test. Same order, same interruption, one charge. The second ₹500 order still goes through."
 
@@ -108,28 +119,33 @@ Do not use `encore replay --revision candidate` here. It has a known path proble
 
 `PENDING: SonarQube Cloud project, analysed commit and gate result for main and the candidate.`
 
-No analysis has run yet. Until one has, show the gate as it is: the candidate stopped at `quality_pending` with the gate `unavailable`.
+No analysis has run yet. Until one has, show the gate as it is. **Tested:**
 
 ```bash
-npm run encore -- status --run run_20261222T101217Z_2a4673
+npm run encore -- status --run $RUN
 ```
 
-> "The replay passed, but there is no SonarQube result for this commit. Encore will not call it ready."
+All 16 candidates are at `quality_pending`.
+
+> "All sixteen patches passed their replays. None has a SonarQube result, so Encore will not call any of them ready."
 
 If an analysis exists by recording time, replace the line and show the real project page with the commit visible.
 
 ### 7. The night's result, 2:25 to 2:50
 
-`PENDING: six-hour run ID, start and end times, totals and evidence link.`
+Check the evidence on screen. **Tested:**
 
 ```bash
-npm run encore -- report --run OVERNIGHT_RUN_ID --formats html,md,json
-npm run encore -- status --run OVERNIGHT_RUN_ID
+npm run verify:evidence -- --run $RUN --expect overnight
 ```
 
-Replace `OVERNIGHT_RUN_ID` with the real ID. Show the start and end times, the event log, one finding, and the "What needs you" section. Read the numbers from the report. A shorter run must not stand in for this one.
+It prints 6.25 hours, 76 cases, 404 lab executions, 156 model calls and 323 worker stops, then `verify-evidence: PASSED`. It also prints a quality warning for each candidate. Leave the warnings in the shot.
 
-> "PENDING: write this line from the actual report."
+Then open `.encore/demo-runs/$RUN/report.html` and show the start and end times and the "What needs you" section. The report's headline says "16 distinct defects". Do not repeat that phrase, because the findings share one root cause.
+
+> "It ran for six and a quarter hours without crashing. 62 of 76 cases reproduced a failure. They come down to one weakness: a repeated job isn't safe. Eight cases were blocked by a bug in our own lab, and we're fixing it."
+
+Say "we fixed it" only if D-032 is fixed and merged by then.
 
 ### 8. Credits, 2:50 to 2:57
 
