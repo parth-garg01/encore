@@ -32,7 +32,8 @@ const RULES: [string, RegExp][] = [
   ["npm token", /\bnpm_[A-Za-z0-9]{30,}/],
   ["JSON web token", /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/],
   ["authorization header", /\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{16,}/i],
-  ["credentials in a URL", /[a-z][a-z0-9+.-]*:\/\/[^\s/:@"']*:[^\s/@"']+@/i],
+  // The scheme is a lookbehind, so that only "://" starts a match and a long line without one is read once.
+  ["credentials in a URL", /(?<=[a-z][a-z0-9+.-]*):\/\/[^\s/:@"']*:[^\s/@"']+@/i],
   // A literal value with a digit; `token: string` or `const token = next()` in a patch is not a secret.
   ["secret assignment", /(password|passwd|secret|token|api[_-]?key)\w*["']?\s*[:=]\s*["'`]?(?=[^\s"'`,;)]*\d)[A-Za-z0-9_./+=!@#$%^&*-]{8,}/i],
   ["home or temporary path", /(\/Users\/|\/home\/|\/root\/|\/private\/|\/var\/folders\/|[A-Za-z]:\\+Users\\)/],
@@ -40,7 +41,8 @@ const RULES: [string, RegExp][] = [
   // Fields that exist only in checkpoints, provider results and lab databases.
   ["raw provider or checkpoint field", /"(raw|messages|final_text|sessionId|session_id|usage|manifestPath|sourceDir|workerIdentity|workerPid)"\s*:\s*[^n\s]/],
 ];
-const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g;
+/** From the @ on: the rule needs the domain only, and every @ with a name before it is examined. */
+const EMAIL = /(?<=[A-Za-z0-9._%+-])@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g;
 /** Reserved for tests (RFC 6761). A patch is published byte for byte, so its synthetic addresses may stay. */
 const SYNTHETIC_EMAIL = /@example\.test$/;
 

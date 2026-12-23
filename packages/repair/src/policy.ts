@@ -1,3 +1,5 @@
+import { trimTrailingSlashes } from "@encore/contracts";
+
 export interface DiffFile {
   path: string;
   oldPath: string | null;
@@ -185,10 +187,7 @@ export function parseUnifiedDiff(patch: string): DiffFile[] {
 // ---------------------------------------------------------------------------
 
 function normDir(p: string): string {
-  return p
-    .replace(/\\/g, "/")
-    .replace(/^(\.\/)+/, "")
-    .replace(/\/+$/, "");
+  return trimTrailingSlashes(p.replace(/\\/g, "/").replace(/^(\.\/)+/, ""));
 }
 
 /** True when `rel` equals `entry` or lies under it ("" and "." cover everything). */
@@ -255,7 +254,7 @@ function exceptionSwallowed(file: DetailedFile): string | null {
     for (let i = 0; i < hunk.length; i++) {
       const l = hunk[i];
       if (!l || l.kind !== "+" || isComment(l.text)) continue;
-      if (/\bcatch\b\s*(?:\([^)]*\))?\s*\{\s*\}/.test(l.text)) return "empty catch block";
+      if (/\bcatch\b\s*(?:\([^)]*\)\s*)?\{\s*\}/.test(l.text)) return "empty catch block";
       if (/\bcatch\b[^{]*\{[^}]*\breturn\b[^}]*\}/.test(l.text) && SUCCESS_RETURN.test(l.text)) return "catch block reports success";
       if (/\bcatch\b[^{]*\{\s*$/.test(l.text)) {
         const body: string[] = [];
@@ -298,7 +297,7 @@ function hardcodedSeedOrIds(added: string[]): string | null {
 }
 
 // "key" counts only as a standalone word or an assignment target (`dedupeKey =`), so an `idempotencyKey` argument does not.
-const KEY_CONTEXT = /\b(?:where|key|map|set|find|get|has|lookup|unique|dedup\w*)\b|\w+Key\s*=/i;
+const KEY_CONTEXT = /\b(?:where|key|map|set|find|get|has|lookup|unique|dedup\w*)\b|\wKey\s*=/i;
 const KEY_TEMPLATE = /\$\{[^}]*customerId[^}]*\}.*\$\{[^}]*amount/i;
 const KEY_TEMPLATE_REV = /\$\{[^}]*amount[^}]*\}.*\$\{[^}]*customerId/i;
 

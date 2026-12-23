@@ -5,15 +5,26 @@
  */
 export function extractJson(text: string): unknown {
   const candidates: string[] = [];
-  for (const m of text.matchAll(/```[A-Za-z]*[ \t]*\r?\n?([\s\S]*?)```/g)) {
-    if (m[1] !== undefined) candidates.push(m[1]);
-  }
+  for (const block of fencedBlocks(text)) candidates.push(block);
   candidates.push(text);
   for (const candidate of candidates) {
     const found = firstObject(candidate);
     if (found !== undefined) return found;
   }
   throw new Error("no JSON object found in model output");
+}
+
+/** Text between pairs of ``` without the language tag. Model output can hold an unclosed fence, so no regex scans for the end. */
+function fencedBlocks(text: string): string[] {
+  const blocks: string[] = [];
+  let open = text.indexOf("```");
+  while (open >= 0) {
+    const close = text.indexOf("```", open + 3);
+    if (close < 0) break;
+    blocks.push(text.slice(open + 3, close).replace(/^[A-Za-z]*[ \t]*\r?\n?/, ""));
+    open = text.indexOf("```", close + 3);
+  }
+  return blocks;
 }
 
 function firstObject(text: string): unknown {

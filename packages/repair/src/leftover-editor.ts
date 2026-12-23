@@ -33,7 +33,7 @@ export class LeftoverEditorError extends Error {
   }
 }
 
-const ROW = /^\s*(\d+)\s+(\d+)\s+(\d+)\s+(\S+)\s+(\w{3}\s+\w{3}\s+\d+\s+[\d:]{8}\s+\d{4})\s+(.*)$/;
+const ROW = /^\s*(\d+)\s+(\d+)\s+(\d+)\s+(\S+)\s+(\w{3}\s+\w{3}\s+\d+\s+[\d:]{8}\s+\d{4})\s([\s\S]*)$/;
 
 /** Every live process. A zombie cannot write any more, so it counts as gone. */
 async function processTable(): Promise<Row[]> {
@@ -51,7 +51,7 @@ async function processTable(): Promise<Row[]> {
       ppid: Number(m[2]),
       pgid: Number(m[3]),
       startedAt: Date.parse(`${m[5] ?? ""} UTC`),
-      command: m[6] ?? "",
+      command: (m[6] ?? "").trimStart(),
     });
   }
   if (!rows.some((r) => r.pid === process.pid)) throw new LeftoverEditorError("the process list is not readable");

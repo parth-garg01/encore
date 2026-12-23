@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { sha256 } from "@encore/contracts";
-import { ExportRefused, checkExport, exportRun } from "../../../../scripts/evidence/export.ts";
+import { ExportRefused, SYNTHETIC_RECIPIENT, checkExport, exportRun } from "../../../../scripts/evidence/export.ts";
 import { loadRun } from "../../../../scripts/evidence/load.ts";
 import { localPrivateTerms, scanFile } from "../../../../scripts/evidence/scan.ts";
 import type { PrivateTerms } from "../../../../scripts/evidence/scan.ts";
@@ -241,5 +241,66 @@ describe("command line", () => {
     editText(join(outDir, "report.html"), (t) => `${t}x`);
     expect(cli(["--check", outDir]).status).toBe(1);
     expect(cli(["--kind", "other"]).status).toBe(2);
+  });
+});
+
+describe("the scanner patterns", () => {
+  // The patterns before they were made linear. The scanner may find more than these, never less.
+  const OLD_URL = /[a-z][a-z0-9+.-]*:\/\/[^\s/:@"']*:[^\s/@"']+@/i;
+  const OLD_EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g;
+  const OLD_RECIPIENT = /[A-Za-z0-9._-]+@example\.test\b/g;
+  const NONE: PrivateTerms = { identity: [], secrets: [] };
+  const rules = (file: string, text: string): string[] => scanFile(file, Buffer.from(text), NONE).map((h) => h.rule);
+  const oldEmail = (file: string, text: string): boolean =>
+    (text.match(OLD_EMAIL) ?? []).some((e) => !(file.endsWith(".diff") && e.endsWith("@example.test")));
+
+  const texts = [
+    "postgres://postgres:pw@127.0.0.1/x",
+    "9redis://:pw@host",
+    "a+b.c-9://u:p:q@h",
+    "://u:p@h",
+    "9://u:p@h",
+    "https://example.test/a:b@c",
+    "a@example.test-b@evil.com",
+    "a@example.test+x@evil.com",
+    "a@example.test.b@example.test",
+    "a@example.test-b@example.test",
+    "@example.test-b@example.test",
+    "a@example.testing b@example.test",
+    "a@b@c.org",
+    "x%y@sub.domain.co.uk.",
+  ];
+  let seed = 7;
+  const next = (n: number): number => (seed = (seed * 48271) % 2147483647) % n;
+  const parts = ["a", "Z", "9", ".", "-", "+", "%", "_", ":", "/", "://", "@", " ", '"', "example", "@example.test", ".test", ".com", "https", "'"];
+  const some = (max: number): string => Array.from({ length: next(max + 1) }, () => parts[next(parts.length)]).join("");
+  for (let i = 0; i < 10_000; i++) texts.push(some(10), `${some(2)}://${some(2)}:${some(2)}@${some(2)}`);
+
+  it("find every credential and address that the earlier patterns found", () => {
+    const found = { url: 0, email: 0 };
+    for (const text of texts) {
+      expect(rules("report.md", text).includes("credentials in a URL"), text).toBe(OLD_URL.test(text));
+      if (OLD_URL.test(text)) found.url += 1;
+      for (const file of ["report.md", "repairs/c/patch.diff"]) {
+        if (!oldEmail(file, text)) continue;
+        found.email += 1;
+        expect(rules(file, text), `${file}: ${text}`).toContain("email address");
+      }
+      expect(text.replace(SYNTHETIC_RECIPIENT, "[r]"), text).toBe(text.replace(OLD_RECIPIENT, "[r]"));
+    }
+    expect(found.url).toBeGreaterThan(50);
+    expect(found.email).toBeGreaterThan(500);
+  });
+
+  it("do not report an ordinary text", () => {
+    expect(rules("report.md", "see @team, a @ b, npm i pkg@1.2.3 and https://example.test:8080/path")).toEqual([]);
+  });
+
+  it("read a very long line in linear time", () => {
+    const line = "a".repeat(200_000);
+    const started = performance.now();
+    expect(rules("report.md", line)).toEqual([]);
+    expect(line.replace(SYNTHETIC_RECIPIENT, "")).toBe(line);
+    expect(performance.now() - started).toBeLessThan(3000);
   });
 });

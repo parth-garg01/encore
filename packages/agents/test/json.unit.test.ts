@@ -28,4 +28,19 @@ describe("extractJson", () => {
     expect(() => extractJson('{"unterminated": ')).toThrow(/no JSON/);
     expect(() => extractJson("")).toThrow();
   });
+
+  it.each([
+    ["a language tag with Windows line ends", '```json \r\n{"a":1}\r\n```', { a: 1 }],
+    ["the second block when the first has no object", '```\nnone\n```\n```JSON\n{"a":2}```', { a: 2 }],
+    ["an unclosed fence", 'x ```json\n{"a":3}', { a: 3 }],
+    ["four backticks", '````json\n{"a":4}\n````', { a: 4 }],
+  ])("reads %s", (_, text, expected) => {
+    expect(extractJson(text)).toEqual(expected);
+  });
+
+  it("answers in linear time for a long unclosed fence", () => {
+    const started = performance.now();
+    expect(() => extractJson(`\`\`\`${"a".repeat(200_000)}`)).toThrow(/no JSON/);
+    expect(performance.now() - started).toBeLessThan(2000);
+  });
 });
