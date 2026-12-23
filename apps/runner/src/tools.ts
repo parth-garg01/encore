@@ -551,21 +551,22 @@ export function createTools(c: Coordinator): ToolMap {
     c.noteDecision("maintainer", decidedBy, fallbackReason);
     const op = repairOp(cand, attempt);
     const first = !c.store.journal.get(journalKey(c.store, op));
+    // Attempt 2 starts in editing. A repair that was already requested keeps its result.
+    if (first && decision.strategy === "needs-human" && (cand.state === "proposed" || cand.state === "editing")) {
+      c.store.candidates.transition(cand.candidateId, "needs_human", `maintainer chose needs-human: ${decision.rationale}`, attempt);
+      setFindingStatus(finding.findingId, "needs-human");
+      c.emit({
+        actor: "maintainer",
+        action: "repair.proposed",
+        status: "blocked",
+        findingId: finding.findingId,
+        candidateId: cand.candidateId,
+        correlationId: cand.candidateId,
+        detail: { strategy: decision.strategy, decidedBy, fallbackReason, attempt },
+      });
+      return "needs-human";
+    }
     if (cand.state === "proposed") {
-      if (decision.strategy === "needs-human") {
-        c.store.candidates.transition(cand.candidateId, "needs_human", `maintainer chose needs-human: ${decision.rationale}`, attempt);
-        setFindingStatus(finding.findingId, "needs-human");
-        c.emit({
-          actor: "maintainer",
-          action: "repair.proposed",
-          status: "blocked",
-          findingId: finding.findingId,
-          candidateId: cand.candidateId,
-          correlationId: cand.candidateId,
-          detail: { strategy: decision.strategy, decidedBy, fallbackReason, attempt },
-        });
-        return "needs-human";
-      }
       c.store.candidates.transition(cand.candidateId, "editing", `repair requested: ${decision.strategy}`, attempt);
       setFindingStatus(finding.findingId, "repair-proposed");
     } else if (cand.state !== "editing") {
