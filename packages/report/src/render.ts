@@ -1,4 +1,4 @@
-import { HOOK_DESCRIPTIONS, finalVerification } from "@encore/contracts";
+import { HOOK_DESCRIPTIONS, compareCodeUnits, finalVerification } from "@encore/contracts";
 import type { Candidate, Finding, GateEvidence, ReportRecord } from "@encore/contracts";
 import { isVerified, noFindingsText } from "./build.ts";
 
@@ -235,7 +235,7 @@ function buildDoc(report: ReportRecord): Doc {
   ];
 
   const sonar = report.qualityEvidence.flatMap((g) => (g.url !== null ? [g.url] : []));
-  const uniqueSonar = [...new Set(sonar)].sort();
+  const uniqueSonar = [...new Set(sonar)].sort(compareCodeUnits);
   const linkItems: Inline[][] = [
     ["Night Shift event: ", { link: LINKS.event, text: LINKS.event }],
     ["Tirion: ", { link: LINKS.tirion, text: LINKS.tirion }],

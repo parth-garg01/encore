@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
-import { Candidate, nowIso, parseRecord } from "@encore/contracts";
+import { Candidate, nowIso, parseRecord, trimTrailingSlashes } from "@encore/contracts";
 import type {
   Capability,
   GateEvidence,
@@ -262,7 +262,7 @@ export function pathPolicyViolations(
   protectedPaths: readonly string[],
 ): string[] {
   const within = (file: string, paths: readonly string[]): boolean => paths.some((p) => file === p || file.startsWith(`${p}/`));
-  const base = prefix === null || prefix === "" ? null : `${prefix.replace(/\/+$/, "")}/`;
+  const base = prefix === null || prefix === "" ? null : `${trimTrailingSlashes(prefix)}/`;
   const out: string[] = [];
   for (const file of changedFiles) {
     if (base !== null && !file.startsWith(base)) {

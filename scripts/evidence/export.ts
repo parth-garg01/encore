@@ -46,10 +46,13 @@ const ROW_FIELDS = {
 
 const LOCAL_PATH = /(file:\/\/)?(\/Users|\/home|\/root|\/private|\/var\/folders)\/[^\s"'`<>(),;:]*/g;
 
+/** Starts only at the first character of an address, or directly after another one, so that a long text is read once. */
+export const SYNTHETIC_RECIPIENT = /(?:(?<![A-Za-z0-9._-])|(?<=@example\.test))[A-Za-z0-9._-]+@example\.test\b/g;
+
 /** Local paths and synthetic recipients are replaced. Credentials and other emails are not: they must stop the export. */
 function scrub<T>(value: T): T {
   if (typeof value === "string")
-    return value.replace(LOCAL_PATH, "[local-path]").replace(/[A-Za-z0-9._-]+@example\.test\b/g, "[synthetic-recipient]") as T;
+    return value.replace(LOCAL_PATH, "[local-path]").replace(SYNTHETIC_RECIPIENT, "[synthetic-recipient]") as T;
   if (Array.isArray(value)) return value.map((v) => scrub(v as unknown)) as T;
   if (isObject(value)) return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, scrub(v)])) as T;
   return value;

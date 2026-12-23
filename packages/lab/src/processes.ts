@@ -4,7 +4,7 @@ import { createWriteStream, mkdirSync, writeFileSync } from "node:fs";
 import { readdir, readFile, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { promisify } from "node:util";
-import { redact } from "@encore/contracts";
+import { compareCodeUnits, redact } from "@encore/contracts";
 
 const execFileAsync = promisify(execFile);
 
@@ -293,7 +293,7 @@ export async function reapRegistered(registryDir: string, filter: { runId?: stri
     return [];
   }
   const killed: string[] = [];
-  for (const name of names.filter((n) => n.endsWith(".json")).sort()) {
+  for (const name of names.filter((n) => n.endsWith(".json")).sort(compareCodeUnits)) {
     const file = join(registryDir, name);
     let text: string;
     try {

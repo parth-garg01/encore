@@ -5,6 +5,7 @@ export * from "./handoffs.ts";
 export * from "./manifest.ts";
 export * from "./sanitize.ts";
 export * from "./ids.ts";
+export * from "./text.ts";
 export type * from "./adapter.ts";
 
 import type { z } from "zod";

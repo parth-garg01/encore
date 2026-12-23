@@ -7,6 +7,7 @@ import {
   Candidate,
   CaseRecord,
   canonicalJson,
+  compareCodeUnits,
   EventRecord,
   finalVerification,
   findingFingerprint,
@@ -17,8 +18,10 @@ import {
   plainText,
   redact,
   ScoutDecision,
+  sha256,
   MaintainerDecision,
   TransitionError,
+  trimTrailingSlashes,
 } from "../src/index.ts";
 
 const fixtures = (name: string) => JSON.parse(readFileSync(new URL(`../fixtures/${name}`, import.meta.url), "utf8"));
@@ -168,5 +171,39 @@ describe("finalVerification (D-024)", () => {
     expect(verdicts(2, [entry("fail"), entry("pass")])).toEqual(["pass"]);
     expect(verdicts(2, [entry("pass")])).toEqual([]);
     expect(verdicts(1, [])).toEqual([]);
+  });
+});
+
+describe("compareCodeUnits and trimTrailingSlashes", () => {
+  const words = ["b", "B", "a", "A", "_", "é", "z", "10", "9", "", "\u{1F600}", "\uFFFD", "a-b", "a_b", "aB", "ab"];
+  it("orders exactly like sort() without a comparator, also where a locale would not", () => {
+    const plain = [...words].sort();
+    expect([...words].reverse().sort(compareCodeUnits)).toEqual(plain);
+    expect([...words].sort((a, b) => a.localeCompare(b, "en"))).not.toEqual(plain);
+  });
+  it("keeps digests, journal keys and fingerprints that are already stored", () => {
+    expect(sha256(canonicalJson({ b: 1, B: 2, a: { _: 1, Z: 2, é: 3 }, 10: 0, 9: 0 }))).toBe(
+      "sha256:f218a94f4222d57f9d8fbaea528cb6c83a042e105ca1fe46c1166cf4a910885f",
+    );
+    expect(operationKey({ runId: "run_0001", scenario: "case_0001", sourceSha: "a", phase: "exercise", operation: "x", attempt: 1 })).toBe(
+      "op_0798efc7890fb14d04cdf80b6094bc32",
+    );
+    expect(
+      findingFingerprint({
+        target: "checkout",
+        hook: "H1",
+        invariants: ["one-order", "One-charge", "no_orphan"],
+        deliveryPattern: "single",
+      }),
+    ).toBe("checkout:h1:one-charge_no_orphan_one-order:single");
+  });
+  it.each([
+    ["/a/b///", "/a/b"],
+    ["a", "a"],
+    ["///", ""],
+    ["", ""],
+    ["a//b", "a//b"],
+  ])("trims %j to %j", (text, expected) => {
+    expect(trimTrailingSlashes(text)).toBe(expected);
   });
 });

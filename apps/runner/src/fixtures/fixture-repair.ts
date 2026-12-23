@@ -23,7 +23,7 @@ export function createFixtureRepair(opts: FixtureRepairOptions = {}): (req: Repa
     appendFileSync(join(req.sandboxRoot, "calls.jsonl"), `${JSON.stringify({ attempt: req.attempt, pid: process.pid })}\n`);
     rmSync(join(worktree, "DEFECTIVE"), { force: true });
     if (opts.failFirstAttempt === true && req.attempt === 1) writeFileSync(join(worktree, "DEFECTIVE"), "fixture: defective candidate\n");
-    const sha = createHash("sha1").update(`fixture:${req.candidateId}:${req.attempt}`).digest("hex");
+    const sha = createHash("sha256").update(`fixture:${req.candidateId}:${req.attempt}`).digest("hex").slice(0, 40);
     const patch = `FIXTURE patch for ${req.candidateId} attempt ${req.attempt}\n`;
     writeFileAtomic(join(req.sandboxRoot, "patch.diff"), patch);
     const at = nowIso();

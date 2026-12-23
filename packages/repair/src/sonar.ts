@@ -1,4 +1,4 @@
-import { GateEvidence, nowIso, plainText, Sha } from "@encore/contracts";
+import { GateEvidence, nowIso, plainText, Sha, trimTrailingSlashes } from "@encore/contracts";
 import { createMemoryPendingStore } from "./pending-store.ts";
 import type { PendingStore } from "./pending-store.ts";
 
@@ -80,7 +80,7 @@ interface Analysis {
 }
 
 export function createSonarClient(cfg: SonarConfig): SonarClient {
-  const host = (cfg.hostUrl?.trim() || DEFAULT_HOST).replace(/\/+$/, "");
+  const host = trimTrailingSlashes(cfg.hostUrl?.trim() || DEFAULT_HOST);
   const token = cfg.token?.trim() ?? "";
   const organization = cfg.organization?.trim() ?? "";
   const projectKey = cfg.projectKey?.trim() ?? "";

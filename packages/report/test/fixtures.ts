@@ -162,7 +162,7 @@ function base(over: Partial<RunSnapshot>): RunSnapshot {
     capabilities: [],
     checkpoints: [],
     counters: { modelCalls: 0, resumes: 0, reusedOperations: 0 },
-    runDir: "/tmp/encore-run",
+    runDir: "/runs/encore-run",
     ...over,
   };
 }

@@ -17,7 +17,7 @@ function BeforeAfter({ observations }: { observations: Observation[] }) {
   const baseline = latest(observations, (o) => o.revision === "baseline" && o.kind !== "control");
   const candidate = latest(observations, (o) => o.revision === "candidate" && o.kind !== "control");
   const shown = [baseline, candidate].filter((o): o is Observation => o !== undefined);
-  const orderIds = [...new Set(shown.flatMap((o) => o.counts.map((c) => c.orderId)))].sort();
+  const orderIds = [...new Set(shown.flatMap((o) => o.counts.map((c) => c.orderId)))].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
   return (
     <section aria-labelledby="ba-heading">
       <h2 id="ba-heading">Before and after</h2>

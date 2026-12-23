@@ -7,6 +7,7 @@ import {
   GateEvidence,
   SCHEMA_VERSION,
   TERMINAL_CASE_STATES,
+  compareCodeUnits,
   finalReplayPassed,
   findingFingerprint,
   newId,
@@ -41,7 +42,7 @@ function argNum(a: JsonObject, name: string): number {
 const clip = (text: string, max: number): string => (text.length <= max ? text : `${text.slice(0, Math.max(0, max - 1))}…`);
 
 function violatedOf(o: Observation): Invariant[] {
-  return [...new Set(o.invariants.filter((i) => !i.ok).map((i) => i.invariant))].sort();
+  return [...new Set(o.invariants.filter((i) => !i.ok).map((i) => i.invariant))].sort(compareCodeUnits);
 }
 
 function orderCountOf(c: CaseRecord): number {

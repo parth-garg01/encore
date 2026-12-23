@@ -274,3 +274,29 @@ describe("validateDiff", () => {
     });
   });
 });
+
+describe("patterns of the diff policy", () => {
+  it.each(["} catch {}", "} catch   {  }", "} catch (e) {}", "} catch(e){ }", "p.catch (e)   { }"])(
+    "an empty catch is found: %s",
+    (line) => {
+      expect(worker([line])).toContain("exception-swallowed");
+    },
+  );
+  it.each(["dedupKey = customerId + amount;", "const orderKey   = [customerId, amount];", "seen.has(customerId + amount)"])(
+    "a key from customer and amount is found: %s",
+    (line) => {
+      expect(worker([line])).toContain("dedupe-by-customer-amount");
+    },
+  );
+  it.each(["charge({ idempotencyKey, customerId, amount })", "} catch (e) { throw e; }"])(
+    "an ordinary line is not reported: %s",
+    (line) => {
+      const found = worker([line]);
+      expect(found).not.toContain("dedupe-by-customer-amount");
+      expect(found).not.toContain("exception-swallowed");
+    },
+  );
+  it("ignores slashes at the end of an editable path", () => {
+    expect(codes(GOOD_FIX + REG_TEST, { editablePaths: ["./src///", "test/regression/"] })).toEqual([]);
+  });
+});

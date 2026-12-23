@@ -378,6 +378,12 @@ describe("tampered evidence", () => {
       /charge ch_\d+ appears in/,
     ],
     ["a changed artifact", (d) => editText(join(caseDir(d), "exec/exercise-1/rows.json"), (t) => t.replace("50000", "50001")), "hashes", /rows.json has changed/],
+    [
+      "a stored row ID that only looks right as text",
+      (d) => editText(join(caseDir(d), "exec/exercise-1/rows.json"), (t) => t.replace(/"id": ("ch_[^"]*")/, '"id": [$1]')),
+      "hashes",
+      /charges do not match the stored rows/,
+    ],
     ["a deleted artifact", (d) => unlinkSync(join(caseDir(d), "logs/exercise-1-worker-1.log")), "hashes", /is missing or outside/],
     [
       "a changed observation file",
