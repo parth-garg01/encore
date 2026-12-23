@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { config } from "./config.ts";
 
 export interface ChargeInput {
@@ -13,11 +14,15 @@ export interface ChargeResult {
   status: "succeeded" | "declined";
 }
 
+/** Stable per order, so every retry or duplicate delivery of the same order replays the original charge. */
+export function chargeIdempotencyKey(orderId: string): string {
+  return `charge:${createHash("sha256").update(orderId).digest("hex")}`;
+}
+
 export async function chargeCard(input: ChargeInput): Promise<ChargeResult> {
-  // No Idempotency-Key header: a retried job charges the card again.
   const res = await fetch(`${config().providerUrl}/v1/charges`, {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", "idempotency-key": chargeIdempotencyKey(input.orderId) },
     body: JSON.stringify({
       orderId: input.orderId,
       customerId: input.customerId,
