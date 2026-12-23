@@ -26,7 +26,13 @@ The installer was also easy to trust. It works at user level, needs no admin rig
 
 **Permission stops late in a task.** Several sessions wrote all their files, then ended as `permission_fail` because of a check at the end, such as a compound shell command or a background server. In unattended use, that turns nearly finished work into a failure. In one repair test, the patch was correct but Tirion then tried a shell command to prove the original failure, so we had to reject the result. It happened again in our main run: the third repair stopped after 23 seconds. We changed our prompt to say that our controller runs the tests. That helped but did not remove the problem in that run. It did not happen in the six-hour run.
 
-**One unexplained timeout.** After the six-hour run, our sponsor check asked Tirion for one small edit, and it reached our 600-second limit without finishing. The same test passed in 21 seconds when we repeated it alone. We do not know the cause.
+**Hanging without a message.** After the six-hour run, three Tirion sessions hung while opening a file and never got further. Their worktrees were under `~/Documents`. On that Mac, opening the folder blocked for programs started from our terminal, and a plain directory read blocked in the same way. Tirion reads parent folders when it starts, so it got stuck there. We think an unanswered macOS privacy prompt was the reason, but we have not proved it.
+
+The block is not Tirion's fault. What would help is a message that names the path when a file open hangs, or a shorter limit for startup than for the whole task.
+
+An earlier timeout may have the same cause. Our sponsor check asked for one small edit and reached our 600-second limit, and the same test passed in 21 seconds when repeated alone. That session ran in a temporary folder and stopped at a later startup step, so the link is only probable.
+
+**Tirion outlives the program that started it.** We start Tirion as a separate process group, so it kept running when we killed Encore. That was our bug to fix, and we did. An option to exit when the parent process dies would still help anyone who runs Tirion from another program.
 
 **`.env.example` treated as a secret.** Two sessions stopped when they tried to read it. The file holds only placeholders. Being careful here is reasonable, but it surprised us twice.
 
@@ -56,7 +62,7 @@ We used Omega 1.9.0 to run three roles, Scout, Examiner and Maintainer, as check
 
 Checkpoint and resume held up under a hard kill. Before building on it, we killed a small workflow with SIGKILL during a tool step and resumed it in a new process. The finished model step was not called again, and the run succeeded.
 
-The same thing works in the product. In our recovery test, Scout is not asked again for a plan it already made. We killed Encore at four points on the real lab, and the resumed runs passed all 9 checks. One drill had to be repeated because we committed during it and Encore refused the changed source. Those drills used our fixed-rule `policy` model, so they test recovery rather than model quality.
+The same thing works in the product. In our recovery test, Scout is not asked again for a plan it already made. We killed Encore at four points on the real lab, and the resumed runs passed all the checks we had at the time. Those checks missed a Tirion process left running, which was our bug and not Omega's. One drill had to be repeated because we committed during it and Encore refused the changed source. Those drills used our fixed-rule `policy` model, so they test recovery rather than model quality.
 
 The `workflow.checkpointed` event let us store checkpoints in our own format. `ModelProvider` let us add three things around model calls without changing Omega: a budget, a time limit and strict output checks.
 
