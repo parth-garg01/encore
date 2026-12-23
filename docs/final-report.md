@@ -1,6 +1,6 @@
 # Engineering report
 
-**Interim report, updated on 23 December 2026 for commit `8adfbcd`.** Items marked `PENDING` need real results before this is final. Items marked `TO CONFIRM` depend on `release/commands`, which reached `main` in `811eaac` after this text was checked.
+**Interim report, updated on 23 December 2026.** The six-hour run used commit `8adfbcd`. The defects, commands and later tests are described as of `ff457a6`. Items marked `PENDING` or `TO CONFIRM` need real results before this is final.
 
 ## Where things stand
 
@@ -31,7 +31,11 @@
 
 **The 62 reproduced cases are not 62 bugs, and the 16 findings are not 16 separate bugs either.** Encore opens a finding for each combination of hook, delivery pattern and broken rules. All 16 come from the same weakness in the example app, which has nothing to stop a repeated job from charging, saving or sending a receipt again. The report's own headline says "16 distinct defects", which overstates it.
 
-The eight blocked cases are a lab bug, D-032. Each combined a concurrent duplicate delivery with two worker stops. A worker the lab had already stopped triggered a second barrier hold, and the lab blocked the case instead of guessing. The cases were split evenly between H0, H2, H3 and H4. A fix is in progress on `fix/lab-stale-hold` and was not part of this run.
+The eight blocked cases are a lab bug, D-032. Each combined a concurrent duplicate delivery with two worker stops. A worker the lab had already stopped triggered a second barrier hold, and the lab blocked the case instead of guessing. The cases were split evenly between H0, H2, H3 and H4.
+
+The bug also affected all six interrupted executions of two H1 cases, `case_20261222T193359Z_d858e9` and `case_20261222T212353Z_c74c38`. Their second worker stop was counted at H1 but happened before the replacement reached the hook. The `fail` verdicts are real, and no candidate replay was affected. So 6 of the 323 worker stops were not at the point the record gives, and the run has no result for this combination as planned at any hook.
+
+D-032 was fixed after the run, in `ce14377`. On the real lab the combination failed 5 of 5 executions before the fix and passed 35 of 35 after it, across H0 to H4. That does not change the results above.
 
 In the two inconclusive cases, both concurrent duplicates at H4, all attempts failed but did not break the same set of rules. The four passes are H0 with a single delivery, where nothing has happened yet when the worker stops.
 
@@ -97,6 +101,16 @@ The lead recorded these on `8adfbcd`, the commit of the six-hour run:
 
 CI runs the checks, the unit, integration and recovery tests with coverage, the build and the browser tests. It does not run the smoke tests. The lead's last separate recovery run was on `f29232b`, with 23 of 23 passed.
 
+After the run, with the D-032 fix, integration passed 42 of 42 on the real lab.
+
+`npm run test:sponsors` on `811eaac` gave a mixed result. Omega passed with two calls to Haiku 4.5. SonarQube was blocked because it is not configured. Tirion failed by reaching its 600-second limit. The same Tirion test passed in 21 seconds when repeated alone, and the cause of the timeout is not known.
+
+The candidate replay commands were run by hand on a copy of the six-hour run, for `case_20261222T183353Z_2573a7`. `encore replay --revision candidate` passed all 13 checks. The lab command exited 1 on the original code, with 2 charges for order A, and 0 on the patch, with 1. `encore replay --revision baseline` was refused, as designed, because the checkout was no longer at `8adfbcd`.
+
+The full `--build-redis` build has not been run since D-026 changed it.
+
+`TO CONFIRM: result of npm run verify on the current code.`
+
 The [acceptance matrix](acceptance.md) maps T01 to T26 to these tests.
 
 `PENDING: full results on the final commit, clean-clone result, and SonarQube analysis of the final main.`
@@ -161,6 +175,15 @@ The [acceptance matrix](acceptance.md) maps T01 to T26 to these tests.
 - Acceptance tests: `9bc648c`, `866ebda`, `e0fca76`, `e4bce42`
 - Run summary in the manifest: `ecfd9ca`
 
+**After the six-hour run**
+
+- `verify` and `test:sponsors`: `d984603`, `609851e`
+- Service checks in `doctor` and the adapter guide: `f5cf3bd`
+- Dashboard tests and blocked reasons: `1486b1c`, `6d77f79`
+- Stale barrier holds in the lab: `ce14377`
+- No repair after `needs-human`: `6a494df`
+- Steadier health check in the overnight test: `ff457a6`
+
 ## Handoffs
 
 **[Agent A, runtime](handoffs/A.md).** Built the state store, Omega roles, coordinator, API, CLI and recovery drill. It fixed a loop that hung idle lanes and a gate record parsing error. Its tests used fixtures only, and the lead connected and tested the real packages later.
@@ -173,17 +196,14 @@ All three started at 18:10 IST on 21 December and were paused twice by the share
 
 ## Defects
 
-The [defect register](defects.md) lists 31 defects on `8adfbcd`: five P0, fourteen P1, eight P2 and four P3. All the P0 and P1 defects are fixed.
+The [defect register](defects.md) lists 34 defects: five P0, fifteen P1, nine P2 and five P3. All the P0 and P1 defects are fixed.
 
-The most serious ones were found before the six-hour run. D-011 ended long runs part way through. D-012 and D-013 let code past the patch policy. D-017 could have accepted a patch that drops a real second order.
+The most serious ones were found before the six-hour run. D-011 ended long runs part way through. D-012 and D-013 let code past the patch policy. D-017 could have accepted a patch that drops a real second order. D-032 (P1) was found in the run and fixed after it.
 
-Three in the register are open:
+Two are open:
 
 - D-018 (P2): a pending quality gate is not checked again on resume.
-- D-019 (P2): Tirion is still called after a repair goes to a person on the second attempt.
-- D-026 (P3): `doctor` and the Redis build do not agree with the lab about where Redis is. `TO CONFIRM: fixed in 811eaac.`
-
-D-032, the lab bug that blocked eight cases, is also open and still has to be added to the register. No severity is recorded here.
+- D-034 (P2): a correct patch that charges only once reaches H1 only once. An H1 case with two interruptions then ends inconclusive, and the patch goes to a person. This is safe but too strict.
 
 Smaller issues that are not in the register:
 
@@ -205,11 +225,9 @@ Owner:
 
 Engineering:
 
-1. Finish the D-032 fix and run the blocked combination again.
-2. Decide on D-018, D-019 and the smaller issues above.
-3. `TO CONFIRM:` run `npm run verify` and `npm run test:sponsors` on the final commit and record the results.
-4. Run `encore replay --revision candidate` by hand on the real lab, on a copy of a run.
-5. Repeat the recovery drills on the current code.
-6. Decide how a local candidate commit gets a SonarQube analysis.
-7. Test a clean clone from the README.
-8. Get a SonarQube result for the final `main`, then replace every `PENDING` marker.
+1. Record the results of `npm run verify` and the new real-lab recovery drill.
+2. Decide on D-018, D-034 and the smaller issues above.
+3. Run the full `--build-redis` build once.
+4. Decide how a local candidate commit gets a SonarQube analysis.
+5. Test a clean clone from the README.
+6. Get a SonarQube result for the final `main`, then replace every `PENDING` marker.
