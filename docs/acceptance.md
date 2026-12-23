@@ -51,7 +51,7 @@ These are still open:
 
 - D-018: a pending quality gate is checked once and not again on resume (T18).
 - D-019: Tirion is still called after a repair goes to a person on attempt 2 (T16).
-- D-026: `doctor` and the Redis build do not agree with the lab about where Redis is. A fix is on `release/commands`, not merged. `TO CONFIRM`.
+- D-026: `doctor` and the Redis build do not agree with the lab about where Redis is. `811eaac` on `main` has a fix. `TO CONFIRM` and close it in the register.
 - D-032: a worker that the lab has already stopped can still trigger a second barrier hold, and the lab then blocks the case. It blocked 8 of 76 cases in the six-hour run, all with concurrent duplicate delivery and two stops. This is an honest "blocked" rather than a false result, but it leaves that combination untested at H0, H2, H3 and H4 (T05, T09). A fix is in progress on `fix/lab-stale-hold`. It is not in the register on this branch yet.
 
 ## Real-lab tests still needed
