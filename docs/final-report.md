@@ -1,21 +1,45 @@
 # Engineering report
 
-**Interim report, written on 22 December 2026 against commit `138c7f6`.** The items marked `PENDING` must be filled in from real results before this is final.
+**Interim report, updated on 23 December 2026 for commit `8adfbcd`.** Items marked `PENDING` need real results before this is final. Items marked `TO CONFIRM` depend on `release/commands`, which reached `main` in `811eaac` after this text was checked.
 
 ## Where things stand
 
-- **Local build: complete.** The lab, runner, Omega roles, repair worker, report and dashboard are integrated, and CI passed on `8dc93e7`.
-- **Repair: replay passed, quality check pending.** Two Tirion patches passed their regression tests and independent replay. Neither is ready for review, because no quality gate has run.
-- **Omega and Tirion integration: complete.** Both have been used in real runs.
+- **Local build: complete.** The lab, runner, Omega roles, repair worker, report and dashboard are integrated, and CI passed on `8adfbcd`.
+- **Six-hour qualifying run: complete.** It passed `verify:evidence --expect overnight`. The evidence is local, not published yet.
+- **Repair: replay passed, quality check pending.** All 16 Tirion patches from the six-hour run passed their regression tests and independent replay. None is ready for review, because no quality gate has run.
+- **Omega and Tirion integration: complete.** Both were used throughout the six-hour run.
 - **SonarQube Cloud: blocked.** There is no token or project. The gate is unverified.
-- **Six-hour qualifying run: pending.**
 - **Event submission: pending.** Nothing has been submitted.
 
 ## Runs
 
-### Real model, real lab and real Tirion
+### Six-hour run
 
-These are smoke runs of a few minutes, marked qualifying by Encore. None of them is the six-hour run.
+- Run ID: `run_20261222T173353Z_8d1471`
+- Source commit: `8adfbcd0a8e6fadb2a4050b189bc4bbfd0568d58`
+- Start: 17:33:53 UTC, 23:03:53 IST, on 22 December 2026
+- End: 23:48:53 UTC on 22 December, 05:18:53 IST on 23 December
+- Duration: 6.25 hours. The longest gap in agent work was 9.8 minutes, against a limit of 15.
+- Model: `claude-code:claude-sonnet-5-5`. All 156 decisions came from the model: 76 by Scout, 64 by Examiner and 16 by Maintainer. None fell back to rules. The limit was 300.
+- Cases: 76 planned and 76 finished. 62 reproduced, 4 passed, 2 were inconclusive and 8 were blocked.
+- Lab executions: 404, with 280 on the original code and 124 on patches
+- Interruptions the lab caused: 323 worker stops
+- Interruptions to Encore: no crash and no resume
+- Findings: 16
+- Repairs: 16 attempts, one for each finding, all at `quality_pending`. None is `ready_for_review`.
+- Evidence: 1,015 files in `evidence/overnight`, local, not published yet. The digest of its `SHA256SUMS` file is `sha256:c7c6b8db5301554f5ad3e5cd8769b930ee13c06527f5c63d8dd5615eb1f94f8c`.
+
+**The 62 reproduced cases are not 62 bugs, and the 16 findings are not 16 separate bugs either.** Encore opens a finding for each combination of hook, delivery pattern and broken rules. All 16 come from the same weakness in the example app, which has nothing to stop a repeated job from charging, saving or sending a receipt again. The report's own headline says "16 distinct defects", which overstates it.
+
+The eight blocked cases are a lab bug, D-032. Each combined a concurrent duplicate delivery with two worker stops. A worker the lab had already stopped triggered a second barrier hold, and the lab blocked the case instead of guessing. The cases were split evenly between H0, H2, H3 and H4. A fix is in progress on `fix/lab-stale-hold` and was not part of this run.
+
+In the two inconclusive cases, both concurrent duplicates at H4, all attempts failed but did not break the same set of rules. The four passes are H0 with a single delivery, where nothing has happened yet when the worker stops.
+
+Each patch had a regression test that failed on the original code and passed on the patch. Each was then replayed on its own case, on new orders and on up to two earlier problem cases, with a control for each. That makes 62 replays and 62 controls, and all passed. Each included two separate orders from one customer for the same amount.
+
+### Earlier runs with the real model, real lab and real Tirion
+
+These are smoke runs of a few minutes, marked qualifying by Encore.
 
 `run_20261222T062136Z_ebf308`, commit `f268fa0`. One of three cases reproduced and two were wrongly blocked. The run exposed D-005 and D-006.
 
@@ -27,11 +51,20 @@ These are smoke runs of a few minutes, marked qualifying by Encore. None of them
 - `cand_20261222T101432Z_bbed49`: 5 files, 70 lines, session `sess_96bf171ca3a37d4b`. Same results and state.
 - `cand_20261222T101401Z_5f5748`: session `sess_38de1e72246594ff` asked for a permission and was stopped after 23 seconds. State: `needs_human`.
 
-The report for this run says zero verified repairs, because it counts only those with a passed gate.
+`run_20261222T151719Z_d073c7`, commit `17fde0a`, 5 minutes 21 seconds. All three cases reproduced, all three patches passed every replay and control, and `verify:evidence` passed. This was the last real check before the six-hour run.
+
+Every report says zero verified repairs, because it counts only those with a passed gate.
+
+### Rehearsals
+
+Both used the real lab and the `policy` model for 15 minutes. **They are non-qualifying.**
+
+- `run_20261222T101632Z_4dfa6f`, commit `138c7f6`: the controller exited with code 13 part way through. This exposed D-011, which would have ended a six-hour run too.
+- `run_20261222T153343Z_48bf33`, commit `8adfbcd`: finished by itself and passed every evidence check except `overnight`, as expected for a short policy run.
 
 ### Recovery drills
 
-All of these used the real lab and the `policy` model. **They are non-qualifying.**
+All of these used the real lab and the `policy` model. **They are non-qualifying.** They ran on `6517d77` and `8dc93e7`, before the D-014, D-015 and D-021 fixes changed the resume code. The six-hour run had no crash, so it adds nothing here.
 
 - `case-active`, `run_20261222T094858Z_e6b322`: 9 of 9 checks. Two operations in flight were recovered.
 - `checkpoint`, `run_20261222T095327Z_c3e6df`: 9 of 9.
@@ -41,46 +74,30 @@ All of these used the real lab and the `policy` model. **They are non-qualifying
 
 The `pr-create` point runs only against the fixture lab.
 
-### Six-hour run
-
-`PENDING`
-
-- Run ID:
-- Source commit:
-- Start and end, UTC and IST:
-- Active duration:
-- Model, and how many decisions fell back to rules:
-- Cases planned, finished, reproduced, passed, inconclusive and blocked:
-- Distinct findings:
-- Repairs by final state:
-- Interruptions or manual actions:
-- Evidence link and digests:
-
 ## Reviewable patch
 
-The suggested patch for review is `cand_20261222T101432Z_bbed49`, commit `85eba371c12462ed621e6de8206c6afe37bcc306`, on the local branch `encore/repair/fnd_20261222T101307Z_f3ee64/a1`. Its digest is `sha256:0c717e051864d0650e1eb68655a18dd199b7e2cb0a1cd47829f1703a8da06ad4`.
+The suggested patch for review is `cand_20261222T183410Z_8fadef` from the six-hour run, commit `dc79af6a38de63632686c4316b1ecb0a1ac87ab3`, on the local branch `encore/repair/fnd_20261222T183410Z_b6b747/a1`. Its digest is `sha256:bd195660f125a42ad9c9bba21313fb58ca3df74c2ae087bc8eb1d0d53d3796ea`. It changes 4 files and 80 lines, and Tirion wrote it in session `sess_b0e9f4f72573dfe7`.
 
-It gives each charge and receipt an idempotency key based on the order ID, and takes a lock before checking for and inserting the order. The regression test is `examples/checkout/test/regression/interrupted-checkout.test.ts`.
+It fixes `case_20261222T183353Z_2573a7`, where a worker stopped at H2 charged order A twice in all three attempts. It gives each charge and receipt an idempotency key based on the order ID, and takes a lock before checking for and inserting the order. The regression test, `examples/checkout/test/regression/retry-idempotency.test.ts`, covers H1 to H4 with two orders of equal value.
 
-One point for the reviewer: the patch adds no unique constraint on `orders.order_id`. The lock protects only code that goes through `insertOrder`.
+One point for the reviewer: the patch adds no unique constraint on `orders.order_id`, because the diff policy protects migrations. The lock protects only code that goes through `insertOrder`.
 
 `PENDING: a link a signed-out reviewer can open.` The branch and patch exist only locally.
 
 ## Test results
 
-After the third integration, `e301098`, the lead recorded:
+The lead recorded these on `8adfbcd`, the commit of the six-hour run:
 
-- `npm run check`: passed
-- Unit: 416 passed, 1 skipped
-- Smoke: 2 of 2
-- Integration: 36 of 36, with real Postgres 17 and Redis 8.12.2
-- Recovery: 22 of 22
+- Unit: 641 passed, 1 skipped
+- Smoke, real lab: 2 passed, 1 skipped
+- Integration, real Postgres and Redis: 37 of 37
 - Browser: 26 of 26, against the dashboard's fixture server
 - Dashboard build: passed
+- CI run `51097192355`: passed, with the SonarQube step skipped
 
-After the D-005 and D-006 fixes, lab integration passed 37 of 37. After the D-007 fix, the runner unit tests passed 52 of 52.
+CI runs the checks, the unit, integration and recovery tests with coverage, the build and the browser tests. It does not run the smoke tests. The lead's last separate recovery run was on `f29232b`, with 23 of 23 passed.
 
-CI run `51028703537` on `8dc93e7` passed. CI runs the checks, the unit, integration and recovery tests with coverage, the build and the browser tests. It does not run the smoke tests. The SonarQube step was skipped.
+The [acceptance matrix](acceptance.md) maps T01 to T26 to these tests.
 
 `PENDING: full results on the final commit, clean-clone result, and SonarQube analysis of the final main.`
 
@@ -129,7 +146,20 @@ CI run `51028703537` on `8dc93e7` passed. CI runs the checks, the unit, integrat
 
 - Example dependencies: `78c5685`
 - Real lab, Tirion and gate lookup connected to the coordinator: `f268fa0`
-- Defect fixes: `4881579`, `a891317`, `4cc3495`, `757619b`, `4be2442`, `8dc93e7`
+- Defect fixes D-001 to D-008: `4881579`, `a891317`, `4cc3495`, `757619b`, `4be2442`, `8dc93e7`
+
+**After the audit**
+
+- Qualifying label, candidate commit in replays, idle crash: `a23c4ea`
+- Repair integrity: `7847b97`, `74b6218`
+- Verdict for an unanswered order: `9e07600`
+- Resume after failures: `4b02a02`, `5663c32`, `014b436`
+- Wider candidate replays: `0500a77`, `17fde0a`
+- Model retries: `824bb08`, `cd59330`
+- Report and dashboard: `080499c`, `45ff4eb`, `f386456`, `787ba3a`
+- Evidence checks and export: `8dbda6b`, `828c648`, `e02f5fb`, `d253be8`
+- Acceptance tests: `9bc648c`, `866ebda`, `e0fca76`, `e4bce42`
+- Run summary in the manifest: `ecfd9ca`
 
 ## Handoffs
 
@@ -143,17 +173,24 @@ All three started at 18:10 IST on 21 December and were paused twice by the share
 
 ## Defects
 
-D-001 to D-008 are recorded as fixed in the [defect register](defects.md): one P0, three P1, three P2 and one P3. The P0 was a test that shut down a shared CI Redis server. It now stops only services it started.
+The [defect register](defects.md) lists 31 defects on `8adfbcd`: five P0, fourteen P1, eight P2 and four P3. All the P0 and P1 defects are fixed.
 
-Reading the code for this documentation turned up more issues. They are not in the register yet, and no severity has been agreed.
+The most serious ones were found before the six-hour run. D-011 ended long runs part way through. D-012 and D-013 let code past the patch policy. D-017 could have accepted a patch that drops a real second order.
 
-1. `encore replay --revision candidate` passes the worktree root to the lab, not `examples/checkout` inside it. The automatic replay adds that path. The CLI test misses this because it uses the fixture lab. This was found by reading the code and has not been reproduced on the real lab.
-2. Nothing loads `.env`, although `.env.example` says to copy it there.
-3. Six settings in `.env.example` have no effect on runs. The README lists them.
-4. `verify`, `verify:evidence` and `test:sponsors` are placeholders that print `BLOCKED` and exit 2.
-5. A run keeps its qualifying label even if later decisions fall back from the model to rules.
-6. `doctor` does not find Redis in the lab's cache. It also suggests a `--model` flag that does not exist, and says `ENCORE_PUBLISH=true` opens draft pull requests, which it does not on a real run.
-7. `bootstrap.ts --build-redis` does not put the binary where the lab looks, so `ENCORE_REDIS_BIN` must be set by hand.
+Three in the register are open:
+
+- D-018 (P2): a pending quality gate is not checked again on resume.
+- D-019 (P2): Tirion is still called after a repair goes to a person on the second attempt.
+- D-026 (P3): `doctor` and the Redis build do not agree with the lab about where Redis is. `TO CONFIRM: fixed in 811eaac.`
+
+D-032, the lab bug that blocked eight cases, is also open and still has to be added to the register. No severity is recorded here.
+
+Smaller issues that are not in the register:
+
+1. The CLI does not load `.env`, although `.env.example` says to copy it there.
+2. Six settings in `.env.example` have no effect on runs. The README lists them.
+3. The example manifest lists `migrations` as editable, but the diff policy always protects it.
+4. The report's headline calls findings "distinct defects", though several can share one cause.
 
 Known limits: some diff checks are pattern-based, results from Tirion vary between runs, and only the included example app has been tested.
 
@@ -162,16 +199,17 @@ Known limits: some diff checks are pattern-based, results from Tirion vary betwe
 Owner:
 
 1. Create the SonarQube Cloud project and token, then add the CI secret and variables.
-2. Approve any push, pull request, publication or submission.
+2. Approve any push, pull request or submission, and the publication of `evidence/overnight`.
 3. Record the video and check every participant's registration.
 4. Review and submit the sponsor feedback.
 
 Engineering:
 
-1. Finish the six-hour run and fill in its section above.
-2. Decide on the seven issues above and fix any P0 or P1.
-3. Implement `verify` and `verify:evidence`, then run them.
-4. Decide how a local candidate commit gets a SonarQube analysis.
-5. Test a clean clone from the README, including the candidate replay command.
-6. Publish a reviewed, sanitized evidence set.
-7. Get a SonarQube result for the final `main`, then replace every `PENDING` marker.
+1. Finish the D-032 fix and run the blocked combination again.
+2. Decide on D-018, D-019 and the smaller issues above.
+3. `TO CONFIRM:` run `npm run verify` and `npm run test:sponsors` on the final commit and record the results.
+4. Run `encore replay --revision candidate` by hand on the real lab, on a copy of a run.
+5. Repeat the recovery drills on the current code.
+6. Decide how a local candidate commit gets a SonarQube analysis.
+7. Test a clean clone from the README.
+8. Get a SonarQube result for the final `main`, then replace every `PENDING` marker.
