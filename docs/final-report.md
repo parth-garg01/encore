@@ -1,6 +1,6 @@
 # Engineering report
 
-**Interim report, updated on 23 December 2026.** The six-hour run used commit `8adfbcd`. The defects, commands and later tests are described as of `ff457a6`. Items marked `PENDING` or `TO CONFIRM` need real results before this is final.
+**Interim report, updated on 23 December 2026.** The six-hour run used commit `8adfbcd`. The defects, commands and later tests are described as of `7017401`. Items marked `PENDING` or `TO CONFIRM` need real results before this is final.
 
 ## Where things stand
 
@@ -68,7 +68,28 @@ Both used the real lab and the `policy` model for 15 minutes. **They are non-qua
 
 ### Recovery drills
 
-All of these used the real lab and the `policy` model. **They are non-qualifying.** They ran on `6517d77` and `8dc93e7`, before the D-014, D-015 and D-021 fixes changed the resume code. The six-hour run had no crash, so it adds nothing here.
+All of these used the real lab and the `policy` model. **They are non-qualifying.** The six-hour run had no crash, so it adds nothing here.
+
+The current result is `run_20261223T005941Z_7e92c7`, on commit `a27e140`, killed at `case-active` with seed 7:
+
+- Start and end: 00:59:41 to 01:04:16 UTC on 23 December, about 4.5 minutes
+- Drill checks: 10 of 10, including the new `no-editor-left`
+- Recovered: one lab execution and one Tirion repair that were in flight
+- Cases: 4, with 3 reproduced and 1 passed, in 36 lab executions
+- Repairs: 3, all passed replay and stopped at `quality_pending`
+- `verify:evidence --expect recovery` and the export check: passed
+- Evidence: 97 files in `evidence/recovery/run_20261223T005941Z_7e92c7`, local, not published yet
+
+It ran in a clone at the same commit.
+
+**The drills before it missed a real bug, D-035.** Tirion survived when the controller was killed, and the resumed run started a second Tirion at the same worktree path. The two overlapped for about 10 seconds. Two drills on `ff457a6` showed it:
+
+- `run_20261223T003242Z_a30826` made it visible. The lead stopped that drill by hand, so it counts as neither passed nor failed.
+- `run_20261223T004912Z_eff629` finished and passed the 9 checks that existed then. The defect register lists it as affected too, so those 9 checks were not enough.
+
+After the fix, the retry stops the old editor and its helpers and confirms they are gone, or sends the repair to a person. In the current drill it stopped 7 processes first.
+
+These older drills ran on `6517d77` and `8dc93e7`, before the D-014, D-015 and D-021 fixes changed the resume code:
 
 - `case-active`, `run_20261222T094858Z_e6b322`: 9 of 9 checks. Two operations in flight were recovered.
 - `checkpoint`, `run_20261222T095327Z_c3e6df`: 9 of 9.
@@ -101,15 +122,26 @@ The lead recorded these on `8adfbcd`, the commit of the six-hour run:
 
 CI runs the checks, the unit, integration and recovery tests with coverage, the build and the browser tests. It does not run the smoke tests. The lead's last separate recovery run was on `f29232b`, with 23 of 23 passed.
 
-After the run, with the D-032 fix, integration passed 42 of 42 on the real lab.
+After the run, `npm run verify` passed all 7 suites on `ff457a6`, with the real Tirion test turned off:
 
-`npm run test:sponsors` on `811eaac` gave a mixed result. Omega passed with two calls to Haiku 4.5. SonarQube was blocked because it is not configured. Tirion failed by reaching its 600-second limit. The same Tirion test passed in 21 seconds when repeated alone, and the cause of the timeout is not known.
+- Unit: 684 passed, 1 skipped
+- Smoke: 1 passed, 2 skipped
+- Integration: 42 passed
+- Recovery: 23 passed
+- Browser: 26 passed
+- Checks and build: passed
+
+An earlier attempt failed because old test services still held port 16000.
+
+`TO CONFIRM: result of npm run verify on a27e140 with the real Tirion test.`
+
+`npm run test:sponsors` on `811eaac` gave a mixed result. Omega passed with two calls to Haiku 4.5. SonarQube was blocked because it is not configured. Tirion failed by reaching its 600-second limit, and the same Tirion test passed in 21 seconds when repeated alone.
+
+We know part of the reason. On this Mac, opening `~/Documents` blocked for programs started from the terminal, and a plain directory read reproduced it. Tirion reads parent folders when it starts, so three later sessions with worktrees under that folder hung while opening it. The likely reason is an unanswered macOS privacy prompt, which is not proven. The sponsor check ran in a temporary folder and stopped at a later startup step, so its link to this is only probable.
 
 The candidate replay commands were run by hand on a copy of the six-hour run, for `case_20261222T183353Z_2573a7`. `encore replay --revision candidate` passed all 13 checks. The lab command exited 1 on the original code, with 2 charges for order A, and 0 on the patch, with 1. `encore replay --revision baseline` was refused, as designed, because the checkout was no longer at `8adfbcd`.
 
-The full `--build-redis` build has not been run since D-026 changed it.
-
-`TO CONFIRM: result of npm run verify on the current code.`
+In a fresh GitHub clone of `ff457a6`, `npm ci`, `npm run build`, `doctor` and the README's fixture smoke run worked. The full `--build-redis` build took 54 seconds, and `doctor` then found Redis and Postgres without `ENCORE_REDIS_BIN`. This is only part of T26, which stays open.
 
 The [acceptance matrix](acceptance.md) maps T01 to T26 to these tests.
 
@@ -183,6 +215,7 @@ The [acceptance matrix](acceptance.md) maps T01 to T26 to these tests.
 - Stale barrier holds in the lab: `ce14377`
 - No repair after `needs-human`: `6a494df`
 - Steadier health check in the overnight test: `ff457a6`
+- Leftover Tirion after a crash: `69f90d2`, `7625212`
 
 ## Handoffs
 
@@ -196,14 +229,15 @@ All three started at 18:10 IST on 21 December and were paused twice by the share
 
 ## Defects
 
-The [defect register](defects.md) lists 34 defects: five P0, fifteen P1, nine P2 and five P3. All the P0 and P1 defects are fixed.
+The [defect register](defects.md) lists 36 defects: five P0, sixteen P1, ten P2 and five P3. All the P0 and P1 defects are fixed.
 
-The most serious ones were found before the six-hour run. D-011 ended long runs part way through. D-012 and D-013 let code past the patch policy. D-017 could have accepted a patch that drops a real second order. D-032 (P1) was found in the run and fixed after it.
+The most serious ones were found before the six-hour run. D-011 ended long runs part way through. D-012 and D-013 let code past the patch policy. D-017 could have accepted a patch that drops a real second order. D-032 (P1) was found in the run and fixed after it. D-035 (P1) was found in a drill the next morning. It did not affect the six-hour run, because Encore never crashed there.
 
-Two are open:
+Three are open:
 
 - D-018 (P2): a pending quality gate is not checked again on resume.
 - D-034 (P2): a correct patch that charges only once reaches H1 only once. An H1 case with two interruptions then ends inconclusive, and the patch goes to a person. This is safe but too strict.
+- D-036 (P2): if Encore is killed and nobody resumes the run, Tirion keeps running until someone stops it. A regression test process can also be left behind. The expected harm is a wrongly rejected patch, not a false pass. This was found by reading the code.
 
 Smaller issues that are not in the register:
 
@@ -219,15 +253,15 @@ Known limits: some diff checks are pattern-based, results from Tirion vary betwe
 Owner:
 
 1. Create the SonarQube Cloud project and token, then add the CI secret and variables.
-2. Approve any push, pull request or submission, and the publication of `evidence/overnight`.
+2. Approve any push, pull request or submission, and the publication of `evidence/overnight` and `evidence/recovery`.
 3. Record the video and check every participant's registration.
 4. Review and submit the sponsor feedback.
 
 Engineering:
 
-1. Record the results of `npm run verify` and the new real-lab recovery drill.
-2. Decide on D-018, D-034 and the smaller issues above.
-3. Run the full `--build-redis` build once.
+1. Record the result of `npm run verify` on `a27e140` with real Tirion.
+2. Decide on D-018, D-034, D-036 and the smaller issues above.
+3. Repeat the `checkpoint`, `report` and `repair-complete` drills on the current code.
 4. Decide how a local candidate commit gets a SonarQube analysis.
 5. Test a clean clone from the README.
 6. Get a SonarQube result for the final `main`, then replace every `PENDING` marker.
