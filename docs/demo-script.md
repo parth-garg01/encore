@@ -79,13 +79,13 @@ Open the finding `fnd_20261222T183410Z_b6b747`, which belongs to the case in sho
 ENCORE_MODEL=policy npm run encore -- drill --kill-after case-active --seed 7
 ```
 
-Show the run ID, then the nine `PASS` lines. The supporting run is `run_20261222T094858Z_e6b322`. The drill killed Encore with one case finished and two operations in flight. The new process recovered both under their original IDs and did not repeat the finished case. All four cases appear once, and the 201 events have no gaps.
+Show the run ID, then the ten `PASS` lines. The supporting run is `run_20261223T005941Z_7e92c7`, on commit `a27e140`. The drill killed Encore with one case finished, a second case running and a Tirion repair under way. The new process recovered both unfinished operations under their original IDs and did not repeat the finished case. All four cases appear once, and the 233 events have no gaps.
 
-It took about four and a half minutes, so this shot needs a labelled cut. With the real lab, a drill also runs Tirion and uses the Claude plan. Keep **policy model, non-qualifying drill** on screen. This is a separate run: Encore did not crash during the six-hour run.
+The tenth line, `no-editor-left`, matters here. Tirion outlives a killed Encore, and the resumed process stopped the old one before starting the repair again.
 
-That run is on an older commit, `6517d77`. Use the new drill instead if it passes, and update the run ID, times and counts in this shot. `PENDING: run ID and result of the real-lab drill on the current code.`
+The drill took about four and a half minutes, so this shot needs a labelled cut. With the real lab, a drill also runs Tirion and uses the Claude plan. Keep **policy model, non-qualifying drill** on screen. This is a separate run: Encore did not crash during the six-hour run.
 
-> "Now we kill Encore. A new process picks up from the last checkpoint. The finished case is not run again."
+> "Now we kill Encore. A new process picks up from the last checkpoint. It stops the old repair, starts it again, and leaves the finished case alone."
 
 ### 5. The fix, 1:30 to 2:00
 
