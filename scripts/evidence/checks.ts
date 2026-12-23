@@ -2,7 +2,7 @@
 // same fact: the SQLite store, events.jsonl, the files the lab wrote and the rendered report.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
-import { CASE_TRANSITIONS, EvidenceBundle, OrderInput, REPAIR_TRANSITIONS, TERMINAL_CASE_STATES, canonicalJson, sha256 } from "@encore/contracts";
+import { CASE_TRANSITIONS, EvidenceBundle, OrderInput, REPAIR_TRANSITIONS, TERMINAL_CASE_STATES, canonicalJson, compareCodeUnits, sha256 } from "@encore/contracts";
 import type { Candidate, CaseRecord, EventRecord, Observation } from "@encore/contracts";
 import { buildReport, renderHtml, renderJson, renderMarkdown } from "@encore/report";
 import { digestFile, errText, insideRun, isObject, readJson, same } from "./load.ts";
@@ -460,8 +460,8 @@ function checkArtifacts(run: LoadedRun): Check {
     if (path === null) c.problems.push(`${x.candidateId}: patch ${x.patchPath} is missing or outside the run`);
     else {
       c.ok(digestFile(path) === x.patchHash, `${x.candidateId}: the patch does not match its digest`);
-      const files = [...readFileSync(path, "utf8").matchAll(/^diff --git a\/.+ b\/(.+)$/gm)].map((m) => m[1] ?? "").sort();
-      c.ok(same(files, [...x.changedFiles].sort()), `${x.candidateId}: the patch and changedFiles name different files`);
+      const files = [...readFileSync(path, "utf8").matchAll(/^diff --git a\/.+ b\/(.+)$/gm)].map((m) => m[1] ?? "").sort(compareCodeUnits);
+      c.ok(same(files, [...x.changedFiles].sort(compareCodeUnits)), `${x.candidateId}: the patch and changedFiles name different files`);
     }
   }
   for (const cp of checkpoints) {
@@ -491,7 +491,7 @@ function checkRowIds(c: Check, where: string, o: Observation, rowsPath: string):
   }
   for (const key of ["charges", "orders", "receipts", "attempts"] as const) {
     const list = isObject(rows) && Array.isArray(rows[key]) ? (rows[key] as Json[]) : null;
-    c.ok(list !== null && same(list.map((r) => r.id).sort(), [...o.persistedRowIds[key]].sort()), `${where}: ${key} do not match the stored rows`);
+    c.ok(list !== null && same(list.map((r) => String(r.id)).sort(compareCodeUnits), [...o.persistedRowIds[key]].sort(compareCodeUnits)), `${where}: ${key} do not match the stored rows`);
   }
 }
 

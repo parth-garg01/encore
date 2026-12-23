@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
+import { compareCodeUnits } from "./text.ts";
 
 /** Stable, sortable, human-readable IDs: <prefix>_<UTC compact>_<random>. */
 export function newId(prefix: "run" | "case" | "fnd" | "cand" | "op", clock: () => number = Date.now): string {
@@ -22,7 +23,8 @@ function sortKeys(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(sortKeys);
   if (value !== null && typeof value === "object") {
     const out: Record<string, unknown> = {};
-    for (const k of Object.keys(value as Record<string, unknown>).sort()) out[k] = sortKeys((value as Record<string, unknown>)[k]);
+    for (const k of Object.keys(value as Record<string, unknown>).sort(compareCodeUnits))
+      out[k] = sortKeys((value as Record<string, unknown>)[k]);
     return out;
   }
   return value;
@@ -47,7 +49,7 @@ export function operationKey(parts: {
 
 /** Fingerprint used to deduplicate findings and repairs across cycles. */
 export function findingFingerprint(parts: { target: string; hook: string | null; invariants: string[]; deliveryPattern: string }): string {
-  return `${parts.target}:${parts.hook ?? "nohook"}:${[...parts.invariants].sort().join("+")}:${parts.deliveryPattern}`
+  return `${parts.target}:${parts.hook ?? "nohook"}:${[...parts.invariants].sort(compareCodeUnits).join("+")}:${parts.deliveryPattern}`
     .toLowerCase()
     .replace(/[^a-z0-9:_+-]/g, "-")
     .replace(/\+/g, "_");

@@ -84,7 +84,8 @@ export function openLedger(path: string): DatabaseSync {
 /** JSON with sorted keys, so equal requests hash equally. */
 function canonicalJson(value: Record<string, unknown>): string {
   const sorted: Record<string, unknown> = {};
-  for (const k of Object.keys(value).sort()) sorted[k] = value[k];
+  // Code-unit order, not the order of a locale: the request hash depends on it.
+  for (const k of Object.keys(value).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))) sorted[k] = value[k];
   return JSON.stringify(sorted);
 }
 
