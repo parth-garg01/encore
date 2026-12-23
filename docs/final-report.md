@@ -1,6 +1,6 @@
 # Engineering report
 
-**Interim report, updated on 23 December 2026.** The six-hour run used commit `8adfbcd`. The defects, commands and later tests are described as of `7017401`. Items marked `PENDING` need real results before this is final.
+**Interim report, updated on 23 December 2026.** The six-hour run used commit `8adfbcd`. The defects, commands and later tests are described as of `a65a735`. Items marked `PENDING` need real results before this is final.
 
 ## Where things stand
 
@@ -89,6 +89,12 @@ It ran in a clone at the same commit.
 
 After the fix, the retry stops the old editor and its helpers and confirms they are gone, or sends the repair to a person. In the current drill it stopped 7 processes first.
 
+The other three points also passed 10 of 10 on `a27e140`:
+
+- `checkpoint`, `run_20261223T010622Z_0ecebb`
+- `report`, `run_20261223T011024Z_ab26de`: the report was being written at the kill and was recovered.
+- `repair-complete`, `run_20261223T011436Z_b8601c`: the repair was recovered under its original ID.
+
 These older drills ran on `6517d77` and `8dc93e7`, before the D-014, D-015 and D-021 fixes changed the resume code:
 
 - `case-active`, `run_20261222T094858Z_e6b322`: 9 of 9 checks. Two operations in flight were recovered.
@@ -141,11 +147,15 @@ We know part of the reason. On this Mac, opening `~/Documents` blocked for progr
 
 The candidate replay commands were run by hand on a copy of the six-hour run, for `case_20261222T183353Z_2573a7`. `encore replay --revision candidate` passed all 13 checks. The lab command exited 1 on the original code, with 2 charges for order A, and 0 on the patch, with 1. `encore replay --revision baseline` was refused, as designed, because the checkout was no longer at `8adfbcd`.
 
-In a fresh GitHub clone of `ff457a6`, `npm ci`, `npm run build`, `doctor` and the README's fixture smoke run worked. The full `--build-redis` build took 54 seconds, and `doctor` then found Redis and Postgres without `ENCORE_REDIS_BIN`. This is only part of T26, which stays open.
+In a fresh GitHub clone of `ff457a6`, `npm ci`, `npm run build`, `doctor` and the README's fixture smoke run worked. The full `--build-redis` build took 54 seconds, and `doctor` then found Redis and Postgres without `ENCORE_REDIS_BIN`.
+
+The full T26 test then passed in a new clone of `a65a735`, using only README commands. The smoke run `run_20261223T010854Z_f72f26` used the real model, lab and Tirion for five minutes. All three cases reproduced, and `verify:evidence` passed. A replay on the original code reproduced the fault and a replay of the patch passed. The `case-active` drill, `run_20261223T011408Z_f93263`, passed 10 of 10 checks. This was a clean directory on the development Mac, not a second computer.
+
+Two of the three repairs in that smoke run reached `quality_pending`. The third was a sound-looking patch that our own policy rejected by mistake, which is D-037. It was not replayed, so we cannot say that it was correct.
 
 The [acceptance matrix](acceptance.md) maps T01 to T26 to these tests.
 
-`PENDING: full results on the final commit, clean-clone result, and SonarQube analysis of the final main.`
+`PENDING: SonarQube analysis of the final main.`
 
 ## Features and commits
 
@@ -229,15 +239,16 @@ All three started at 18:10 IST on 21 December and were paused twice by the share
 
 ## Defects
 
-The [defect register](defects.md) lists 36 defects: five P0, sixteen P1, ten P2 and five P3. All the P0 and P1 defects are fixed.
+The [defect register](defects.md) lists 37 defects: five P0, sixteen P1, eleven P2 and five P3. All the P0 and P1 defects are fixed.
 
 The most serious ones were found before the six-hour run. D-011 ended long runs part way through. D-012 and D-013 let code past the patch policy. D-017 could have accepted a patch that drops a real second order. D-032 (P1) was found in the run and fixed after it. D-035 (P1) was found in a drill the next morning. It did not affect the six-hour run, because Encore never crashed there.
 
-Three are open:
+Four are open:
 
 - D-018 (P2): a pending quality gate is not checked again on resume.
 - D-034 (P2): a correct patch that charges only once reaches H1 only once. An H1 case with two interruptions then ends inconclusive, and the patch goes to a person. This is safe but too strict.
 - D-036 (P2): if Encore is killed and nobody resumes the run, Tirion keeps running until someone stops it. A regression test process can also be left behind. The expected harm is a wrongly rejected patch, not a false pass. This was found by reading the code.
+- D-037 (P2): the rule against duplicates by customer and amount can reject a patch that looks up the order by its ID. This is safe but too strict, and we did not want to loosen a safety rule in the last hours.
 
 Smaller issues that are not in the register:
 
@@ -259,8 +270,6 @@ Owner:
 
 Engineering:
 
-1. Decide on D-018, D-034, D-036 and the smaller issues above.
-2. Repeat the `checkpoint`, `report` and `repair-complete` drills on the current code.
-3. Decide how a local candidate commit gets a SonarQube analysis.
-4. Test a clean clone from the README.
-5. Get a SonarQube result for the final `main`, then replace every `PENDING` marker.
+1. Decide on D-018, D-034, D-036, D-037 and the smaller issues above.
+2. Decide how a local candidate commit gets a SonarQube analysis.
+3. Get a SonarQube result for the final `main`, then replace every `PENDING` marker.

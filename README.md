@@ -288,15 +288,15 @@ The latest real-lab drill is `run_20261223T005941Z_7e92c7`, on commit `a27e140`,
 
 **All our real-lab drills used the `policy` model and are non-qualifying.** The six-hour run had no crash, so it does not test recovery.
 
-The other three points passed the 9 checks that existed on 22 December 2026. They ran on `6517d77` and `8dc93e7`, before later changes to the resume code, and have not been repeated since.
+The other three points passed the same 10 checks on the same commit:
 
 | Point | Run |
 | --- | --- |
-| `checkpoint` | `run_20261222T095327Z_c3e6df` |
-| `report` | `run_20261222T100229Z_af7cf6` |
-| `repair-complete` | `run_20261222T100702Z_d31952` |
+| `checkpoint` | `run_20261223T010622Z_0ecebb` |
+| `report` | `run_20261223T011024Z_ab26de` |
+| `repair-complete` | `run_20261223T011436Z_b8601c` |
 
-Those older checks missed a real bug, D-035. Tirion survived when Encore was killed, and the resumed run started a second Tirion in the same directory. Encore now stops the old one and confirms it is gone before it tries again. The tenth check covers this.
+Our drills on 22 December had only 9 checks, and they missed a real bug, D-035. Tirion survived when Encore was killed, and the resumed run started a second Tirion in the same directory. Encore now stops the old one and confirms it is gone before it tries again. The tenth check covers this.
 
 An earlier `report` drill, `run_20261222T095707Z_52f54e`, failed three checks because a commit landed while it was running. Encore refused to resume against changed source, which is what it should do.
 
@@ -373,6 +373,8 @@ By default the roles and Tirion share your Claude plan, so one can exhaust the o
 **Exit 5 on resume or baseline replay.** The commit or manifest changed. Check out the commit in `runs/<run-id>/manifest.json`.
 
 **A case is `blocked` with "barrier was reached by pid".** This is D-032, described under the six-hour run, and it says nothing about your app. Update to `ce14377` or later.
+
+**A good patch is `rejected` for `dedupe-by-customer-amount`.** This is D-037, which is open. The rule stops patches that find duplicates by customer and amount. It can also reject one that looks up the order by its ID, if customer and amount are ordinary column values a line or two away. Read `patch.diff` before you trust the rejection.
 
 **A good patch is `needs_human` after an H1 case with two stops.** This is D-034, which is open. A patch that charges only once reaches H1 only once, so the lab cannot make the second stop and reports `inconclusive`. Review that patch yourself.
 
