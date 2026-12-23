@@ -1,0 +1,67 @@
+{
+  "schemaVersion": "encore/1",
+  "runId": "run_20261222T173353Z_8d1471",
+  "at": "2026-12-22T17:34:12.113Z",
+  "caseId": "case_20261222T173353Z_8e641e",
+  "findingId": "fnd_20261222T173412Z_0f7119",
+  "verdict": "reproduced",
+  "verdictReason": "reproduced in 3 of 3 runs: violated no-orphan-effects,one-charge-per-order,one-order-per-order,one-receipt-per-order",
+  "controlVerdict": "pass",
+  "reproductions": 3,
+  "observed": [
+    {
+      "orderId": "A",
+      "charges": 4,
+      "orders": 2,
+      "receipts": 2
+    },
+    {
+      "orderId": "B",
+      "charges": 2,
+      "orders": 2,
+      "receipts": 2
+    },
+    {
+      "orderId": "C",
+      "charges": 2,
+      "orders": 2,
+      "receipts": 2
+    }
+  ],
+  "expected": [
+    {
+      "orderId": "A",
+      "charges": 1,
+      "orders": 1,
+      "receipts": 1
+    },
+    {
+      "orderId": "B",
+      "charges": 1,
+      "orders": 1,
+      "receipts": 1
+    },
+    {
+      "orderId": "C",
+      "charges": 1,
+      "orders": 1,
+      "receipts": 1
+    }
+  ],
+  "violated": [
+    "no-orphan-effects",
+    "one-charge-per-order",
+    "one-order-per-order",
+    "one-receipt-per-order"
+  ],
+  "replayRecipe": "node apps/runner/src/cli.ts replay --run run_20261222T173353Z_8d1471 --case case_20261222T173353Z_8e641e --revision baseline",
+  "analysis": {
+    "summary": "Verdict: reproduced under a duplicate-concurrent delivery pattern. Order A shows 4 charges, 2 orders and 2 receipts; orders B and C each show 2 charges, 2 orders and 2 receipts. Every input was processed twice, with A charged four times. Violated invariants: no-orphan-effects, one-charge-per-order, one-order-per-order, one-receipt-per-order.",
+    "minimizeTo": [
+      "A"
+    ],
+    "suspectedCause": "Hook H1 interrupted processing while duplicate deliveries ran concurrently, so the handler lacks idempotency. Both deliveries passed the already-processed check before either committed, and each created a charge, an order and a receipt. Order A's 4 charges, double the other orders' 2, suggest an extra retry or a charge step that is not deduplicated after the interruption, leaving orphaned effects.",
+    "businessImpact": "Customers are double-charged on every order, and order A four times, with duplicate orders and receipts, causing refunds, support load and potential chargebacks."
+  },
+  "decidedBy": "model"
+}

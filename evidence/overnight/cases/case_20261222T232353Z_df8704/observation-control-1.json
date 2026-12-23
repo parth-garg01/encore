@@ -1,0 +1,105 @@
+{
+  "schemaVersion": "encore/1",
+  "runId": "run_20261222T173353Z_8d1471",
+  "at": "2026-12-22T23:24:01.183Z",
+  "caseId": "case_20261222T232353Z_df8704",
+  "attempt": 1,
+  "kind": "control",
+  "revision": "baseline",
+  "sourceSha": "8adfbcd0a8e6fadb2a4050b189bc4bbfd0568d58",
+  "hookReached": null,
+  "persistedRowIds": {
+    "charges": [
+      "ch_47a731e50d59d820"
+    ],
+    "orders": [
+      "ord_66087d49a0e4a0ca"
+    ],
+    "receipts": [
+      "rcpt_e39752adb84e9e20"
+    ],
+    "attempts": [
+      "att_1b75f904d8bf74a5"
+    ]
+  },
+  "counts": [
+    {
+      "orderId": "A",
+      "charges": 1,
+      "successfulCharges": 1,
+      "orders": 1,
+      "receipts": 1,
+      "attempts": 1
+    }
+  ],
+  "invariants": [
+    {
+      "invariant": "one-charge-per-order",
+      "orderId": "A",
+      "ok": true,
+      "expected": "exactly 1 successful charge",
+      "observed": "1 successful charge: ch_47a731e50d59d820"
+    },
+    {
+      "invariant": "one-order-per-order",
+      "orderId": "A",
+      "ok": true,
+      "expected": "exactly 1 order row",
+      "observed": "1 order row: ord_66087d49a0e4a0ca"
+    },
+    {
+      "invariant": "one-receipt-per-order",
+      "orderId": "A",
+      "ok": true,
+      "expected": "exactly 1 receipt",
+      "observed": "1 receipt: rcpt_e39752adb84e9e20"
+    },
+    {
+      "invariant": "effects-match-input",
+      "orderId": "A",
+      "ok": true,
+      "expected": "charge, order, receipt and stored input match cust_001 50000 INR [synthetic-recipient]",
+      "observed": "all effects match the input"
+    },
+    {
+      "invariant": "no-orphan-effects",
+      "orderId": null,
+      "ok": true,
+      "expected": "no effect without a planned order",
+      "observed": "no orphan effects"
+    },
+    {
+      "invariant": "no-orphan-effects",
+      "orderId": "A",
+      "ok": true,
+      "expected": "every successful charge is referenced by an order",
+      "observed": "every successful charge has an order"
+    },
+    {
+      "invariant": "jobs-terminal",
+      "orderId": "A",
+      "ok": true,
+      "expected": "accepted order has at least one job and every job is completed, failed or stalled",
+      "observed": "msg_6dccd55726962d20=completed"
+    }
+  ],
+  "finalJobStates": [
+    {
+      "orderId": "A",
+      "jobId": "msg_6dccd55726962d20",
+      "state": "completed"
+    }
+  ],
+  "elapsedMs": 695,
+  "verdict": "pass",
+  "verdictReason": "all 7 invariant checks held across 1 orders",
+  "serviceVersions": {
+    "postgres": "17.11 (Homebrew)",
+    "redis": "8.12.2",
+    "node": "v26.13.0",
+    "bullmq": "6.9.0",
+    "adapter": "bullmq-checkout@1",
+    "provider": "mock-provider@1"
+  },
+  "barrierEvents": []
+}

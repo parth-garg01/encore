@@ -1,0 +1,41 @@
+{
+  "schemaVersion": "encore/1",
+  "runId": "run_20261222T173353Z_8d1471",
+  "at": "2026-12-22T23:24:10.076Z",
+  "caseId": "case_20261222T232353Z_df8704",
+  "findingId": "fnd_20261222T183423Z_9d9666",
+  "verdict": "reproduced",
+  "verdictReason": "reproduced in 3 of 3 runs: violated one-charge-per-order,one-order-per-order",
+  "controlVerdict": "pass",
+  "reproductions": 3,
+  "observed": [
+    {
+      "orderId": "A",
+      "charges": 2,
+      "orders": 2,
+      "receipts": 1
+    }
+  ],
+  "expected": [
+    {
+      "orderId": "A",
+      "charges": 1,
+      "orders": 1,
+      "receipts": 1
+    }
+  ],
+  "violated": [
+    "one-charge-per-order",
+    "one-order-per-order"
+  ],
+  "replayRecipe": "node apps/runner/src/cli.ts replay --run run_20261222T173353Z_8d1471 --case case_20261222T232353Z_df8704 --revision baseline",
+  "analysis": {
+    "summary": "Case case_20261222T232353Z_df8704 reproduced the failure with a single input order, A, delivered once (single delivery pattern). Observed for order A: 2 charges, 2 orders and 1 receipt. This violates both one-charge-per-order and one-order-per-order: the order was duplicated and charged twice, but only one receipt was issued.",
+    "minimizeTo": [
+      "A"
+    ],
+    "suspectedCause": "Interruption hook H3 likely fired mid-processing, after the order was created and charged but before completion was durably recorded or acknowledged. A retry or recovery path then re-ran the flow without an idempotency check, creating a second order and a second charge. Only one receipt was issued, which fits the interruption landing between the side effects and the receipt step.",
+    "businessImpact": "Customers can be double-charged and get duplicate orders with only one receipt, leading to overbilling, refunds, support load and possible duplicate fulfilment."
+  },
+  "decidedBy": "model"
+}

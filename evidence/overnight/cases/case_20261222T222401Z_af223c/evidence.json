@@ -1,0 +1,53 @@
+{
+  "schemaVersion": "encore/1",
+  "runId": "run_20261222T173353Z_8d1471",
+  "at": "2026-12-22T22:24:28.943Z",
+  "caseId": "case_20261222T222401Z_af223c",
+  "findingId": "fnd_20261222T182412Z_f845d7",
+  "verdict": "reproduced",
+  "verdictReason": "reproduced in 3 of 3 runs: violated no-orphan-effects,one-charge-per-order",
+  "controlVerdict": "pass",
+  "reproductions": 3,
+  "observed": [
+    {
+      "orderId": "A",
+      "charges": 3,
+      "orders": 1,
+      "receipts": 1
+    },
+    {
+      "orderId": "C",
+      "charges": 1,
+      "orders": 1,
+      "receipts": 1
+    }
+  ],
+  "expected": [
+    {
+      "orderId": "A",
+      "charges": 1,
+      "orders": 1,
+      "receipts": 1
+    },
+    {
+      "orderId": "C",
+      "charges": 1,
+      "orders": 1,
+      "receipts": 1
+    }
+  ],
+  "violated": [
+    "no-orphan-effects",
+    "one-charge-per-order"
+  ],
+  "replayRecipe": "node apps/runner/src/cli.ts replay --run run_20261222T173353Z_8d1471 --case case_20261222T222401Z_af223c --revision baseline",
+  "analysis": {
+    "summary": "Verdict is reproduced with violations of no-orphan-effects and one-charge-per-order. Delivery pattern was single. Order A has 1 order, 1 receipt, but 3 charges (two excess charges, which are effects not backed by additional orders or receipts). Order C is consistent: 1 order, 1 receipt, 1 charge. The defect is isolated to order A.",
+    "minimizeTo": [
+      "A"
+    ],
+    "suspectedCause": "Hook H1 (interruption) likely hit order A mid-processing, after the charge was issued but before the receipt/completion was durably recorded. On retry or recovery the charge step re-ran without an idempotency check, producing duplicate charges even though only one delivery occurred. Order C was unaffected.",
+    "businessImpact": "A customer was charged three times for one order, causing overbilling, likely refunds or chargebacks, and loss of customer trust."
+  },
+  "decidedBy": "model"
+}

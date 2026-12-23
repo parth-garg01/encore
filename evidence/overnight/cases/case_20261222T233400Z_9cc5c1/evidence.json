@@ -1,0 +1,43 @@
+{
+  "schemaVersion": "encore/1",
+  "runId": "run_20261222T173353Z_8d1471",
+  "at": "2026-12-22T23:34:24.369Z",
+  "caseId": "case_20261222T233400Z_9cc5c1",
+  "findingId": "fnd_20261222T181409Z_c9feaa",
+  "verdict": "reproduced",
+  "verdictReason": "reproduced in 3 of 3 runs: violated no-orphan-effects,one-charge-per-order,one-order-per-order,one-receipt-per-order",
+  "controlVerdict": "pass",
+  "reproductions": 3,
+  "observed": [
+    {
+      "orderId": "A",
+      "charges": 3,
+      "orders": 2,
+      "receipts": 2
+    }
+  ],
+  "expected": [
+    {
+      "orderId": "A",
+      "charges": 1,
+      "orders": 1,
+      "receipts": 1
+    }
+  ],
+  "violated": [
+    "no-orphan-effects",
+    "one-charge-per-order",
+    "one-order-per-order",
+    "one-receipt-per-order"
+  ],
+  "replayRecipe": "node apps/runner/src/cli.ts replay --run run_20261222T173353Z_8d1471 --case case_20261222T233400Z_9cc5c1 --revision baseline",
+  "analysis": {
+    "summary": "Case case_20261222T233400Z_9cc5c1 was reproduced with a duplicate-sequential delivery pattern against order A. Observed for order A: 3 charges, 2 orders and 2 receipts, where exactly 1 of each is expected. Violated invariants: no-orphan-effects, one-charge-per-order, one-order-per-order and one-receipt-per-order.",
+    "minimizeTo": [
+      "A"
+    ],
+    "suspectedCause": "The interruption hook H1 most likely hit between a side effect and its completion record, so the redelivered duplicate was not recognised as already processed. The handler appears to lack idempotency: the second delivery created another order and receipt, and charges were applied three times in total, leaving an orphaned charge with no matching order or receipt.",
+    "businessImpact": "Customers can be charged multiple times for a single order and receive duplicate orders and receipts, causing overcharges, refunds, fulfillment errors and loss of trust."
+  },
+  "decidedBy": "model"
+}

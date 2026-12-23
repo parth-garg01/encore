@@ -1,0 +1,53 @@
+{
+  "schemaVersion": "encore/1",
+  "runId": "run_20261222T173353Z_8d1471",
+  "at": "2026-12-22T21:54:24.858Z",
+  "caseId": "case_20261222T215401Z_2b0382",
+  "findingId": "fnd_20261222T183410Z_b6b747",
+  "verdict": "reproduced",
+  "verdictReason": "reproduced in 3 of 3 runs: violated no-orphan-effects,one-charge-per-order",
+  "controlVerdict": "pass",
+  "reproductions": 3,
+  "observed": [
+    {
+      "orderId": "A",
+      "charges": 3,
+      "orders": 1,
+      "receipts": 1
+    },
+    {
+      "orderId": "C",
+      "charges": 1,
+      "orders": 1,
+      "receipts": 1
+    }
+  ],
+  "expected": [
+    {
+      "orderId": "A",
+      "charges": 1,
+      "orders": 1,
+      "receipts": 1
+    },
+    {
+      "orderId": "C",
+      "charges": 1,
+      "orders": 1,
+      "receipts": 1
+    }
+  ],
+  "violated": [
+    "no-orphan-effects",
+    "one-charge-per-order"
+  ],
+  "replayRecipe": "node apps/runner/src/cli.ts replay --run run_20261222T173353Z_8d1471 --case case_20261222T215401Z_2b0382 --revision baseline",
+  "analysis": {
+    "summary": "Case reproduced with a single-delivery pattern. Order A shows 3 charges against 1 order and 1 receipt, so it was charged multiple times for one purchase. Order C is consistent at 1 charge, 1 order and 1 receipt. Violated invariants: one-charge-per-order (order A) and no-orphan-effects (the extra charges on A have no matching order or receipt).",
+    "minimizeTo": [
+      "A"
+    ],
+    "suspectedCause": "Interruption hook H2 likely fires after the charge side effect but before the order or receipt is durably recorded or acknowledged. The retry then re-executes the charge without an idempotency key or dedup check, producing duplicate charges that have no matching order or receipt. Order C, unaffected, suggests the fault is tied to the interrupted path for A.",
+    "businessImpact": "Customers can be charged multiple times for a single order, causing overcharges, refund and chargeback costs, and loss of trust, with orphaned charges that are hard to reconcile."
+  },
+  "decidedBy": "model"
+}

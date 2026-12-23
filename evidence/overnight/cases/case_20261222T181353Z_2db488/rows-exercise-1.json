@@ -1,0 +1,230 @@
+{
+  "charges": [
+    {
+      "id": "ch_cf0ce6c60bc036a5",
+      "orderRef": "A",
+      "customerId": "cust_001",
+      "amountPaise": 50000,
+      "currency": "INR",
+      "status": "succeeded",
+      "idempotencyKey": null,
+      "createdAt": "2026-12-22T18:13:59.806Z"
+    },
+    {
+      "id": "ch_768074d389615f93",
+      "orderRef": "B",
+      "customerId": "cust_001",
+      "amountPaise": 50000,
+      "currency": "INR",
+      "status": "succeeded",
+      "idempotencyKey": null,
+      "createdAt": "2026-12-22T18:13:59.976Z"
+    },
+    {
+      "id": "ch_f3f862ee80726f9d",
+      "orderRef": "C",
+      "customerId": "cust_002",
+      "amountPaise": 15268,
+      "currency": "INR",
+      "status": "succeeded",
+      "idempotencyKey": null,
+      "createdAt": "2026-12-22T18:13:59.983Z"
+    },
+    {
+      "id": "ch_7fd571415bee3178",
+      "orderRef": "B",
+      "customerId": "cust_001",
+      "amountPaise": 50000,
+      "currency": "INR",
+      "status": "succeeded",
+      "idempotencyKey": null,
+      "createdAt": "2026-12-22T18:14:00.098Z"
+    },
+    {
+      "id": "ch_bec72ec95e8943d3",
+      "orderRef": "C",
+      "customerId": "cust_002",
+      "amountPaise": 15268,
+      "currency": "INR",
+      "status": "succeeded",
+      "idempotencyKey": null,
+      "createdAt": "2026-12-22T18:14:00.103Z"
+    },
+    {
+      "id": "ch_a97300a6d8ff1af0",
+      "orderRef": "A",
+      "customerId": "cust_001",
+      "amountPaise": 50000,
+      "currency": "INR",
+      "status": "succeeded",
+      "idempotencyKey": null,
+      "createdAt": "2026-12-22T18:14:02.963Z"
+    },
+    {
+      "id": "ch_45f73bcb6440a226",
+      "orderRef": "A",
+      "customerId": "cust_001",
+      "amountPaise": 50000,
+      "currency": "INR",
+      "status": "succeeded",
+      "idempotencyKey": null,
+      "createdAt": "2026-12-22T18:14:02.999Z"
+    }
+  ],
+  "orders": [
+    {
+      "id": "ord_9f7e9eed86893fb8",
+      "orderId": "B",
+      "customerId": "cust_001",
+      "amountPaise": 50000,
+      "currency": "INR",
+      "chargeId": "ch_768074d389615f93",
+      "createdAt": "2026-12-22T18:13:59.979Z"
+    },
+    {
+      "id": "ord_3e2621a6bf237c26",
+      "orderId": "C",
+      "customerId": "cust_002",
+      "amountPaise": 15268,
+      "currency": "INR",
+      "chargeId": "ch_f3f862ee80726f9d",
+      "createdAt": "2026-12-22T18:13:59.985Z"
+    },
+    {
+      "id": "ord_8c0604810b9ae0c5",
+      "orderId": "B",
+      "customerId": "cust_001",
+      "amountPaise": 50000,
+      "currency": "INR",
+      "chargeId": "ch_7fd571415bee3178",
+      "createdAt": "2026-12-22T18:14:00.100Z"
+    },
+    {
+      "id": "ord_4f314646e74baf3d",
+      "orderId": "C",
+      "customerId": "cust_002",
+      "amountPaise": 15268,
+      "currency": "INR",
+      "chargeId": "ch_bec72ec95e8943d3",
+      "createdAt": "2026-12-22T18:14:00.104Z"
+    },
+    {
+      "id": "ord_ee08dcf4560a93fa",
+      "orderId": "A",
+      "customerId": "cust_001",
+      "amountPaise": 50000,
+      "currency": "INR",
+      "chargeId": "ch_a97300a6d8ff1af0",
+      "createdAt": "2026-12-22T18:14:02.967Z"
+    },
+    {
+      "id": "ord_4f12f7ba3876bd1f",
+      "orderId": "A",
+      "customerId": "cust_001",
+      "amountPaise": 50000,
+      "currency": "INR",
+      "chargeId": "ch_45f73bcb6440a226",
+      "createdAt": "2026-12-22T18:14:03.002Z"
+    }
+  ],
+  "receipts": [
+    {
+      "id": "rcpt_d42c4c15a945e7ba",
+      "orderRef": "B",
+      "chargeId": "ch_768074d389615f93",
+      "amountPaise": 50000,
+      "currency": "INR",
+      "idempotencyKey": null,
+      "createdAt": "2026-12-22T18:13:59.980Z"
+    },
+    {
+      "id": "rcpt_0e3f01e891e521cc",
+      "orderRef": "C",
+      "chargeId": "ch_f3f862ee80726f9d",
+      "amountPaise": 15268,
+      "currency": "INR",
+      "idempotencyKey": null,
+      "createdAt": "2026-12-22T18:13:59.986Z"
+    },
+    {
+      "id": "rcpt_37b0d2f42f706afa",
+      "orderRef": "B",
+      "chargeId": "ch_7fd571415bee3178",
+      "amountPaise": 50000,
+      "currency": "INR",
+      "idempotencyKey": null,
+      "createdAt": "2026-12-22T18:14:00.100Z"
+    },
+    {
+      "id": "rcpt_93e372ed22427bdd",
+      "orderRef": "C",
+      "chargeId": "ch_bec72ec95e8943d3",
+      "amountPaise": 15268,
+      "currency": "INR",
+      "idempotencyKey": null,
+      "createdAt": "2026-12-22T18:14:00.105Z"
+    },
+    {
+      "id": "rcpt_abd4239db79a13be",
+      "orderRef": "A",
+      "chargeId": "ch_a97300a6d8ff1af0",
+      "amountPaise": 50000,
+      "currency": "INR",
+      "idempotencyKey": null,
+      "createdAt": "2026-12-22T18:14:02.968Z"
+    },
+    {
+      "id": "rcpt_142918817ad09137",
+      "orderRef": "A",
+      "chargeId": "ch_45f73bcb6440a226",
+      "amountPaise": 50000,
+      "currency": "INR",
+      "idempotencyKey": null,
+      "createdAt": "2026-12-22T18:14:03.004Z"
+    }
+  ],
+  "attempts": [
+    {
+      "id": "att_0959b24cfb515b62",
+      "orderId": "A",
+      "attempt": 1,
+      "outcome": null
+    },
+    {
+      "id": "att_f21af342ecf8b652",
+      "orderId": "B",
+      "attempt": 1,
+      "outcome": "completed"
+    },
+    {
+      "id": "att_16f0f7006697e7f2",
+      "orderId": "C",
+      "attempt": 1,
+      "outcome": "completed"
+    },
+    {
+      "id": "att_9b0d00e13b747dc7",
+      "orderId": "B",
+      "attempt": 1,
+      "outcome": "completed"
+    },
+    {
+      "id": "att_fce12f60c4ec7153",
+      "orderId": "C",
+      "attempt": 1,
+      "outcome": "completed"
+    },
+    {
+      "id": "att_47859ecf2524653c",
+      "orderId": "A",
+      "attempt": 1,
+      "outcome": "completed"
+    },
+    {
+      "id": "att_95dad3e3266677e5",
+      "orderId": "A",
+      "attempt": 1,
+      "outcome": "completed"
+    }
+  ]
+}

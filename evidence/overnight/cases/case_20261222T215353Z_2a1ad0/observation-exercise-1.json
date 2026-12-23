@@ -1,0 +1,176 @@
+{
+  "schemaVersion": "encore/1",
+  "runId": "run_20261222T173353Z_8d1471",
+  "at": "2026-12-22T21:54:04.309Z",
+  "caseId": "case_20261222T215353Z_2a1ad0",
+  "attempt": 1,
+  "kind": "exercise",
+  "revision": "baseline",
+  "sourceSha": "8adfbcd0a8e6fadb2a4050b189bc4bbfd0568d58",
+  "hookReached": true,
+  "persistedRowIds": {
+    "charges": [
+      "ch_4bf2738bcca6294e",
+      "ch_7cdf35b1a545b817"
+    ],
+    "orders": [],
+    "receipts": [],
+    "attempts": [
+      "att_e0d6a17042255c0d",
+      "att_872be325d69711bd",
+      "att_8c4f8f21cdd12927",
+      "att_535044aa447d9707"
+    ]
+  },
+  "counts": [
+    {
+      "orderId": "A",
+      "charges": 0,
+      "successfulCharges": 0,
+      "orders": 0,
+      "receipts": 0,
+      "attempts": 2
+    },
+    {
+      "orderId": "C",
+      "charges": 2,
+      "successfulCharges": 2,
+      "orders": 0,
+      "receipts": 0,
+      "attempts": 2
+    }
+  ],
+  "invariants": [
+    {
+      "invariant": "one-charge-per-order",
+      "orderId": "A",
+      "ok": false,
+      "expected": "exactly 1 successful charge",
+      "observed": "0 successful charges: none"
+    },
+    {
+      "invariant": "one-charge-per-order",
+      "orderId": "C",
+      "ok": false,
+      "expected": "exactly 1 successful charge",
+      "observed": "2 successful charges: ch_4bf2738bcca6294e, ch_7cdf35b1a545b817"
+    },
+    {
+      "invariant": "one-order-per-order",
+      "orderId": "A",
+      "ok": false,
+      "expected": "exactly 1 order row",
+      "observed": "0 order rows: none"
+    },
+    {
+      "invariant": "one-order-per-order",
+      "orderId": "C",
+      "ok": false,
+      "expected": "exactly 1 order row",
+      "observed": "0 order rows: none"
+    },
+    {
+      "invariant": "one-receipt-per-order",
+      "orderId": "A",
+      "ok": false,
+      "expected": "exactly 1 receipt",
+      "observed": "0 receipts: none"
+    },
+    {
+      "invariant": "one-receipt-per-order",
+      "orderId": "C",
+      "ok": false,
+      "expected": "exactly 1 receipt",
+      "observed": "0 receipts: none"
+    },
+    {
+      "invariant": "effects-match-input",
+      "orderId": "A",
+      "ok": true,
+      "expected": "charge, order, receipt and stored input match cust_001 50000 INR [synthetic-recipient]",
+      "observed": "all effects match the input"
+    },
+    {
+      "invariant": "effects-match-input",
+      "orderId": "C",
+      "ok": true,
+      "expected": "charge, order, receipt and stored input match cust_002 31593 INR [synthetic-recipient]",
+      "observed": "all effects match the input"
+    },
+    {
+      "invariant": "no-orphan-effects",
+      "orderId": null,
+      "ok": true,
+      "expected": "no effect without a planned order",
+      "observed": "no orphan effects"
+    },
+    {
+      "invariant": "no-orphan-effects",
+      "orderId": "A",
+      "ok": true,
+      "expected": "every successful charge is referenced by an order",
+      "observed": "every successful charge has an order"
+    },
+    {
+      "invariant": "no-orphan-effects",
+      "orderId": "C",
+      "ok": false,
+      "expected": "every successful charge is referenced by an order",
+      "observed": "2 successful charges with no order: ch_4bf2738bcca6294e, ch_7cdf35b1a545b817"
+    },
+    {
+      "invariant": "jobs-terminal",
+      "orderId": "A",
+      "ok": false,
+      "expected": "accepted order has at least one job and every job is completed, failed or stalled",
+      "observed": "msg_a0dfd5d1b4554dd3=active, msg_a84628c1257466a0=active"
+    },
+    {
+      "invariant": "jobs-terminal",
+      "orderId": "C",
+      "ok": false,
+      "expected": "accepted order has at least one job and every job is completed, failed or stalled",
+      "observed": "msg_a9d6c30a2c1b550c=waiting, msg_7b45c7c66aa902a8=waiting"
+    }
+  ],
+  "finalJobStates": [
+    {
+      "orderId": "A",
+      "jobId": "msg_a0dfd5d1b4554dd3",
+      "state": "active"
+    },
+    {
+      "orderId": "A",
+      "jobId": "msg_a84628c1257466a0",
+      "state": "active"
+    },
+    {
+      "orderId": "C",
+      "jobId": "msg_a9d6c30a2c1b550c",
+      "state": "waiting"
+    },
+    {
+      "orderId": "C",
+      "jobId": "msg_7b45c7c66aa902a8",
+      "state": "waiting"
+    }
+  ],
+  "elapsedMs": 917,
+  "verdict": "blocked",
+  "verdictReason": "infrastructure error: barrier H0 was reached by pid 48823, not by the current worker pid 48850",
+  "serviceVersions": {
+    "postgres": "17.11 (Homebrew)",
+    "redis": "8.12.2",
+    "node": "v26.13.0",
+    "bullmq": "6.9.0",
+    "adapter": "bullmq-checkout@1",
+    "provider": "mock-provider@1"
+  },
+  "barrierEvents": [
+    {
+      "hook": "H0",
+      "at": "2026-12-22T21:54:03.796Z",
+      "exitObserved": true
+    }
+  ]
+}

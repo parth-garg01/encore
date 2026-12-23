@@ -1,0 +1,42 @@
+{
+  "runId": "run_20261222T173353Z_8d1471",
+  "sourceSha": "8adfbcd0a8e6fadb2a4050b189bc4bbfd0568d58",
+  "manifestDigest": "sha256:8b737fa0af95545b9b4512cffa65cf76b0ff2633a1f0b7df7bade9e44affc7c2",
+  "configDigest": "sha256:fdbc83ecaeb005bfcb9023ee8ca36115d712abc9e6dc43fcad82b81f8a246b9d",
+  "startedAt": "2026-12-22T17:33:53.223Z",
+  "profile": "overnight",
+  "seed": 11,
+  "lab": "real",
+  "model": "claude-code:claude-sonnet-5-5",
+  "target": "checkout",
+  "versions": {
+    "node": "v26.13.0",
+    "omegaCore": "1.9.0",
+    "encore": "0.1.0"
+  },
+  "endedAt": "2026-12-22T23:48:53.269Z",
+  "elapsedMs": 22500046,
+  "limits": {
+    "maxCases": 10000,
+    "maxWaitingCases": 8,
+    "maxActiveLabs": 2,
+    "modelCallBudget": 300,
+    "modelCallTimeoutS": 120,
+    "maxRepairAttempts": 2,
+    "durationMs": 22500000,
+    "batchIntervalMs": 600000
+  },
+  "workload": {
+    "cases": 76,
+    "labExecutions": 404,
+    "baselineExecutions": 280,
+    "candidateExecutions": 124,
+    "repairAttempts": 16,
+    "modelCalls": 156
+  },
+  "interruptions": {
+    "workerStops": 323,
+    "controllerCrashes": 0,
+    "controllerResumes": 0
+  }
+}

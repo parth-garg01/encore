@@ -1,0 +1,42 @@
+{
+  "schemaVersion": "encore/1",
+  "runId": "run_20261222T173353Z_8d1471",
+  "at": "2026-12-22T23:24:27.690Z",
+  "caseId": "case_20261222T232400Z_428fe9",
+  "findingId": "fnd_20261222T174408Z_9f00b1",
+  "verdict": "reproduced",
+  "verdictReason": "reproduced in 3 of 3 runs: violated one-charge-per-order,one-order-per-order,one-receipt-per-order",
+  "controlVerdict": "pass",
+  "reproductions": 3,
+  "observed": [
+    {
+      "orderId": "A",
+      "charges": 3,
+      "orders": 3,
+      "receipts": 2
+    }
+  ],
+  "expected": [
+    {
+      "orderId": "A",
+      "charges": 1,
+      "orders": 1,
+      "receipts": 1
+    }
+  ],
+  "violated": [
+    "one-charge-per-order",
+    "one-order-per-order",
+    "one-receipt-per-order"
+  ],
+  "replayRecipe": "node apps/runner/src/cli.ts replay --run run_20261222T173353Z_8d1471 --case case_20261222T232400Z_428fe9 --revision baseline",
+  "analysis": {
+    "summary": "Case case_20261222T232400Z_428fe9 reproduced the failure for order A under a duplicate-sequential delivery pattern. Observed evidence for order A: 3 charges, 3 orders and 2 receipts, where exactly one of each was expected. The one-charge-per-order, one-order-per-order and one-receipt-per-order invariants were all violated. The receipt count (2) is lower than the charge and order counts (3), so the duplicates were not all carried through to receipts.",
+    "minimizeTo": [
+      "A"
+    ],
+    "suspectedCause": "Hook H3 interrupted processing, and the same event was then delivered again in sequence. The handler appears to lack idempotency, so each redelivery created a new order and charge instead of being recognized as a duplicate. The interruption probably left the dedupe state unrecorded, and one receipt step also failed or was skipped.",
+    "businessImpact": "Customers can be charged multiple times and get duplicate orders for a single purchase, which leads to refunds, support load and loss of trust."
+  },
+  "decidedBy": "model"
+}

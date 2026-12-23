@@ -1,0 +1,94 @@
+{
+  "charges": [
+    {
+      "id": "ch_07585a920454c22d",
+      "orderRef": "A",
+      "customerId": "cust_001",
+      "amountPaise": 50000,
+      "currency": "INR",
+      "status": "succeeded",
+      "idempotencyKey": null,
+      "createdAt": "2026-12-22T23:34:15.529Z"
+    },
+    {
+      "id": "ch_0d9f9d608fcf44f0",
+      "orderRef": "A",
+      "customerId": "cust_001",
+      "amountPaise": 50000,
+      "currency": "INR",
+      "status": "succeeded",
+      "idempotencyKey": null,
+      "createdAt": "2026-12-22T23:34:17.709Z"
+    },
+    {
+      "id": "ch_723978c199623109",
+      "orderRef": "A",
+      "customerId": "cust_001",
+      "amountPaise": 50000,
+      "currency": "INR",
+      "status": "succeeded",
+      "idempotencyKey": null,
+      "createdAt": "2026-12-22T23:34:17.801Z"
+    }
+  ],
+  "orders": [
+    {
+      "id": "ord_124bb7b46a2c43f5",
+      "orderId": "A",
+      "customerId": "cust_001",
+      "amountPaise": 50000,
+      "currency": "INR",
+      "chargeId": "ch_0d9f9d608fcf44f0",
+      "createdAt": "2026-12-22T23:34:17.713Z"
+    },
+    {
+      "id": "ord_d7b66d5eafd6413a",
+      "orderId": "A",
+      "customerId": "cust_001",
+      "amountPaise": 50000,
+      "currency": "INR",
+      "chargeId": "ch_723978c199623109",
+      "createdAt": "2026-12-22T23:34:17.804Z"
+    }
+  ],
+  "receipts": [
+    {
+      "id": "rcpt_73f4ddda8e6bac4f",
+      "orderRef": "A",
+      "chargeId": "ch_0d9f9d608fcf44f0",
+      "amountPaise": 50000,
+      "currency": "INR",
+      "idempotencyKey": null,
+      "createdAt": "2026-12-22T23:34:17.714Z"
+    },
+    {
+      "id": "rcpt_7e720fa0feed0447",
+      "orderRef": "A",
+      "chargeId": "ch_723978c199623109",
+      "amountPaise": 50000,
+      "currency": "INR",
+      "idempotencyKey": null,
+      "createdAt": "2026-12-22T23:34:17.805Z"
+    }
+  ],
+  "attempts": [
+    {
+      "id": "att_1c8d7465d3edcfe3",
+      "orderId": "A",
+      "attempt": 1,
+      "outcome": null
+    },
+    {
+      "id": "att_5e1ccb27cbec9d38",
+      "orderId": "A",
+      "attempt": 1,
+      "outcome": "completed"
+    },
+    {
+      "id": "att_7bc795fe3c5afae2",
+      "orderId": "A",
+      "attempt": 1,
+      "outcome": "completed"
+    }
+  ]
+}

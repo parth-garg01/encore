@@ -4,7 +4,7 @@ Target length is 2:57, and the final video must stay under three minutes. Every 
 
 ## Before recording
 
-The main run is `run_20261222T173353Z_8d1471`, the six-hour qualifying run on commit `8adfbcd`. Its files are in the ignored `runs/` directory of the checkout that made them, and are local, not published yet. Record from that checkout.
+The main run is `run_20261222T173353Z_8d1471`, the six-hour qualifying run on commit `8adfbcd`. Its files are in the ignored `runs/` directory of the checkout that made them, and a sanitized copy is in [evidence/overnight](../evidence/overnight). Record from that checkout.
 
 Do not work on the original run. It is evidence, and some commands write to it. Make a copy, about 110 MB, and point Encore at the copy:
 

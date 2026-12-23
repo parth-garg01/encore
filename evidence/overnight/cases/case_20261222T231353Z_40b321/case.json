@@ -1,0 +1,70 @@
+{
+  "schemaVersion": "encore/1",
+  "runId": "run_20261222T173353Z_8d1471",
+  "at": "2026-12-22T23:14:01.220Z",
+  "caseId": "case_20261222T231353Z_40b321",
+  "target": "checkout",
+  "workflow": "checkout",
+  "phase": "reproduced",
+  "revision": "baseline",
+  "seed": 79,
+  "hook": "H4",
+  "interruptions": 1,
+  "deliveryPattern": "duplicate-concurrent",
+  "providerDelayMs": 1000,
+  "expectedInvariants": [
+    "one-charge-per-order",
+    "one-order-per-order",
+    "one-receipt-per-order",
+    "effects-match-input",
+    "no-orphan-effects",
+    "jobs-terminal"
+  ],
+  "sourceSha": "8adfbcd0a8e6fadb2a4050b189bc4bbfd0568d58",
+  "reason": "H4 with duplicate-concurrent delivery has not been run with a single order. Coverage only has orderCount 2 and 3 for this pair, and the other hooks already have orderCount 1 in this pattern. A 1000ms provider delay is the setting where H4 concurrent runs reproduced, while the 200ms and 600ms runs were inconclusive. This choice is meant to avoid another inconclusive result.",
+  "sourceRefs": [
+    "src/worker.ts",
+    "src/receipts.ts",
+    "src/orders.ts"
+  ],
+  "transitions": [
+    {
+      "from": "planned",
+      "to": "control",
+      "reason": "running the no-fault control on a clean dataset",
+      "attempt": 1,
+      "at": "2026-12-22T23:14:01.306Z"
+    },
+    {
+      "from": "control",
+      "to": "exercising",
+      "reason": "control passed; exercising hook H4 with duplicate-concurrent delivery",
+      "attempt": 1,
+      "at": "2026-12-22T23:14:03.036Z"
+    },
+    {
+      "from": "exercising",
+      "to": "checking",
+      "reason": "exercise finished with verdict fail",
+      "attempt": 1,
+      "at": "2026-12-22T23:14:07.941Z"
+    },
+    {
+      "from": "checking",
+      "to": "reproduced",
+      "reason": "reproduced in 3 of 3 runs: violated one-charge-per-order,one-order-per-order,one-receipt-per-order",
+      "attempt": 1,
+      "at": "2026-12-22T23:14:17.845Z"
+    }
+  ],
+  "attempt": 1,
+  "inputs": [
+    {
+      "orderId": "A",
+      "customerId": "cust_001",
+      "amountPaise": 50000,
+      "currency": "INR",
+      "paymentToken": "tok_ok"
+    }
+  ]
+}

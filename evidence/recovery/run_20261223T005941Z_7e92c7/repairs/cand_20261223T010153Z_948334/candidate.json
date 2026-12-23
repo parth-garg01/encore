@@ -1,0 +1,112 @@
+{
+  "schemaVersion": "encore/1",
+  "runId": "run_20261223T005941Z_7e92c7",
+  "at": "2026-12-23T01:01:53.499Z",
+  "correlationId": "fnd_20261223T010016Z_32ed6c",
+  "candidateId": "cand_20261223T010153Z_948334",
+  "findingId": "fnd_20261223T010016Z_32ed6c",
+  "attempt": 1,
+  "state": "quality_pending",
+  "transitions": [
+    {
+      "from": "proposed",
+      "to": "editing",
+      "reason": "repair requested: provider-idempotency-key",
+      "attempt": 1,
+      "at": "2026-12-23T01:01:53.630Z"
+    },
+    {
+      "from": "editing",
+      "to": "replaying",
+      "reason": "replaying old and new inputs on the candidate revision",
+      "attempt": 1,
+      "at": "2026-12-23T01:02:47.808Z"
+    },
+    {
+      "from": "replaying",
+      "to": "quality_pending",
+      "reason": "every replay and control passed on the candidate revision",
+      "attempt": 1,
+      "at": "2026-12-23T01:03:02.150Z"
+    }
+  ],
+  "parentSha": "a27e1400bba9c6508199d7b394ae1080b177232e",
+  "candidateSha": "15bead299958c7758fbb69e5d3c46cecf16aa49b",
+  "branch": "encore/repair/fnd_20261223T010016Z_32ed6c/a1",
+  "patchHash": "sha256:606ba1c9da97e8e3581ca8661e1f8b65118e8c72e856fd348fb843318f990cb1",
+  "patchPath": "repairs/cand_20261223T010153Z_948334/patch.diff",
+  "changedFiles": [
+    "examples/checkout/src/orders.ts",
+    "examples/checkout/src/payments.ts",
+    "examples/checkout/src/receipts.ts",
+    "examples/checkout/test/regression/equal-value-orders.test.ts"
+  ],
+  "linesChanged": 62,
+  "editor": {
+    "tool": "tirion",
+    "sessionId": null,
+    "exitCode": 0,
+    "outcome": "success",
+    "durationMs": 42196,
+    "summary": "The fix makes the charge, order and receipt steps safe to repeat, so a redelivered job no longer duplicates them. I only ran `tsc --noEmit` from the repo root, which passed. I did not run the regression test, as instructed, so it is untested here.\n\n- **`src/payments.ts`:** the charge request now sends `Idempotency-Key: checkout:charge:<orderId>`. A retry replays the original charge, and the provider counts it as one. The key is per order, so equal-value orders A and B don't collide.\n- **`src/receipts.ts`:** the receipt request sends `Idempotency-Key: checkout:receipt:<orderId>`, for the same reason.\n- **`src/orders.ts`:** `insertOrder` now runs in a transaction under `pg_advisory_xact_lock` on the order id. If a row for that order already exists, it returns that row's id instead of inserting again. This avoids a migration, since `migrations` is protected and `orders.order_id` has no unique constraint.\n- **`test/regression/equal-value-orders.test.ts`:** a new test runs the H2 scenario with the default orders A and B. They are the same customer and ₹500 (50000 paise). For each order it asserts exactly one charge, one successful charge, one order row and one receipt.\n\nI did not touch retries, jobs, error handling, protected paths or any hard-coded order IDs, and nothing deduplicates by customer plus amount.\n\nStatic checks on the four changed files pass. I did not run the regression test or the checkout test suite, as the task instructed.\n\n- **`npx tsc --noEmit -p .`:** the root `tsconfig.json` includes `examples/*/src` and `examples/*/test`. It passed after my last edit.\n- **`npx eslint`** on `payments.ts`, `receipts.ts`, `orders.ts` and the new regression test: exit 0."
+  },
+  "policyViolations": [],
+  "regressionTest": {
+    "path": "test/regression/equal-value-orders.test.ts",
+    "failsOnBaseline": true,
+    "passesOnCandidate": true
+  },
+  "verification": [
+    {
+      "caseId": "case_20261223T005941Z_d2cf74",
+      "attempt": 1,
+      "verdict": "pass"
+    },
+    {
+      "caseId": "case_20261223T005941Z_43ef74",
+      "attempt": 1,
+      "verdict": "pass"
+    },
+    {
+      "caseId": "case_20261223T005942Z_095a72",
+      "attempt": 1,
+      "verdict": "pass"
+    },
+    {
+      "caseId": "case_20261223T005941Z_d2cf74",
+      "attempt": 1,
+      "verdict": "pass"
+    }
+  ],
+  "gate": {
+    "status": "unavailable",
+    "revision": null,
+    "projectKey": null,
+    "branch": "encore/repair/fnd_20261223T010016Z_32ed6c/a1",
+    "pullRequest": null,
+    "analysisId": null,
+    "url": null,
+    "conditions": [],
+    "issues": [],
+    "checkedAt": "2026-12-23T01:03:02.162Z",
+    "detail": "no quality gate checker is configured"
+  },
+  "gateHistory": [
+    {
+      "status": "unavailable",
+      "revision": null,
+      "projectKey": null,
+      "branch": "encore/repair/fnd_20261223T010016Z_32ed6c/a1",
+      "pullRequest": null,
+      "analysisId": null,
+      "url": null,
+      "conditions": [],
+      "issues": [],
+      "checkedAt": "2026-12-23T01:03:02.162Z",
+      "detail": "no quality gate checker is configured"
+    }
+  ],
+  "prUrl": null,
+  "limitations": [],
+  "recommendedAction": "Review the patch; quality gate unavailable"
+}

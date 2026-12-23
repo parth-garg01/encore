@@ -1,0 +1,113 @@
+{
+  "schemaVersion": "encore/1",
+  "runId": "run_20261222T173353Z_8d1471",
+  "at": "2026-12-22T23:34:07.035Z",
+  "caseId": "case_20261222T233353Z_75e4fc",
+  "attempt": 2,
+  "kind": "exercise",
+  "revision": "baseline",
+  "sourceSha": "8adfbcd0a8e6fadb2a4050b189bc4bbfd0568d58",
+  "hookReached": true,
+  "persistedRowIds": {
+    "charges": [
+      "ch_cdad914f60ce542a",
+      "ch_89b897ff0d85901f"
+    ],
+    "orders": [
+      "ord_c2e6803081b12aff"
+    ],
+    "receipts": [
+      "rcpt_b918fbe816a1b8c6"
+    ],
+    "attempts": [
+      "att_2141395f031fbbc3",
+      "att_49ef7fd5f6ae1f0d"
+    ]
+  },
+  "counts": [
+    {
+      "orderId": "A",
+      "charges": 2,
+      "successfulCharges": 2,
+      "orders": 1,
+      "receipts": 1,
+      "attempts": 2
+    }
+  ],
+  "invariants": [
+    {
+      "invariant": "one-charge-per-order",
+      "orderId": "A",
+      "ok": false,
+      "expected": "exactly 1 successful charge",
+      "observed": "2 successful charges: ch_cdad914f60ce542a, ch_89b897ff0d85901f"
+    },
+    {
+      "invariant": "one-order-per-order",
+      "orderId": "A",
+      "ok": true,
+      "expected": "exactly 1 order row",
+      "observed": "1 order row: ord_c2e6803081b12aff"
+    },
+    {
+      "invariant": "one-receipt-per-order",
+      "orderId": "A",
+      "ok": true,
+      "expected": "exactly 1 receipt",
+      "observed": "1 receipt: rcpt_b918fbe816a1b8c6"
+    },
+    {
+      "invariant": "effects-match-input",
+      "orderId": "A",
+      "ok": true,
+      "expected": "charge, order, receipt and stored input match cust_001 50000 INR [synthetic-recipient]",
+      "observed": "all effects match the input"
+    },
+    {
+      "invariant": "no-orphan-effects",
+      "orderId": null,
+      "ok": true,
+      "expected": "no effect without a planned order",
+      "observed": "no orphan effects"
+    },
+    {
+      "invariant": "no-orphan-effects",
+      "orderId": "A",
+      "ok": false,
+      "expected": "every successful charge is referenced by an order",
+      "observed": "1 successful charge with no order: ch_cdad914f60ce542a"
+    },
+    {
+      "invariant": "jobs-terminal",
+      "orderId": "A",
+      "ok": true,
+      "expected": "accepted order has at least one job and every job is completed, failed or stalled",
+      "observed": "msg_94886f0635e40917=completed"
+    }
+  ],
+  "finalJobStates": [
+    {
+      "orderId": "A",
+      "jobId": "msg_94886f0635e40917",
+      "state": "completed"
+    }
+  ],
+  "elapsedMs": 3057,
+  "verdict": "fail",
+  "verdictReason": "violated one-charge-per-order, no-orphan-effects — one-charge-per-order (A): 2 successful charges: ch_cdad914f60ce542a, ch_89b897ff0d85901f | no-orphan-effects (A): 1 successful charge with no order: ch_cdad914f60ce542a",
+  "serviceVersions": {
+    "postgres": "17.11 (Homebrew)",
+    "redis": "8.12.2",
+    "node": "v26.13.0",
+    "bullmq": "6.9.0",
+    "adapter": "bullmq-checkout@1",
+    "provider": "mock-provider@1"
+  },
+  "barrierEvents": [
+    {
+      "hook": "H1",
+      "at": "2026-12-22T23:34:04.378Z",
+      "exitObserved": true
+    }
+  ]
+}

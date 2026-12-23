@@ -1,0 +1,55 @@
+{
+  "schemaVersion": "encore/1",
+  "runId": "run_20261222T173353Z_8d1471",
+  "at": "2026-12-22T17:44:08.606Z",
+  "caseId": "case_20261222T174353Z_f14b5b",
+  "findingId": "fnd_20261222T174408Z_9f00b1",
+  "verdict": "reproduced",
+  "verdictReason": "reproduced in 3 of 3 runs: violated one-charge-per-order,one-order-per-order,one-receipt-per-order",
+  "controlVerdict": "pass",
+  "reproductions": 3,
+  "observed": [
+    {
+      "orderId": "A",
+      "charges": 3,
+      "orders": 3,
+      "receipts": 2
+    },
+    {
+      "orderId": "C",
+      "charges": 2,
+      "orders": 2,
+      "receipts": 2
+    }
+  ],
+  "expected": [
+    {
+      "orderId": "A",
+      "charges": 1,
+      "orders": 1,
+      "receipts": 1
+    },
+    {
+      "orderId": "C",
+      "charges": 1,
+      "orders": 1,
+      "receipts": 1
+    }
+  ],
+  "violated": [
+    "one-charge-per-order",
+    "one-order-per-order",
+    "one-receipt-per-order"
+  ],
+  "replayRecipe": "node apps/runner/src/cli.ts replay --run run_20261222T173353Z_8d1471 --case case_20261222T174353Z_f14b5b --revision baseline",
+  "analysis": {
+    "summary": "Verdict: reproduced. Order A shows 3 charges, 3 orders and 2 receipts for a single logical order. Order C shows 2 charges, 2 orders and 2 receipts. Delivery pattern was duplicate-sequential, so the same request was delivered more than once in sequence. Violated invariants: one-charge-per-order, one-order-per-order, one-receipt-per-order.",
+    "minimizeTo": [
+      "A",
+      "C"
+    ],
+    "suspectedCause": "Interruption hook H3 combined with sequential duplicate delivery suggests the order-creation and payment path lacks idempotency. After the interruption the request is retried or redelivered and each delivery is processed as new, creating extra orders, charges and receipts. A receives three deliveries, with one receipt missing, so the interruption likely hit between charge and receipt.",
+    "businessImpact": "Customers are charged multiple times and get duplicate orders for one purchase, causing refunds, support load, chargeback risk and loss of trust. Missing receipts on A also complicate reconciliation."
+  },
+  "decidedBy": "model"
+}

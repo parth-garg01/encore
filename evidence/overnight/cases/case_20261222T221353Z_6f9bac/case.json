@@ -1,0 +1,84 @@
+{
+  "schemaVersion": "encore/1",
+  "runId": "run_20261222T173353Z_8d1471",
+  "at": "2026-12-22T22:14:01.070Z",
+  "caseId": "case_20261222T221353Z_6f9bac",
+  "target": "checkout",
+  "workflow": "checkout",
+  "phase": "reproduced",
+  "revision": "baseline",
+  "seed": 67,
+  "hook": "H2",
+  "interruptions": 1,
+  "deliveryPattern": "single",
+  "providerDelayMs": 0,
+  "expectedInvariants": [
+    "one-charge-per-order",
+    "one-order-per-order",
+    "one-receipt-per-order",
+    "effects-match-input",
+    "no-orphan-effects",
+    "jobs-terminal"
+  ],
+  "sourceSha": "8adfbcd0a8e6fadb2a4050b189bc4bbfd0568d58",
+  "reason": "Single delivery with H2 (charge exists, order missing) has not been run with 1 interruption and 3 orders. Coverage only has H2 single at 1 interruption with 2 orders, and 2 interruptions with 2 and 3 orders. This fills the gap without repeating a covered combination, and H2 recovery depends on the order-commit path.",
+  "sourceRefs": [
+    "src/worker.ts",
+    "src/payments.ts",
+    "src/orders.ts"
+  ],
+  "transitions": [
+    {
+      "from": "planned",
+      "to": "control",
+      "reason": "running the no-fault control on a clean dataset",
+      "attempt": 1,
+      "at": "2026-12-22T22:14:01.163Z"
+    },
+    {
+      "from": "control",
+      "to": "exercising",
+      "reason": "control passed; exercising hook H2 with single delivery",
+      "attempt": 1,
+      "at": "2026-12-22T22:14:01.977Z"
+    },
+    {
+      "from": "exercising",
+      "to": "checking",
+      "reason": "exercise finished with verdict fail",
+      "attempt": 1,
+      "at": "2026-12-22T22:14:04.959Z"
+    },
+    {
+      "from": "checking",
+      "to": "reproduced",
+      "reason": "reproduced in 3 of 3 runs: violated no-orphan-effects,one-charge-per-order",
+      "attempt": 1,
+      "at": "2026-12-22T22:14:10.892Z"
+    }
+  ],
+  "attempt": 1,
+  "inputs": [
+    {
+      "orderId": "A",
+      "customerId": "cust_001",
+      "amountPaise": 50000,
+      "currency": "INR",
+      "paymentToken": "tok_ok"
+    },
+    {
+      "orderId": "C",
+      "customerId": "cust_002",
+      "amountPaise": 98381,
+      "currency": "INR",
+      "paymentToken": "tok_ok"
+    },
+    {
+      "orderId": "E",
+      "customerId": "cust_003",
+      "amountPaise": 48685,
+      "currency": "INR",
+      "paymentToken": "tok_ok"
+    }
+  ]
+}

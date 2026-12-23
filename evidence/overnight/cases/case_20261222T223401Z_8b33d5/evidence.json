@@ -1,0 +1,53 @@
+{
+  "schemaVersion": "encore/1",
+  "runId": "run_20261222T173353Z_8d1471",
+  "at": "2026-12-22T22:34:23.782Z",
+  "caseId": "case_20261222T223401Z_8b33d5",
+  "findingId": "fnd_20261222T183423Z_9d9666",
+  "verdict": "reproduced",
+  "verdictReason": "reproduced in 3 of 3 runs: violated one-charge-per-order,one-order-per-order",
+  "controlVerdict": "pass",
+  "reproductions": 3,
+  "observed": [
+    {
+      "orderId": "A",
+      "charges": 3,
+      "orders": 3,
+      "receipts": 1
+    },
+    {
+      "orderId": "C",
+      "charges": 1,
+      "orders": 1,
+      "receipts": 1
+    }
+  ],
+  "expected": [
+    {
+      "orderId": "A",
+      "charges": 1,
+      "orders": 1,
+      "receipts": 1
+    },
+    {
+      "orderId": "C",
+      "charges": 1,
+      "orders": 1,
+      "receipts": 1
+    }
+  ],
+  "violated": [
+    "one-charge-per-order",
+    "one-order-per-order"
+  ],
+  "replayRecipe": "node apps/runner/src/cli.ts replay --run run_20261222T173353Z_8d1471 --case case_20261222T223401Z_8b33d5 --revision baseline",
+  "analysis": {
+    "summary": "Verdict is reproduced. Order A shows duplicate processing: 3 charges and 3 orders but only 1 receipt, violating one-charge-per-order and one-order-per-order. Order C behaved correctly with 1 charge, 1 order and 1 receipt. Delivery pattern was single, so the duplication occurred without redelivery of the input.",
+    "minimizeTo": [
+      "A"
+    ],
+    "suspectedCause": "Hook H3 interrupted processing in a way that left order A's work unacknowledged or its idempotency record uncommitted. The retry or recovery path then re-executed order creation and charging without deduplication, producing 3 orders and 3 charges for A while only one receipt was issued. Order C was unaffected, so the defect appears tied to A's interrupted flow.",
+    "businessImpact": "Customers can be charged multiple times and have duplicate orders created for a single purchase, risking refunds, chargebacks, and loss of trust."
+  },
+  "decidedBy": "model"
+}

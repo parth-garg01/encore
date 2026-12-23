@@ -1,0 +1,54 @@
+{
+  "schemaVersion": "encore/1",
+  "runId": "run_20261222T173353Z_8d1471",
+  "at": "2026-12-22T17:54:13.073Z",
+  "caseId": "case_20261222T175357Z_e43c29",
+  "findingId": "fnd_20261222T175413Z_006b4b",
+  "verdict": "reproduced",
+  "verdictReason": "reproduced in 3 of 3 runs: violated one-charge-per-order,one-order-per-order,one-receipt-per-order",
+  "controlVerdict": "pass",
+  "reproductions": 3,
+  "observed": [
+    {
+      "orderId": "A",
+      "charges": 3,
+      "orders": 3,
+      "receipts": 3
+    },
+    {
+      "orderId": "C",
+      "charges": 2,
+      "orders": 2,
+      "receipts": 2
+    }
+  ],
+  "expected": [
+    {
+      "orderId": "A",
+      "charges": 1,
+      "orders": 1,
+      "receipts": 1
+    },
+    {
+      "orderId": "C",
+      "charges": 1,
+      "orders": 1,
+      "receipts": 1
+    }
+  ],
+  "violated": [
+    "one-charge-per-order",
+    "one-order-per-order",
+    "one-receipt-per-order"
+  ],
+  "replayRecipe": "node apps/runner/src/cli.ts replay --run run_20261222T173353Z_8d1471 --case case_20261222T175357Z_e43c29 --revision baseline",
+  "analysis": {
+    "summary": "Verdict: reproduced. Duplicate-sequential delivery (hook H4) caused repeated processing. Order A has 3 charges, 3 orders and 3 receipts; order C has 2 charges, 2 orders and 2 receipts. Each order should have exactly one of each, so the one-charge-per-order, one-order-per-order and one-receipt-per-order invariants are all violated.",
+    "minimizeTo": [
+      "A"
+    ],
+    "suspectedCause": "The interruption at hook H4 causes the same request to be redelivered sequentially, and the handler lacks idempotency protection (no dedupe key or uniqueness check on order ID). Each redelivery creates a new order, charge and receipt instead of being recognized as a duplicate. Order A, with 3 copies, shows the effect repeating across multiple redeliveries.",
+    "businessImpact": "Customers are charged multiple times for a single order and receive duplicate receipts, causing overbilling, refund and chargeback costs, and loss of customer trust."
+  },
+  "decidedBy": "model"
+}

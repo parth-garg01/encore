@@ -1,0 +1,327 @@
+{
+  "schemaVersion": "encore/1",
+  "runId": "run_20261222T173353Z_8d1471",
+  "at": "2026-12-22T20:34:10.627Z",
+  "caseId": "case_20261222T203353Z_857ef2",
+  "attempt": 1,
+  "kind": "exercise",
+  "revision": "baseline",
+  "sourceSha": "8adfbcd0a8e6fadb2a4050b189bc4bbfd0568d58",
+  "hookReached": true,
+  "persistedRowIds": {
+    "charges": [
+      "ch_e6c12c87e6227324",
+      "ch_2837f27a473f8df5",
+      "ch_a2a48e75a05f461b",
+      "ch_aab8ce209de6612d",
+      "ch_e4946e89d22afecc",
+      "ch_5062f3ace33bd3c3",
+      "ch_302d691604dc3adc",
+      "ch_4dfff75e17365bcd",
+      "ch_331bc1d93ac206eb"
+    ],
+    "orders": [
+      "ord_1c23276bdf9c3c4a",
+      "ord_1fc1265854accc9b",
+      "ord_6172b8146948168c",
+      "ord_d5030dade4885c8c",
+      "ord_755030f0aaa14d70",
+      "ord_25006ad7cd5b5a08",
+      "ord_9a10fbc2721bc514",
+      "ord_cf57f649b5fb6964"
+    ],
+    "receipts": [
+      "rcpt_18d5be6ff1f47cf1",
+      "rcpt_a0ca4ef401686eb5",
+      "rcpt_6ec1ef79d4a43bf4",
+      "rcpt_2d3554ec67ee2e4c",
+      "rcpt_649e0ed7238b4ab3",
+      "rcpt_75e53915a542aa25",
+      "rcpt_f0ee48a6eaec9610",
+      "rcpt_c92d1a994d8adcca"
+    ],
+    "attempts": [
+      "att_909d03ef0b1a74c0",
+      "att_9d62224824d52bee",
+      "att_9764a1508165f5f2",
+      "att_adb66e4f61637cf9",
+      "att_a070d17263f1efbb",
+      "att_5a0d445a126bf7dc",
+      "att_1a8f89330bf93376",
+      "att_8f87c5b87523c25e",
+      "att_365c605c11d16ced",
+      "att_207b9050344a07f5"
+    ]
+  },
+  "counts": [
+    {
+      "orderId": "A",
+      "charges": 3,
+      "successfulCharges": 3,
+      "orders": 2,
+      "receipts": 2,
+      "attempts": 4
+    },
+    {
+      "orderId": "B",
+      "charges": 2,
+      "successfulCharges": 2,
+      "orders": 2,
+      "receipts": 2,
+      "attempts": 2
+    },
+    {
+      "orderId": "C",
+      "charges": 2,
+      "successfulCharges": 2,
+      "orders": 2,
+      "receipts": 2,
+      "attempts": 2
+    },
+    {
+      "orderId": "E",
+      "charges": 2,
+      "successfulCharges": 2,
+      "orders": 2,
+      "receipts": 2,
+      "attempts": 2
+    }
+  ],
+  "invariants": [
+    {
+      "invariant": "one-charge-per-order",
+      "orderId": "A",
+      "ok": false,
+      "expected": "exactly 1 successful charge",
+      "observed": "3 successful charges: ch_e6c12c87e6227324, ch_4dfff75e17365bcd, ch_331bc1d93ac206eb"
+    },
+    {
+      "invariant": "one-charge-per-order",
+      "orderId": "B",
+      "ok": false,
+      "expected": "exactly 1 successful charge",
+      "observed": "2 successful charges: ch_2837f27a473f8df5, ch_a2a48e75a05f461b"
+    },
+    {
+      "invariant": "one-charge-per-order",
+      "orderId": "C",
+      "ok": false,
+      "expected": "exactly 1 successful charge",
+      "observed": "2 successful charges: ch_aab8ce209de6612d, ch_e4946e89d22afecc"
+    },
+    {
+      "invariant": "one-charge-per-order",
+      "orderId": "E",
+      "ok": false,
+      "expected": "exactly 1 successful charge",
+      "observed": "2 successful charges: ch_5062f3ace33bd3c3, ch_302d691604dc3adc"
+    },
+    {
+      "invariant": "one-order-per-order",
+      "orderId": "A",
+      "ok": false,
+      "expected": "exactly 1 order row",
+      "observed": "2 order rows: ord_9a10fbc2721bc514, ord_cf57f649b5fb6964"
+    },
+    {
+      "invariant": "one-order-per-order",
+      "orderId": "B",
+      "ok": false,
+      "expected": "exactly 1 order row",
+      "observed": "2 order rows: ord_1c23276bdf9c3c4a, ord_1fc1265854accc9b"
+    },
+    {
+      "invariant": "one-order-per-order",
+      "orderId": "C",
+      "ok": false,
+      "expected": "exactly 1 order row",
+      "observed": "2 order rows: ord_6172b8146948168c, ord_d5030dade4885c8c"
+    },
+    {
+      "invariant": "one-order-per-order",
+      "orderId": "E",
+      "ok": false,
+      "expected": "exactly 1 order row",
+      "observed": "2 order rows: ord_755030f0aaa14d70, ord_25006ad7cd5b5a08"
+    },
+    {
+      "invariant": "one-receipt-per-order",
+      "orderId": "A",
+      "ok": false,
+      "expected": "exactly 1 receipt",
+      "observed": "2 receipts: rcpt_f0ee48a6eaec9610, rcpt_c92d1a994d8adcca"
+    },
+    {
+      "invariant": "one-receipt-per-order",
+      "orderId": "B",
+      "ok": false,
+      "expected": "exactly 1 receipt",
+      "observed": "2 receipts: rcpt_18d5be6ff1f47cf1, rcpt_a0ca4ef401686eb5"
+    },
+    {
+      "invariant": "one-receipt-per-order",
+      "orderId": "C",
+      "ok": false,
+      "expected": "exactly 1 receipt",
+      "observed": "2 receipts: rcpt_6ec1ef79d4a43bf4, rcpt_2d3554ec67ee2e4c"
+    },
+    {
+      "invariant": "one-receipt-per-order",
+      "orderId": "E",
+      "ok": false,
+      "expected": "exactly 1 receipt",
+      "observed": "2 receipts: rcpt_649e0ed7238b4ab3, rcpt_75e53915a542aa25"
+    },
+    {
+      "invariant": "effects-match-input",
+      "orderId": "A",
+      "ok": true,
+      "expected": "charge, order, receipt and stored input match cust_001 50000 INR [synthetic-recipient]",
+      "observed": "all effects match the input"
+    },
+    {
+      "invariant": "effects-match-input",
+      "orderId": "B",
+      "ok": true,
+      "expected": "charge, order, receipt and stored input match cust_001 50000 INR [synthetic-recipient]",
+      "observed": "all effects match the input"
+    },
+    {
+      "invariant": "effects-match-input",
+      "orderId": "C",
+      "ok": true,
+      "expected": "charge, order, receipt and stored input match cust_002 66654 INR [synthetic-recipient]",
+      "observed": "all effects match the input"
+    },
+    {
+      "invariant": "effects-match-input",
+      "orderId": "E",
+      "ok": true,
+      "expected": "charge, order, receipt and stored input match cust_003 18673 INR [synthetic-recipient]",
+      "observed": "all effects match the input"
+    },
+    {
+      "invariant": "no-orphan-effects",
+      "orderId": null,
+      "ok": true,
+      "expected": "no effect without a planned order",
+      "observed": "no orphan effects"
+    },
+    {
+      "invariant": "no-orphan-effects",
+      "orderId": "A",
+      "ok": false,
+      "expected": "every successful charge is referenced by an order",
+      "observed": "1 successful charge with no order: ch_e6c12c87e6227324"
+    },
+    {
+      "invariant": "no-orphan-effects",
+      "orderId": "B",
+      "ok": true,
+      "expected": "every successful charge is referenced by an order",
+      "observed": "every successful charge has an order"
+    },
+    {
+      "invariant": "no-orphan-effects",
+      "orderId": "C",
+      "ok": true,
+      "expected": "every successful charge is referenced by an order",
+      "observed": "every successful charge has an order"
+    },
+    {
+      "invariant": "no-orphan-effects",
+      "orderId": "E",
+      "ok": true,
+      "expected": "every successful charge is referenced by an order",
+      "observed": "every successful charge has an order"
+    },
+    {
+      "invariant": "jobs-terminal",
+      "orderId": "A",
+      "ok": true,
+      "expected": "accepted order has at least one job and every job is completed, failed or stalled",
+      "observed": "msg_2bd3cffd51fec938=completed, msg_1a916778b80da63b=completed"
+    },
+    {
+      "invariant": "jobs-terminal",
+      "orderId": "B",
+      "ok": true,
+      "expected": "accepted order has at least one job and every job is completed, failed or stalled",
+      "observed": "msg_6c0115f68637be28=completed, msg_7baa8ff24f56db5b=completed"
+    },
+    {
+      "invariant": "jobs-terminal",
+      "orderId": "C",
+      "ok": true,
+      "expected": "accepted order has at least one job and every job is completed, failed or stalled",
+      "observed": "msg_b39b31bfcc5fe5bc=completed, msg_ebd908d2e4ca1aaa=completed"
+    },
+    {
+      "invariant": "jobs-terminal",
+      "orderId": "E",
+      "ok": true,
+      "expected": "accepted order has at least one job and every job is completed, failed or stalled",
+      "observed": "msg_7b6fbdee50a4d362=completed, msg_284021c30a4f24a4=completed"
+    }
+  ],
+  "finalJobStates": [
+    {
+      "orderId": "A",
+      "jobId": "msg_2bd3cffd51fec938",
+      "state": "completed"
+    },
+    {
+      "orderId": "A",
+      "jobId": "msg_1a916778b80da63b",
+      "state": "completed"
+    },
+    {
+      "orderId": "B",
+      "jobId": "msg_6c0115f68637be28",
+      "state": "completed"
+    },
+    {
+      "orderId": "B",
+      "jobId": "msg_7baa8ff24f56db5b",
+      "state": "completed"
+    },
+    {
+      "orderId": "C",
+      "jobId": "msg_b39b31bfcc5fe5bc",
+      "state": "completed"
+    },
+    {
+      "orderId": "C",
+      "jobId": "msg_ebd908d2e4ca1aaa",
+      "state": "completed"
+    },
+    {
+      "orderId": "E",
+      "jobId": "msg_7b6fbdee50a4d362",
+      "state": "completed"
+    },
+    {
+      "orderId": "E",
+      "jobId": "msg_284021c30a4f24a4",
+      "state": "completed"
+    }
+  ],
+  "elapsedMs": 3250,
+  "verdict": "fail",
+  "verdictReason": "violated one-charge-per-order, one-order-per-order, one-receipt-per-order, no-orphan-effects — one-charge-per-order (A): 3 successful charges: ch_e6c12c87e6227324, ch_4dfff75e17365bcd, ch_331bc1d93ac206eb | one-order-per-order (A): 2 order rows: ord_9a10fbc2721bc514, ord_cf57f649b5fb6964 | one-receipt-per-order (A): 2 receipts: rcpt_f0ee48a6eaec9610, rcpt_c92d1a994d8adcca | no-orphan-effects (A): 1 successful charge with no order: ch_e6c12c87e6227324",
+  "serviceVersions": {
+    "postgres": "17.11 (Homebrew)",
+    "redis": "8.12.2",
+    "node": "v26.13.0",
+    "bullmq": "6.9.0",
+    "adapter": "bullmq-checkout@1",
+    "provider": "mock-provider@1"
+  },
+  "barrierEvents": [
+    {
+      "hook": "H0",
+      "at": "2026-12-22T20:34:07.777Z",
+      "exitObserved": true
+    }
+  ]
+}

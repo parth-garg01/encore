@@ -1,0 +1,103 @@
+{
+  "charges": [
+    {
+      "id": "ch_a58f268ad3527f9b",
+      "orderRef": "A",
+      "customerId": "cust_001",
+      "amountPaise": 50000,
+      "currency": "INR",
+      "status": "succeeded",
+      "idempotencyKey": null,
+      "createdAt": "2026-12-22T18:34:18.338Z"
+    },
+    {
+      "id": "ch_acaf17d53c1773c6",
+      "orderRef": "C",
+      "customerId": "cust_002",
+      "amountPaise": 39881,
+      "currency": "INR",
+      "status": "succeeded",
+      "idempotencyKey": null,
+      "createdAt": "2026-12-22T18:34:18.514Z"
+    },
+    {
+      "id": "ch_9f8298915e20e93b",
+      "orderRef": "A",
+      "customerId": "cust_001",
+      "amountPaise": 50000,
+      "currency": "INR",
+      "status": "succeeded",
+      "idempotencyKey": null,
+      "createdAt": "2026-12-22T18:34:20.504Z"
+    }
+  ],
+  "orders": [
+    {
+      "id": "ord_745e7510bb341d8e",
+      "orderId": "A",
+      "customerId": "cust_001",
+      "amountPaise": 50000,
+      "currency": "INR",
+      "chargeId": "ch_a58f268ad3527f9b",
+      "createdAt": "2026-12-22T18:34:18.346Z"
+    },
+    {
+      "id": "ord_5d47b3925026b7d8",
+      "orderId": "C",
+      "customerId": "cust_002",
+      "amountPaise": 39881,
+      "currency": "INR",
+      "chargeId": "ch_acaf17d53c1773c6",
+      "createdAt": "2026-12-22T18:34:18.517Z"
+    },
+    {
+      "id": "ord_c3a4694b16a09e35",
+      "orderId": "A",
+      "customerId": "cust_001",
+      "amountPaise": 50000,
+      "currency": "INR",
+      "chargeId": "ch_9f8298915e20e93b",
+      "createdAt": "2026-12-22T18:34:20.508Z"
+    }
+  ],
+  "receipts": [
+    {
+      "id": "rcpt_24cd1d242a449328",
+      "orderRef": "C",
+      "chargeId": "ch_acaf17d53c1773c6",
+      "amountPaise": 39881,
+      "currency": "INR",
+      "idempotencyKey": null,
+      "createdAt": "2026-12-22T18:34:18.518Z"
+    },
+    {
+      "id": "rcpt_8607ceea4c47ab01",
+      "orderRef": "A",
+      "chargeId": "ch_9f8298915e20e93b",
+      "amountPaise": 50000,
+      "currency": "INR",
+      "idempotencyKey": null,
+      "createdAt": "2026-12-22T18:34:20.510Z"
+    }
+  ],
+  "attempts": [
+    {
+      "id": "att_98930073196ba6bf",
+      "orderId": "A",
+      "attempt": 1,
+      "outcome": null
+    },
+    {
+      "id": "att_87f4d8a4958326e4",
+      "orderId": "C",
+      "attempt": 1,
+      "outcome": "completed"
+    },
+    {
+      "id": "att_a5b5ca889661ff60",
+      "orderId": "A",
+      "attempt": 1,
+      "outcome": "completed"
+    }
+  ]
+}

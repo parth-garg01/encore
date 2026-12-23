@@ -1,0 +1,42 @@
+{
+  "schemaVersion": "encore/1",
+  "runId": "run_20261222T173353Z_8d1471",
+  "at": "2026-12-22T20:14:05.355Z",
+  "caseId": "case_20261222T201353Z_d30d47",
+  "findingId": "fnd_20261222T201405Z_f9b88b",
+  "verdict": "reproduced",
+  "verdictReason": "reproduced in 3 of 3 runs: violated one-charge-per-order,one-order-per-order,one-receipt-per-order",
+  "controlVerdict": "pass",
+  "reproductions": 3,
+  "observed": [
+    {
+      "orderId": "A",
+      "charges": 2,
+      "orders": 2,
+      "receipts": 2
+    }
+  ],
+  "expected": [
+    {
+      "orderId": "A",
+      "charges": 1,
+      "orders": 1,
+      "receipts": 1
+    }
+  ],
+  "violated": [
+    "one-charge-per-order",
+    "one-order-per-order",
+    "one-receipt-per-order"
+  ],
+  "replayRecipe": "node apps/runner/src/cli.ts replay --run run_20261222T173353Z_8d1471 --case case_20261222T201353Z_d30d47 --revision baseline",
+  "analysis": {
+    "summary": "Case case_20261222T201353Z_d30d47 was reproduced with a single input order, A. The delivery pattern was duplicate-concurrent. Order A ended with 2 charges, 2 orders and 2 receipts, where exactly 1 of each is expected. All three invariants were violated: one-charge-per-order, one-order-per-order and one-receipt-per-order.",
+    "minimizeTo": [
+      "A"
+    ],
+    "suspectedCause": "No interruption hook was recorded (hook is null), so the cause is inferred from the delivery pattern alone. The duplicate-concurrent delivery likely caused two handlers to process the same event at once. There seems to be no idempotency key or atomic check-and-insert, so both passed the already-processed check and each created a charge, an order and a receipt.",
+    "businessImpact": "Customers can be double-charged and receive duplicate orders and receipts for a single purchase, which leads to refunds, support load, chargeback risk and loss of trust."
+  },
+  "decidedBy": "model"
+}

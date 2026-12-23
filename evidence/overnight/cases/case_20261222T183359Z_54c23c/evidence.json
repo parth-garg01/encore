@@ -1,0 +1,53 @@
+{
+  "schemaVersion": "encore/1",
+  "runId": "run_20261222T173353Z_8d1471",
+  "at": "2026-12-22T18:34:23.795Z",
+  "caseId": "case_20261222T183359Z_54c23c",
+  "findingId": "fnd_20261222T183423Z_9d9666",
+  "verdict": "reproduced",
+  "verdictReason": "reproduced in 3 of 3 runs: violated one-charge-per-order,one-order-per-order",
+  "controlVerdict": "pass",
+  "reproductions": 3,
+  "observed": [
+    {
+      "orderId": "A",
+      "charges": 2,
+      "orders": 2,
+      "receipts": 1
+    },
+    {
+      "orderId": "C",
+      "charges": 1,
+      "orders": 1,
+      "receipts": 1
+    }
+  ],
+  "expected": [
+    {
+      "orderId": "A",
+      "charges": 1,
+      "orders": 1,
+      "receipts": 1
+    },
+    {
+      "orderId": "C",
+      "charges": 1,
+      "orders": 1,
+      "receipts": 1
+    }
+  ],
+  "violated": [
+    "one-charge-per-order",
+    "one-order-per-order"
+  ],
+  "replayRecipe": "node apps/runner/src/cli.ts replay --run run_20261222T173353Z_8d1471 --case case_20261222T183359Z_54c23c --revision baseline",
+  "analysis": {
+    "summary": "Verdict: reproduced. Order A shows 2 charges, 2 orders and 1 receipt, violating one-charge-per-order and one-order-per-order (duplicate processing of a single logical order). Order C is clean: 1 charge, 1 order, 1 receipt. Delivery pattern was single, so the duplication happened without redelivery from the sender.",
+    "minimizeTo": [
+      "A"
+    ],
+    "suspectedCause": "Hook H3 interruption likely hit after the charge and order were committed but before the receipt or completion was recorded. The retry or recovery path then re-executed the work without an idempotency check, producing a second charge and a second order for A. Only one receipt was written.",
+    "businessImpact": "Customers can be double-charged and get duplicate orders, which leads to refunds, support load, chargeback risk and loss of trust."
+  },
+  "decidedBy": "model"
+}

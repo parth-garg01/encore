@@ -1,0 +1,40 @@
+{
+  "runId": "run_20261223T005941Z_7e92c7",
+  "sourceSha": "a27e1400bba9c6508199d7b394ae1080b177232e",
+  "manifestDigest": "sha256:8b737fa0af95545b9b4512cffa65cf76b0ff2633a1f0b7df7bade9e44affc7c2",
+  "configDigest": "sha256:019042b876e6da5bc3f19ecb47978ba7f009944d3853fb2e51245e62015732c8",
+  "startedAt": "2026-12-23T00:59:41.300Z",
+  "profile": "drill",
+  "seed": 7,
+  "lab": "real",
+  "model": "policy",
+  "target": "checkout",
+  "versions": {
+    "node": "v26.13.0",
+    "omegaCore": "1.9.0",
+    "encore": "0.1.0"
+  },
+  "endedAt": "2026-12-23T01:04:16.820Z",
+  "elapsedMs": 275520,
+  "limits": {
+    "maxCases": 4,
+    "maxWaitingCases": 8,
+    "maxActiveLabs": 2,
+    "modelCallBudget": 150,
+    "modelCallTimeoutS": 120,
+    "maxRepairAttempts": 2
+  },
+  "workload": {
+    "cases": 4,
+    "labExecutions": 36,
+    "baselineExecutions": 14,
+    "candidateExecutions": 22,
+    "repairAttempts": 3,
+    "modelCalls": 0
+  },
+  "interruptions": {
+    "workerStops": 21,
+    "controllerCrashes": 1,
+    "controllerResumes": 1
+  }
+}

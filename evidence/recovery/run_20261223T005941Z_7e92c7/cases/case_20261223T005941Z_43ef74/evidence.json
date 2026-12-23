@@ -1,0 +1,65 @@
+{
+  "schemaVersion": "encore/1",
+  "runId": "run_20261223T005941Z_7e92c7",
+  "at": "2026-12-23T00:59:52.383Z",
+  "caseId": "case_20261223T005941Z_43ef74",
+  "findingId": "fnd_20261223T005952Z_044d92",
+  "verdict": "reproduced",
+  "verdictReason": "reproduced in 3 of 3 runs: violated no-orphan-effects,one-charge-per-order",
+  "controlVerdict": "pass",
+  "reproductions": 3,
+  "observed": [
+    {
+      "orderId": "A",
+      "charges": 2,
+      "orders": 1,
+      "receipts": 1
+    },
+    {
+      "orderId": "B",
+      "charges": 1,
+      "orders": 1,
+      "receipts": 1
+    },
+    {
+      "orderId": "C",
+      "charges": 1,
+      "orders": 1,
+      "receipts": 1
+    }
+  ],
+  "expected": [
+    {
+      "orderId": "A",
+      "charges": 1,
+      "orders": 1,
+      "receipts": 1
+    },
+    {
+      "orderId": "B",
+      "charges": 1,
+      "orders": 1,
+      "receipts": 1
+    },
+    {
+      "orderId": "C",
+      "charges": 1,
+      "orders": 1,
+      "receipts": 1
+    }
+  ],
+  "violated": [
+    "no-orphan-effects",
+    "one-charge-per-order"
+  ],
+  "replayRecipe": "node apps/runner/src/cli.ts replay --run run_20261223T005941Z_7e92c7 --case case_20261223T005941Z_43ef74 --revision baseline",
+  "analysis": {
+    "summary": "Case case_20261223T005941Z_43ef74 (H2, single) verdict reproduced. A: 2 charge(s), 1 order(s), 1 receipt(s); B: 1 charge(s), 1 order(s), 1 receipt(s); C: 1 charge(s), 1 order(s), 1 receipt(s).",
+    "minimizeTo": [
+      "A"
+    ],
+    "suspectedCause": "Violated no-orphan-effects, one-charge-per-order after interruption at H2 (After response, before order commit: charge exists and order is missing).",
+    "businessImpact": "Order A charged 2 times"
+  },
+  "decidedBy": "policy"
+}

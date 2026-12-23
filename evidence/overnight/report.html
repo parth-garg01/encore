@@ -1,0 +1,529 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Encore morning report · checkout · run_20261222T173353Z_8d1471</title>
+<style>
+:root { color-scheme: light; }
+body { margin: 0; background: #faf7f2; color: #1b1f2a; font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 56rem; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
+h1 { font-size: 1.7rem; margin: 0 0 0.5rem; }
+h2 { font-size: 1.25rem; margin: 2.2rem 0 0.6rem; border-bottom: 1px solid #d9d2c5; padding-bottom: 0.25rem; }
+h3 { font-size: 1.05rem; margin: 1.2rem 0 0.4rem; }
+code { font: 0.9em ui-monospace, SFMono-Regular, Menlo, monospace; background: #f0ebe1; padding: 0.1em 0.3em; border-radius: 3px; word-break: break-all; }
+table { border-collapse: collapse; width: 100%; margin: 0.5rem 0; }
+th, td { text-align: left; padding: 0.3rem 0.6rem; border-bottom: 1px solid #e3ddd0; vertical-align: top; }
+a { color: #0f766e; }
+.headline { font-size: 1.1rem; font-weight: 600; }
+.banner { background: #fff1e6; border-left: 4px solid #e8590c; color: #1b1f2a; padding: 0.6rem 0.9rem; font-weight: 700; }
+.ok { color: #0f766e; font-weight: 600; }
+.warn { color: #e8590c; font-weight: 600; }
+.totals td { font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<main>
+<h1>Encore morning report · checkout · run_20261222T173353Z_8d1471</h1>
+<p class="headline">Encore finished 76 of 76 planned cases and found 16 distinct defects (192 failed attempts); no repair is ready for review.</p>
+<h3>Totals</h3>
+<table class="totals">
+<thead><tr><th>Metric</th><th>Value</th></tr></thead>
+<tbody>
+<tr><th scope="row">casesPlanned</th><td data-total="casesPlanned">76</td></tr>
+<tr><th scope="row">casesFinished</th><td data-total="casesFinished">76</td></tr>
+<tr><th scope="row">casesReproduced</th><td data-total="casesReproduced">62</td></tr>
+<tr><th scope="row">casesPassed</th><td data-total="casesPassed">4</td></tr>
+<tr><th scope="row">casesInconclusive</th><td data-total="casesInconclusive">2</td></tr>
+<tr><th scope="row">casesBlocked</th><td data-total="casesBlocked">8</td></tr>
+<tr><th scope="row">failedAttempts</th><td data-total="failedAttempts">192</td></tr>
+<tr><th scope="row">distinctFindings</th><td data-total="distinctFindings">16</td></tr>
+<tr><th scope="row">verifiedRepairs</th><td data-total="verifiedRepairs">0</td></tr>
+<tr><th scope="row">rejectedRepairs</th><td data-total="rejectedRepairs">0</td></tr>
+<tr><th scope="row">unresolvedFailures</th><td data-total="unresolvedFailures">16</td></tr>
+<tr><th scope="row">modelCalls</th><td data-total="modelCalls">156</td></tr>
+<tr><th scope="row">checkpoints</th><td data-total="checkpoints">464</td></tr>
+<tr><th scope="row">resumes</th><td data-total="resumes">0</td></tr>
+<tr><th scope="row">reusedOperations</th><td data-total="reusedOperations">0</td></tr>
+</tbody>
+</table>
+<section>
+<h2>What changed overnight</h2>
+<ul>
+<li>Run ID: <code>run_20261222T173353Z_8d1471</code></li>
+<li>Started: 2026-12-22T17:33:53.223Z (2026-12-22 23:03 IST)</li>
+<li>Ended: 2026-12-22T23:48:53.269Z (2026-12-23 05:18 IST)</li>
+<li>Duration: 6h 15m 0s</li>
+<li>Source SHA: <code>8adfbcd0a8e6fadb2a4050b189bc4bbfd0568d58</code></li>
+<li>Model profile: claude-code:claude-sonnet-5-5</li>
+<li>Qualifying run: yes</li>
+<li>Cases finished: 76 of 76 planned</li>
+<li>Distinct findings: 16</li>
+<li>Failed attempts: 192</li>
+</ul>
+</section>
+<section>
+<h2>What broke</h2>
+<h3>Finding fnd_20261222T173412Z_0f7119</h3>
+<ul>
+<li>Summary: Verdict: reproduced under a duplicate-concurrent delivery pattern. Order A shows 4 charges, 2 orders and 2 receipts; orders B and C each show 2 charges, 2 orders and 2 receipts. Every input was processed twice, with A charged four times. Violated invariants: no-orphan-effects, one-charge-per-order, one-order-per-order, one-receipt-per-order.</li>
+<li>Status: repair-proposed</li>
+<li>Hook: H1 (After provider commit, before response: provider committed, worker has no response)</li>
+<li>Violated invariants: no-orphan-effects, one-charge-per-order, one-order-per-order, one-receipt-per-order</li>
+<li>Measured: 3 reproductions across 5 cases; control run pass.</li>
+<li>Reproduction cases: case_20261222T173353Z_8e641e, case_20261222T193359Z_d858e9, case_20261222T202400Z_fdb831, case_20261222T212353Z_c74c38, case_20261222T224403Z_9f2bcc</li>
+<li>Replay command: <code>node apps/runner/src/cli.ts replay --run run_20261222T173353Z_8d1471 --case case_20261222T173353Z_8e641e --revision baseline</code></li>
+<li>Hypothetical impact: Customers are double-charged on every order, and order A four times, with duplicate orders and receipts, causing refunds, support load and potential chargebacks.</li>
+</ul>
+<h3>Finding fnd_20261222T173428Z_e08f3b</h3>
+<ul>
+<li>Summary: Verdict: reproduced. Under duplicate-sequential delivery, order A produced 3 charges, 2 orders and 2 receipts; order C produced 2 charges, 2 orders and 2 receipts. Each order should have exactly 1 charge, 1 order and 1 receipt. Violated invariants: no-orphan-effects, one-charge-per-order, one-order-per-order, one-receipt-per-order. Order A shows an extra charge beyond its duplicated order and receipt, which suggests an orphan effect.</li>
+<li>Status: repair-proposed</li>
+<li>Hook: H2 (After response, before order commit: charge exists and order is missing)</li>
+<li>Violated invariants: no-orphan-effects, one-charge-per-order, one-order-per-order, one-receipt-per-order</li>
+<li>Measured: 3 reproductions across 5 cases; control run pass.</li>
+<li>Reproduction cases: case_20261222T173357Z_11f29a, case_20261222T192353Z_1a455d, case_20261222T204402Z_222086, case_20261222T211353Z_67186f, case_20261222T225403Z_219a99</li>
+<li>Replay command: <code>node apps/runner/src/cli.ts replay --run run_20261222T173353Z_8d1471 --case case_20261222T173357Z_11f29a --revision baseline</code></li>
+<li>Hypothetical impact: Customers are double or triple charged and receive duplicate orders and receipts, which risks refunds, chargebacks, fulfilment errors and loss of customer trust.</li>
+</ul>
+<h3>Finding fnd_20261222T174408Z_9f00b1</h3>
+<ul>
+<li>Summary: Verdict: reproduced. Order A shows 3 charges, 3 orders and 2 receipts for a single logical order. Order C shows 2 charges, 2 orders and 2 receipts. Delivery pattern was duplicate-sequential, so the same request was delivered more than once in sequence. Violated invariants: one-charge-per-order, one-order-per-order, one-receipt-per-order.</li>
+<li>Status: repair-proposed</li>
+<li>Hook: H3 (After order commit, before receipt: order exists and no receipt delivered)</li>
+<li>Violated invariants: one-charge-per-order, one-order-per-order, one-receipt-per-order</li>
+<li>Measured: 3 reproductions across 5 cases; control run pass.</li>
+<li>Reproduction cases: case_20261222T174353Z_f14b5b, case_20261222T192400Z_e8459b, case_20261222T205353Z_6def8c, case_20261222T210400Z_a66f70, case_20261222T232400Z_428fe9</li>
+<li>Replay command: <code>node apps/runner/src/cli.ts replay --run run_20261222T173353Z_8d1471 --case case_20261222T174353Z_f14b5b --revision baseline</code></li>
+<li>Hypothetical impact: Customers are charged multiple times and get duplicate orders for one purchase, causing refunds, support load, chargeback risk and loss of trust. Missing receipts on A also complicate reconciliation.</li>
+</ul>
+<h3>Finding fnd_20261222T175413Z_006b4b</h3>
+<ul>
+<li>Summary: Verdict: reproduced. Duplicate-sequential delivery (hook H4) caused repeated processing. Order A has 3 charges, 3 orders and 3 receipts; order C has 2 charges, 2 orders and 2 receipts. Each order should have exactly one of each, so the one-charge-per-order, one-order-per-order and one-receipt-per-order invariants are all violated.</li>
+<li>Status: repair-proposed</li>
+<li>Hook: H4 (After receipt, before queue completion: all effects exist, job may be delivered again)</li>
+<li>Violated invariants: one-charge-per-order, one-order-per-order, one-receipt-per-order</li>
+<li>Measured: 3 reproductions across 5 cases; control run pass.</li>
+<li>Reproduction cases: case_20261222T175357Z_e43c29, case_20261222T191353Z_9aad21, case_20261222T203405Z_d915e9, case_20261222T211401Z_3c728b, case_20261222T231401Z_bcba23</li>
+<li>Replay command: <code>node apps/runner/src/cli.ts replay --run run_20261222T173353Z_8d1471 --case case_20261222T175357Z_e43c29 --revision baseline</code></li>
+<li>Hypothetical impact: Customers are charged multiple times for a single order and receive duplicate receipts, causing overbilling, refund and chargeback costs, and loss of customer trust.</li>
+</ul>
+<h3>Finding fnd_20261222T180409Z_9c997e</h3>
+<ul>
+<li>Summary: Verdict reproduced under a duplicate-concurrent delivery pattern. Order A shows 4 charges, 3 orders and 3 receipts; order B shows 2 charges, 2 orders and 2 receipts; order C shows 2 charges, 2 orders and 2 receipts. Every order was processed more than once, violating no-orphan-effects, one-charge-per-order, one-order-per-order and one-receipt-per-order. Order A is the worst case, with a charge that has no matching order or receipt (orphan effect).</li>
+<li>Status: repair-proposed</li>
+<li>Hook: H2 (After response, before order commit: charge exists and order is missing)</li>
+<li>Violated invariants: no-orphan-effects, one-charge-per-order, one-order-per-order, one-receipt-per-order</li>
+<li>Measured: 3 reproductions across 3 cases; control run pass.</li>
+<li>Reproduction cases: case_20261222T180353Z_342419, case_20261222T202353Z_8b25b8, case_20261222T230353Z_5b10f5</li>
+<li>Replay command: <code>node apps/runner/src/cli.ts replay --run run_20261222T173353Z_8d1471 --case case_20261222T180353Z_342419 --revision baseline</code></li>
+<li>Hypothetical impact: Customers are being double-charged and receive duplicate orders and receipts, which leads to refunds, support load and possible chargebacks, and may cause duplicate fulfillment.</li>
+</ul>
+<h3>Finding fnd_20261222T180427Z_f3e8cb</h3>
+<ul>
+<li>Summary: Verdict: reproduced under a duplicate-concurrent delivery pattern (hook H3). Order A: 4 charges, 4 orders, 3 receipts, so it was charged and created four times with one receipt missing. Order B: 2 charges, 2 orders, 2 receipts. Order C: 2 charges, 2 orders, 2 receipts. Violated invariants: one-charge-per-order, one-order-per-order, one-receipt-per-order. Every order was processed more than once.</li>
+<li>Status: repair-proposed</li>
+<li>Hook: H3 (After order commit, before receipt: order exists and no receipt delivered)</li>
+<li>Violated invariants: one-charge-per-order, one-order-per-order, one-receipt-per-order</li>
+<li>Measured: 3 reproductions across 3 cases; control run pass.</li>
+<li>Reproduction cases: case_20261222T180357Z_e500fe, case_20261222T201401Z_ec96e2, case_20261222T225353Z_88edce</li>
+<li>Replay command: <code>node apps/runner/src/cli.ts replay --run run_20261222T173353Z_8d1471 --case case_20261222T180357Z_e500fe --revision baseline</code></li>
+<li>Hypothetical impact: Customers are charged multiple times for a single order and get duplicate orders, which risks refunds, chargebacks, support load and lost trust.</li>
+</ul>
+<h3>Finding fnd_20261222T181409Z_c9feaa</h3>
+<ul>
+<li>Summary: Verdict: reproduced. Duplicate-sequential delivery under hook H1 violated no-orphan-effects, one-charge-per-order, one-order-per-order and one-receipt-per-order. Order A: 3 charges, 2 orders, 2 receipts. Order B: 2 charges, 2 orders, 2 receipts. Order C: 2 charges, 2 orders, 2 receipts. Every order was processed twice, and A was charged a third time with no matching order or receipt, which is an orphan charge.</li>
+<li>Status: repair-proposed</li>
+<li>Hook: H1 (After provider commit, before response: provider committed, worker has no response)</li>
+<li>Violated invariants: no-orphan-effects, one-charge-per-order, one-order-per-order, one-receipt-per-order</li>
+<li>Measured: 3 reproductions across 5 cases; control run pass.</li>
+<li>Reproduction cases: case_20261222T181353Z_2db488, case_20261222T190400Z_2523d0, case_20261222T210353Z_57afe3, case_20261222T213353Z_8df6d9, case_20261222T233400Z_9cc5c1</li>
+<li>Replay command: <code>node apps/runner/src/cli.ts replay --run run_20261222T173353Z_8d1471 --case case_20261222T181353Z_2db488 --revision baseline</code></li>
+<li>Hypothetical impact: Customers are double-charged and receive duplicate orders and receipts, and some are charged with no order, which leads to refunds, support load and possible chargebacks.</li>
+</ul>
+<h3>Finding fnd_20261222T181427Z_5e2d89</h3>
+<ul>
+<li>Summary: Verdict: reproduced under a duplicate-concurrent delivery pattern. Order A shows 3 charges, 2 orders and 2 receipts; order C shows 2 charges, 2 orders and 2 receipts. Each order should have exactly one charge, one order record and one receipt. Violated invariants: no-orphan-effects, one-charge-per-order, one-order-per-order, one-receipt-per-order. Both orders are affected.</li>
+<li>Status: repair-proposed</li>
+<li>Hook: H0 (Before charge: accepted job with no charge)</li>
+<li>Violated invariants: no-orphan-effects, one-charge-per-order, one-order-per-order, one-receipt-per-order</li>
+<li>Measured: 3 reproductions across 3 cases; control run pass.</li>
+<li>Reproduction cases: case_20261222T181358Z_226d6d, case_20261222T203353Z_857ef2, case_20261222T230400Z_787929</li>
+<li>Replay command: <code>node apps/runner/src/cli.ts replay --run run_20261222T173353Z_8d1471 --case case_20261222T181358Z_226d6d --revision baseline</code></li>
+<li>Hypothetical impact: Customers are double-charged (order A three times), and duplicate orders and receipts are created. This risks refunds, chargebacks and support load, and it corrupts order records.</li>
+</ul>
+<h3>Finding fnd_20261222T182412Z_f845d7</h3>
+<ul>
+<li>Summary: Verdict: reproduced; violated invariants are no-orphan-effects and one-charge-per-order. Order A has 2 charges against 1 order and 1 receipt (duplicate charge). Orders B, C and E each show 1 charge, 1 order and 1 receipt, which is consistent. Order D has 1 charge but 0 orders and 0 receipts, so it is an orphan charge. Delivery pattern was single, so the duplicate on A is not explained by repeated message delivery.</li>
+<li>Status: repair-proposed</li>
+<li>Hook: H1 (After provider commit, before response: provider committed, worker has no response)</li>
+<li>Violated invariants: no-orphan-effects, one-charge-per-order</li>
+<li>Measured: 3 reproductions across 5 cases; control run pass.</li>
+<li>Reproduction cases: case_20261222T182353Z_26936a, case_20261222T195359Z_b714eb, case_20261222T204353Z_380dac, case_20261222T222401Z_af223c, case_20261222T233353Z_75e4fc</li>
+<li>Replay command: <code>node apps/runner/src/cli.ts replay --run run_20261222T173353Z_8d1471 --case case_20261222T182353Z_26936a --revision baseline</code></li>
+<li>Hypothetical impact: Customers can be charged twice (A) or charged with no order or receipt (D), causing refunds, support load and possible chargebacks.</li>
+</ul>
+<h3>Finding fnd_20261222T182429Z_e3beb7</h3>
+<ul>
+<li>Summary: Case reproduced with duplicate-sequential delivery. Both orders A and C show 2 charges, 2 orders and 2 receipts each, where exactly 1 of each is expected. All three invariants were violated: one-charge-per-order, one-order-per-order, one-receipt-per-order.</li>
+<li>Status: repair-proposed</li>
+<li>Hook: H0 (Before charge: accepted job with no charge)</li>
+<li>Violated invariants: one-charge-per-order, one-order-per-order, one-receipt-per-order</li>
+<li>Measured: 3 reproductions across 5 cases; control run pass.</li>
+<li>Reproduction cases: case_20261222T182359Z_6eb8db, case_20261222T191359Z_15251c, case_20261222T205401Z_cdd04f, case_20261222T213402Z_0e4094, case_20261222T234402Z_7e6e03</li>
+<li>Replay command: <code>node apps/runner/src/cli.ts replay --run run_20261222T173353Z_8d1471 --case case_20261222T182359Z_6eb8db --revision baseline</code></li>
+<li>Hypothetical impact: Customers are double-charged and receive duplicate orders and receipts, which risks refunds, chargebacks, support load and loss of customer trust.</li>
+</ul>
+<h3>Finding fnd_20261222T183410Z_b6b747</h3>
+<ul>
+<li>Summary: Case reproduced with a single-delivery pattern. Order A shows 2 charges against 1 order and 1 receipt, violating one-charge-per-order. Order C is consistent: 1 charge, 1 order, 1 receipt. The extra charge on A has no matching order or receipt, violating no-orphan-effects.</li>
+<li>Status: repair-proposed</li>
+<li>Hook: H2 (After response, before order commit: charge exists and order is missing)</li>
+<li>Violated invariants: no-orphan-effects, one-charge-per-order</li>
+<li>Measured: 3 reproductions across 5 cases; control run pass.</li>
+<li>Reproduction cases: case_20261222T183353Z_2573a7, case_20261222T193353Z_d8c137, case_20261222T215401Z_2b0382, case_20261222T221353Z_6f9bac, case_20261222T234353Z_8c8f7a</li>
+<li>Replay command: <code>node apps/runner/src/cli.ts replay --run run_20261222T173353Z_8d1471 --case case_20261222T183353Z_2573a7 --revision baseline</code></li>
+<li>Hypothetical impact: A customer was charged twice for one order, with no receipt for the extra charge, which risks refunds, chargebacks and loss of customer trust.</li>
+</ul>
+<h3>Finding fnd_20261222T183423Z_9d9666</h3>
+<ul>
+<li>Summary: Verdict: reproduced. Order A shows 2 charges, 2 orders and 1 receipt, violating one-charge-per-order and one-order-per-order (duplicate processing of a single logical order). Order C is clean: 1 charge, 1 order, 1 receipt. Delivery pattern was single, so the duplication happened without redelivery from the sender.</li>
+<li>Status: repair-proposed</li>
+<li>Hook: H3 (After order commit, before receipt: order exists and no receipt delivered)</li>
+<li>Violated invariants: one-charge-per-order, one-order-per-order</li>
+<li>Measured: 3 reproductions across 5 cases; control run pass.</li>
+<li>Reproduction cases: case_20261222T183359Z_54c23c, case_20261222T195353Z_6d2bd9, case_20261222T214401Z_daedb3, case_20261222T223401Z_8b33d5, case_20261222T232353Z_df8704</li>
+<li>Replay command: <code>node apps/runner/src/cli.ts replay --run run_20261222T173353Z_8d1471 --case case_20261222T183359Z_54c23c --revision baseline</code></li>
+<li>Hypothetical impact: Customers can be double-charged and get duplicate orders, which leads to refunds, support load, chargeback risk and loss of trust.</li>
+</ul>
+<h3>Finding fnd_20261222T184408Z_eb38ab</h3>
+<ul>
+<li>Summary: Verdict: reproduced. Order A shows 2 charges, 2 orders and 2 receipts, violating one-charge-per-order, one-order-per-order and one-receipt-per-order. Order C shows 1 charge, 1 order and 1 receipt, so it behaved correctly. Delivery pattern was single, meaning the duplication of A occurred without repeated delivery of the input.</li>
+<li>Status: repair-proposed</li>
+<li>Hook: H4 (After receipt, before queue completion: all effects exist, job may be delivered again)</li>
+<li>Violated invariants: one-charge-per-order, one-order-per-order, one-receipt-per-order</li>
+<li>Measured: 3 reproductions across 4 cases; control run pass.</li>
+<li>Reproduction cases: case_20261222T184353Z_5fbb7d, case_20261222T200353Z_b8f552, case_20261222T220353Z_7fcbc3, case_20261222T221401Z_60bacd</li>
+<li>Replay command: <code>node apps/runner/src/cli.ts replay --run run_20261222T173353Z_8d1471 --case case_20261222T184353Z_5fbb7d --revision baseline</code></li>
+<li>Hypothetical impact: Customers can be double-charged and receive duplicate orders and receipts when an interruption occurs mid-processing, causing refunds, support load and loss of trust.</li>
+</ul>
+<h3>Finding fnd_20261222T185423Z_14ee74</h3>
+<ul>
+<li>Summary: Case reproduced under a duplicate-concurrent delivery pattern. Order A has 3 charges, 3 orders and 3 receipts (expected 1 each). Order B has 3 charges but only 2 orders and 2 receipts, so one charge is an orphan with no matching order or receipt. Orders C and E each have 2 charges, 2 orders and 2 receipts, so each was fully processed twice. Violated invariants: no-orphan-effects, one-charge-per-order, one-order-per-order, one-receipt-per-order.</li>
+<li>Status: repair-proposed</li>
+<li>Hook: H4 (After receipt, before queue completion: all effects exist, job may be delivered again)</li>
+<li>Violated invariants: no-orphan-effects, one-charge-per-order, one-order-per-order, one-receipt-per-order</li>
+<li>Measured: 3 reproductions across 2 cases; control run pass.</li>
+<li>Reproduction cases: case_20261222T185353Z_92b207, case_20261222T224353Z_51cf64</li>
+<li>Replay command: <code>node apps/runner/src/cli.ts replay --run run_20261222T173353Z_8d1471 --case case_20261222T185353Z_92b207 --revision baseline</code></li>
+<li>Hypothetical impact: Customers are double or triple charged and receive duplicate orders and receipts, and orphan charges with no order cause refund liability and reconciliation work.</li>
+</ul>
+<h3>Finding fnd_20261222T201405Z_f9b88b</h3>
+<ul>
+<li>Summary: Case case_20261222T201353Z_d30d47 was reproduced with a single input order, A. The delivery pattern was duplicate-concurrent. Order A ended with 2 charges, 2 orders and 2 receipts, where exactly 1 of each is expected. All three invariants were violated: one-charge-per-order, one-order-per-order and one-receipt-per-order.</li>
+<li>Status: repair-proposed</li>
+<li>Hook: none</li>
+<li>Violated invariants: one-charge-per-order, one-order-per-order, one-receipt-per-order</li>
+<li>Measured: 3 reproductions across 1 case; control run pass.</li>
+<li>Reproduction cases: case_20261222T201353Z_d30d47</li>
+<li>Replay command: <code>node apps/runner/src/cli.ts replay --run run_20261222T173353Z_8d1471 --case case_20261222T201353Z_d30d47 --revision baseline</code></li>
+<li>Hypothetical impact: Customers can be double-charged and receive duplicate orders and receipts for a single purchase, which leads to refunds, support load, chargeback risk and loss of trust.</li>
+</ul>
+<h3>Finding fnd_20261222T231417Z_cf4c39</h3>
+<ul>
+<li>Summary: Case case_20261222T231353Z_40b321 was reproduced. Order A was delivered as duplicate-concurrent requests and produced 3 charges, 3 orders and 3 receipts instead of one of each. All three invariants were violated: one-charge-per-order, one-order-per-order and one-receipt-per-order.</li>
+<li>Status: repair-proposed</li>
+<li>Hook: H4 (After receipt, before queue completion: all effects exist, job may be delivered again)</li>
+<li>Violated invariants: one-charge-per-order, one-order-per-order, one-receipt-per-order</li>
+<li>Measured: 3 reproductions across 1 case; control run pass.</li>
+<li>Reproduction cases: case_20261222T231353Z_40b321</li>
+<li>Replay command: <code>node apps/runner/src/cli.ts replay --run run_20261222T173353Z_8d1471 --case case_20261222T231353Z_40b321 --revision baseline</code></li>
+<li>Hypothetical impact: Customers can be charged multiple times for a single order and receive duplicate orders and receipts, causing overbilling, refunds, fulfillment errors and loss of trust.</li>
+</ul>
+</section>
+<section>
+<h2>What was repaired</h2>
+<h3>Candidate cand_20261222T173412Z_d7448e</h3>
+<ul>
+<li>State: quality_pending · attempt 1 · finding fnd_20261222T173412Z_0f7119</li>
+<li>Branch: <code>encore/repair/fnd_20261222T173412Z_0f7119/a1</code></li>
+<li>Candidate SHA: <code>f8f928b5190e0862141275312ad51b1188b899cd</code></li>
+<li>Regression test: <code>test/regression/idempotent-checkout.test.ts</code> · baseline: fails (expected) · candidate: passes</li>
+<li>Changed files: examples/checkout/src/orders.ts, examples/checkout/src/payments.ts, examples/checkout/src/receipts.ts, examples/checkout/src/worker.ts, examples/checkout/test/regression/idempotent-checkout.test.ts</li>
+<li>Lines changed: 91</li>
+<li>Patch: <code>repairs/cand_20261222T173412Z_d7448e/patch.diff</code></li>
+<li>Verification: case_20261222T173353Z_8e641e pass, case_20261222T173357Z_11f29a pass, case_20261222T173353Z_8e641e pass</li>
+<li>Quality gate: <strong class="warn">unavailable</strong> (unavailable) · no quality gate checker is configured</li>
+</ul>
+<h3>Candidate cand_20261222T173558Z_29b961</h3>
+<ul>
+<li>State: quality_pending · attempt 1 · finding fnd_20261222T173428Z_e08f3b</li>
+<li>Branch: <code>encore/repair/fnd_20261222T173428Z_e08f3b/a1</code></li>
+<li>Candidate SHA: <code>007575b82c7794e6839e14aaa4f15a7cf80949ea</code></li>
+<li>Regression test: <code>test/regression/retry-idempotency.test.ts</code> · baseline: fails (expected) · candidate: passes</li>
+<li>Changed files: examples/checkout/src/orders.ts, examples/checkout/src/payments.ts, examples/checkout/src/receipts.ts, examples/checkout/src/worker.ts, examples/checkout/test/regression/retry-idempotency.test.ts</li>
+<li>Lines changed: 85</li>
+<li>Patch: <code>repairs/cand_20261222T173558Z_29b961/patch.diff</code></li>
+<li>Verification: case_20261222T173357Z_11f29a pass, case_20261222T173353Z_8e641e pass, case_20261222T173357Z_11f29a pass</li>
+<li>Quality gate: <strong class="warn">unavailable</strong> (unavailable) · no quality gate checker is configured</li>
+</ul>
+<h3>Candidate cand_20261222T174408Z_ca0a14</h3>
+<ul>
+<li>State: quality_pending · attempt 1 · finding fnd_20261222T174408Z_9f00b1</li>
+<li>Branch: <code>encore/repair/fnd_20261222T174408Z_9f00b1/a1</code></li>
+<li>Candidate SHA: <code>c61f9863701fdbff8bd1b91d2ce2687510a83751</code></li>
+<li>Regression test: <code>test/regression/idempotent-checkout.test.ts</code> · baseline: fails (expected) · candidate: passes</li>
+<li>Changed files: examples/checkout/src/orders.ts, examples/checkout/src/payments.ts, examples/checkout/src/receipts.ts, examples/checkout/src/worker.ts, examples/checkout/test/regression/idempotent-checkout.test.ts</li>
+<li>Lines changed: 87</li>
+<li>Patch: <code>repairs/cand_20261222T174408Z_ca0a14/patch.diff</code></li>
+<li>Verification: case_20261222T174353Z_f14b5b pass, case_20261222T173353Z_8e641e pass, case_20261222T173357Z_11f29a pass, case_20261222T174353Z_f14b5b pass</li>
+<li>Quality gate: <strong class="warn">unavailable</strong> (unavailable) · no quality gate checker is configured</li>
+</ul>
+<h3>Candidate cand_20261222T175413Z_cb71f8</h3>
+<ul>
+<li>State: quality_pending · attempt 1 · finding fnd_20261222T175413Z_006b4b</li>
+<li>Branch: <code>encore/repair/fnd_20261222T175413Z_006b4b/a1</code></li>
+<li>Candidate SHA: <code>605289b6850f16972715c97b27bc163249e4f5ec</code></li>
+<li>Regression test: <code>test/regression/idempotent-checkout.test.ts</code> · baseline: fails (expected) · candidate: passes</li>
+<li>Changed files: examples/checkout/src/orders.ts, examples/checkout/src/payments.ts, examples/checkout/src/receipts.ts, examples/checkout/src/worker.ts, examples/checkout/test/regression/idempotent-checkout.test.ts</li>
+<li>Lines changed: 84</li>
+<li>Patch: <code>repairs/cand_20261222T175413Z_cb71f8/patch.diff</code></li>
+<li>Verification: case_20261222T175357Z_e43c29 pass, case_20261222T173353Z_8e641e pass, case_20261222T173357Z_11f29a pass, case_20261222T175357Z_e43c29 pass</li>
+<li>Quality gate: <strong class="warn">unavailable</strong> (unavailable) · no quality gate checker is configured</li>
+</ul>
+<h3>Candidate cand_20261222T180410Z_f29f31</h3>
+<ul>
+<li>State: quality_pending · attempt 1 · finding fnd_20261222T180409Z_9c997e</li>
+<li>Branch: <code>encore/repair/fnd_20261222T180409Z_9c997e/a1</code></li>
+<li>Candidate SHA: <code>491fc58702097d217e1778b4bfe742dd22a154e7</code></li>
+<li>Regression test: <code>test/regression/checkout-idempotency.test.ts</code> · baseline: fails (expected) · candidate: passes</li>
+<li>Changed files: examples/checkout/src/orders.ts, examples/checkout/src/payments.ts, examples/checkout/src/receipts.ts, examples/checkout/src/worker.ts, examples/checkout/test/regression/checkout-idempotency.test.ts</li>
+<li>Lines changed: 91</li>
+<li>Patch: <code>repairs/cand_20261222T180410Z_f29f31/patch.diff</code></li>
+<li>Verification: case_20261222T180353Z_342419 pass, case_20261222T173353Z_8e641e pass, case_20261222T173357Z_11f29a pass, case_20261222T180353Z_342419 pass</li>
+<li>Quality gate: <strong class="warn">unavailable</strong> (unavailable) · no quality gate checker is configured</li>
+</ul>
+<h3>Candidate cand_20261222T180555Z_ea9cbb</h3>
+<ul>
+<li>State: quality_pending · attempt 1 · finding fnd_20261222T180427Z_f3e8cb</li>
+<li>Branch: <code>encore/repair/fnd_20261222T180427Z_f3e8cb/a1</code></li>
+<li>Candidate SHA: <code>d23ed11bfb648ed97b5757aa8a4e277e79d4c15e</code></li>
+<li>Regression test: <code>test/regression/idempotent-checkout.test.ts</code> · baseline: fails (expected) · candidate: passes</li>
+<li>Changed files: examples/checkout/src/orders.ts, examples/checkout/src/payments.ts, examples/checkout/src/receipts.ts, examples/checkout/src/worker.ts, examples/checkout/test/regression/idempotent-checkout.test.ts</li>
+<li>Lines changed: 79</li>
+<li>Patch: <code>repairs/cand_20261222T180555Z_ea9cbb/patch.diff</code></li>
+<li>Verification: case_20261222T180357Z_e500fe pass, case_20261222T173353Z_8e641e pass, case_20261222T173357Z_11f29a pass, case_20261222T180357Z_e500fe pass</li>
+<li>Quality gate: <strong class="warn">unavailable</strong> (unavailable) · no quality gate checker is configured</li>
+</ul>
+<h3>Candidate cand_20261222T181409Z_1e4435</h3>
+<ul>
+<li>State: quality_pending · attempt 1 · finding fnd_20261222T181409Z_c9feaa</li>
+<li>Branch: <code>encore/repair/fnd_20261222T181409Z_c9feaa/a1</code></li>
+<li>Candidate SHA: <code>5a1cdd3f9305d4ca8c18f2f691fe424140087473</code></li>
+<li>Regression test: <code>test/regression/idempotent-checkout.test.ts</code> · baseline: fails (expected) · candidate: passes</li>
+<li>Changed files: examples/checkout/src/orders.ts, examples/checkout/src/payments.ts, examples/checkout/src/receipts.ts, examples/checkout/test/regression/idempotent-checkout.test.ts</li>
+<li>Lines changed: 76</li>
+<li>Patch: <code>repairs/cand_20261222T181409Z_1e4435/patch.diff</code></li>
+<li>Verification: case_20261222T181353Z_2db488 pass, case_20261222T173353Z_8e641e pass, case_20261222T173357Z_11f29a pass, case_20261222T181353Z_2db488 pass</li>
+<li>Quality gate: <strong class="warn">unavailable</strong> (unavailable) · no quality gate checker is configured</li>
+</ul>
+<h3>Candidate cand_20261222T181543Z_e2afea</h3>
+<ul>
+<li>State: quality_pending · attempt 1 · finding fnd_20261222T181427Z_5e2d89</li>
+<li>Branch: <code>encore/repair/fnd_20261222T181427Z_5e2d89/a1</code></li>
+<li>Candidate SHA: <code>e7225e6df4ef7950e91c1e26b69b605686376f40</code></li>
+<li>Regression test: <code>test/regression/idempotent-checkout.test.ts</code> · baseline: fails (expected) · candidate: passes</li>
+<li>Changed files: examples/checkout/src/orders.ts, examples/checkout/src/payments.ts, examples/checkout/src/receipts.ts, examples/checkout/test/regression/idempotent-checkout.test.ts</li>
+<li>Lines changed: 82</li>
+<li>Patch: <code>repairs/cand_20261222T181543Z_e2afea/patch.diff</code></li>
+<li>Verification: case_20261222T181358Z_226d6d pass, case_20261222T173353Z_8e641e pass, case_20261222T173357Z_11f29a pass, case_20261222T181358Z_226d6d pass</li>
+<li>Quality gate: <strong class="warn">unavailable</strong> (unavailable) · no quality gate checker is configured</li>
+</ul>
+<h3>Candidate cand_20261222T182412Z_818d98</h3>
+<ul>
+<li>State: quality_pending · attempt 1 · finding fnd_20261222T182412Z_f845d7</li>
+<li>Branch: <code>encore/repair/fnd_20261222T182412Z_f845d7/a1</code></li>
+<li>Candidate SHA: <code>969427b949b025251decc7518665558fb8999a96</code></li>
+<li>Regression test: <code>test/regression/idempotent-checkout.test.ts</code> · baseline: fails (expected) · candidate: passes</li>
+<li>Changed files: examples/checkout/src/orders.ts, examples/checkout/src/payments.ts, examples/checkout/src/receipts.ts, examples/checkout/src/worker.ts, examples/checkout/test/regression/idempotent-checkout.test.ts</li>
+<li>Lines changed: 78</li>
+<li>Patch: <code>repairs/cand_20261222T182412Z_818d98/patch.diff</code></li>
+<li>Verification: case_20261222T182353Z_26936a pass, case_20261222T173353Z_8e641e pass, case_20261222T173357Z_11f29a pass, case_20261222T182353Z_26936a pass</li>
+<li>Quality gate: <strong class="warn">unavailable</strong> (unavailable) · no quality gate checker is configured</li>
+</ul>
+<h3>Candidate cand_20261222T182557Z_56b740</h3>
+<ul>
+<li>State: quality_pending · attempt 1 · finding fnd_20261222T182429Z_e3beb7</li>
+<li>Branch: <code>encore/repair/fnd_20261222T182429Z_e3beb7/a1</code></li>
+<li>Candidate SHA: <code>df60fef9d74c42f9ed696eedb39d33854de999a2</code></li>
+<li>Regression test: <code>test/regression/idempotent-checkout.test.ts</code> · baseline: fails (expected) · candidate: passes</li>
+<li>Changed files: examples/checkout/src/orders.ts, examples/checkout/src/payments.ts, examples/checkout/src/receipts.ts, examples/checkout/test/regression/idempotent-checkout.test.ts</li>
+<li>Lines changed: 79</li>
+<li>Patch: <code>repairs/cand_20261222T182557Z_56b740/patch.diff</code></li>
+<li>Verification: case_20261222T182359Z_6eb8db pass, case_20261222T173353Z_8e641e pass, case_20261222T173357Z_11f29a pass, case_20261222T182359Z_6eb8db pass</li>
+<li>Quality gate: <strong class="warn">unavailable</strong> (unavailable) · no quality gate checker is configured</li>
+</ul>
+<h3>Candidate cand_20261222T183410Z_8fadef</h3>
+<ul>
+<li>State: quality_pending · attempt 1 · finding fnd_20261222T183410Z_b6b747</li>
+<li>Branch: <code>encore/repair/fnd_20261222T183410Z_b6b747/a1</code></li>
+<li>Candidate SHA: <code>dc79af6a38de63632686c4316b1ecb0a1ac87ab3</code></li>
+<li>Regression test: <code>test/regression/retry-idempotency.test.ts</code> · baseline: fails (expected) · candidate: passes</li>
+<li>Changed files: examples/checkout/src/orders.ts, examples/checkout/src/payments.ts, examples/checkout/src/receipts.ts, examples/checkout/test/regression/retry-idempotency.test.ts</li>
+<li>Lines changed: 80</li>
+<li>Patch: <code>repairs/cand_20261222T183410Z_8fadef/patch.diff</code></li>
+<li>Verification: case_20261222T183353Z_2573a7 pass, case_20261222T173353Z_8e641e pass, case_20261222T173357Z_11f29a pass, case_20261222T183353Z_2573a7 pass</li>
+<li>Quality gate: <strong class="warn">unavailable</strong> (unavailable) · no quality gate checker is configured</li>
+</ul>
+<h3>Candidate cand_20261222T183602Z_3dada0</h3>
+<ul>
+<li>State: quality_pending · attempt 1 · finding fnd_20261222T183423Z_9d9666</li>
+<li>Branch: <code>encore/repair/fnd_20261222T183423Z_9d9666/a1</code></li>
+<li>Candidate SHA: <code>23087376ac819ede806dd9e730c02bf24235aaab</code></li>
+<li>Regression test: <code>test/regression/checkout-idempotent-retry.test.ts</code> · baseline: fails (expected) · candidate: passes</li>
+<li>Changed files: examples/checkout/src/orders.ts, examples/checkout/src/payments.ts, examples/checkout/src/receipts.ts, examples/checkout/src/worker.ts, examples/checkout/test/regression/checkout-idempotent-retry.test.ts</li>
+<li>Lines changed: 73</li>
+<li>Patch: <code>repairs/cand_20261222T183602Z_3dada0/patch.diff</code></li>
+<li>Verification: case_20261222T183359Z_54c23c pass, case_20261222T173353Z_8e641e pass, case_20261222T173357Z_11f29a pass, case_20261222T183359Z_54c23c pass</li>
+<li>Quality gate: <strong class="warn">unavailable</strong> (unavailable) · no quality gate checker is configured</li>
+</ul>
+<h3>Candidate cand_20261222T184408Z_b8f1e9</h3>
+<ul>
+<li>State: quality_pending · attempt 1 · finding fnd_20261222T184408Z_eb38ab</li>
+<li>Branch: <code>encore/repair/fnd_20261222T184408Z_eb38ab/a1</code></li>
+<li>Candidate SHA: <code>a48f0486f3cc38533e279c444947b402b7464739</code></li>
+<li>Regression test: <code>test/regression/idempotent-checkout.test.ts</code> · baseline: fails (expected) · candidate: passes</li>
+<li>Changed files: examples/checkout/src/orders.ts, examples/checkout/src/payments.ts, examples/checkout/src/receipts.ts, examples/checkout/src/worker.ts, examples/checkout/test/regression/idempotent-checkout.test.ts</li>
+<li>Lines changed: 83</li>
+<li>Patch: <code>repairs/cand_20261222T184408Z_b8f1e9/patch.diff</code></li>
+<li>Verification: case_20261222T184353Z_5fbb7d pass, case_20261222T173353Z_8e641e pass, case_20261222T173357Z_11f29a pass, case_20261222T184353Z_5fbb7d pass</li>
+<li>Quality gate: <strong class="warn">unavailable</strong> (unavailable) · no quality gate checker is configured</li>
+</ul>
+<h3>Candidate cand_20261222T185423Z_bc3ff3</h3>
+<ul>
+<li>State: quality_pending · attempt 1 · finding fnd_20261222T185423Z_14ee74</li>
+<li>Branch: <code>encore/repair/fnd_20261222T185423Z_14ee74/a1</code></li>
+<li>Candidate SHA: <code>23cfd63f139142cd0652f4ec36f556a09488eaa1</code></li>
+<li>Regression test: <code>test/regression/idempotent-checkout.test.ts</code> · baseline: fails (expected) · candidate: passes</li>
+<li>Changed files: examples/checkout/src/orders.ts, examples/checkout/src/payments.ts, examples/checkout/src/receipts.ts, examples/checkout/src/worker.ts, examples/checkout/test/regression/idempotent-checkout.test.ts</li>
+<li>Lines changed: 93</li>
+<li>Patch: <code>repairs/cand_20261222T185423Z_bc3ff3/patch.diff</code></li>
+<li>Verification: case_20261222T185353Z_92b207 pass, case_20261222T173353Z_8e641e pass, case_20261222T173357Z_11f29a pass, case_20261222T185353Z_92b207 pass</li>
+<li>Quality gate: <strong class="warn">unavailable</strong> (unavailable) · no quality gate checker is configured</li>
+</ul>
+<h3>Candidate cand_20261222T201405Z_2ad5dc</h3>
+<ul>
+<li>State: quality_pending · attempt 1 · finding fnd_20261222T201405Z_f9b88b</li>
+<li>Branch: <code>encore/repair/fnd_20261222T201405Z_f9b88b/a1</code></li>
+<li>Candidate SHA: <code>506d0c2edd1479d56386751020a5910772007b83</code></li>
+<li>Regression test: <code>test/regression/idempotent-checkout.test.ts</code> · baseline: fails (expected) · candidate: passes</li>
+<li>Changed files: examples/checkout/src/orders.ts, examples/checkout/src/payments.ts, examples/checkout/src/receipts.ts, examples/checkout/src/worker.ts, examples/checkout/test/regression/idempotent-checkout.test.ts</li>
+<li>Lines changed: 91</li>
+<li>Patch: <code>repairs/cand_20261222T201405Z_2ad5dc/patch.diff</code></li>
+<li>Verification: case_20261222T201353Z_d30d47 pass, case_20261222T173353Z_8e641e pass, case_20261222T173357Z_11f29a pass, case_20261222T201353Z_d30d47 pass</li>
+<li>Quality gate: <strong class="warn">unavailable</strong> (unavailable) · no quality gate checker is configured</li>
+</ul>
+<h3>Candidate cand_20261222T231417Z_8c5e89</h3>
+<ul>
+<li>State: quality_pending · attempt 1 · finding fnd_20261222T231417Z_cf4c39</li>
+<li>Branch: <code>encore/repair/fnd_20261222T231417Z_cf4c39/a1</code></li>
+<li>Candidate SHA: <code>1386088572d9f520e6a9a846041c62ba2c503267</code></li>
+<li>Regression test: <code>test/regression/idempotent-checkout.test.ts</code> · baseline: fails (expected) · candidate: passes</li>
+<li>Changed files: examples/checkout/src/orders.ts, examples/checkout/src/payments.ts, examples/checkout/src/receipts.ts, examples/checkout/src/worker.ts, examples/checkout/test/regression/idempotent-checkout.test.ts</li>
+<li>Lines changed: 90</li>
+<li>Patch: <code>repairs/cand_20261222T231417Z_8c5e89/patch.diff</code></li>
+<li>Verification: case_20261222T231353Z_40b321 pass, case_20261222T173353Z_8e641e pass, case_20261222T173357Z_11f29a pass, case_20261222T231353Z_40b321 pass</li>
+<li>Quality gate: <strong class="warn">unavailable</strong> (unavailable) · no quality gate checker is configured</li>
+</ul>
+</section>
+<section>
+<h2>What needs you</h2>
+<h3>Next actions</h3>
+<ul>
+<li>Enable gate: Configure the Sonar gate.</li>
+<li>Quality gate for cand_20261222T173412Z_d7448e is unavailable: do not treat it as approved.</li>
+<li>Quality gate for cand_20261222T173558Z_29b961 is unavailable: do not treat it as approved.</li>
+<li>Quality gate for cand_20261222T174408Z_ca0a14 is unavailable: do not treat it as approved.</li>
+<li>Quality gate for cand_20261222T175413Z_cb71f8 is unavailable: do not treat it as approved.</li>
+<li>Quality gate for cand_20261222T180410Z_f29f31 is unavailable: do not treat it as approved.</li>
+<li>Quality gate for cand_20261222T180555Z_ea9cbb is unavailable: do not treat it as approved.</li>
+<li>Quality gate for cand_20261222T181409Z_1e4435 is unavailable: do not treat it as approved.</li>
+<li>Quality gate for cand_20261222T181543Z_e2afea is unavailable: do not treat it as approved.</li>
+<li>Quality gate for cand_20261222T182412Z_818d98 is unavailable: do not treat it as approved.</li>
+<li>Quality gate for cand_20261222T182557Z_56b740 is unavailable: do not treat it as approved.</li>
+<li>Quality gate for cand_20261222T183410Z_8fadef is unavailable: do not treat it as approved.</li>
+<li>Quality gate for cand_20261222T183602Z_3dada0 is unavailable: do not treat it as approved.</li>
+<li>Quality gate for cand_20261222T184408Z_b8f1e9 is unavailable: do not treat it as approved.</li>
+<li>Quality gate for cand_20261222T185423Z_bc3ff3 is unavailable: do not treat it as approved.</li>
+<li>Quality gate for cand_20261222T201405Z_2ad5dc is unavailable: do not treat it as approved.</li>
+<li>Quality gate for cand_20261222T231417Z_8c5e89 is unavailable: do not treat it as approved.</li>
+</ul>
+<h3>Capabilities that are not ready</h3>
+<ul>
+<li><strong class="warn">gate</strong> is unavailable: no quality gate checker; gate evidence is unavailable Fix: Configure the Sonar gate.</li>
+</ul>
+</section>
+<section>
+<h2>How Encore recovered</h2>
+<ul>
+<li>Checkpoints: 464</li>
+<li>Resumes: 0</li>
+<li>Reused operations: 0</li>
+<li>Model calls: 156</li>
+</ul>
+<p>This run was not interrupted. See the separate recovery drill evidence.</p>
+</section>
+<section>
+<h2>Evidence and credits</h2>
+<h3>Evidence</h3>
+<table>
+<thead><tr><th>Label</th><th>Path</th><th>Digest</th></tr></thead>
+<tbody>
+<tr><td>Event log</td><td><code>events.jsonl</code></td><td>none</td></tr>
+<tr><td>Run manifest</td><td><code>manifest.json</code></td><td>none</td></tr>
+<tr><td>Finding fnd_20261222T173412Z_0f7119 evidence</td><td><code>cases/case_20261222T173353Z_8e641e/evidence.json</code></td><td>none</td></tr>
+<tr><td>Finding fnd_20261222T173428Z_e08f3b evidence</td><td><code>cases/case_20261222T173357Z_11f29a/evidence.json</code></td><td>none</td></tr>
+<tr><td>Finding fnd_20261222T174408Z_9f00b1 evidence</td><td><code>cases/case_20261222T174353Z_f14b5b/evidence.json</code></td><td>none</td></tr>
+<tr><td>Finding fnd_20261222T175413Z_006b4b evidence</td><td><code>cases/case_20261222T175357Z_e43c29/evidence.json</code></td><td>none</td></tr>
+<tr><td>Finding fnd_20261222T180409Z_9c997e evidence</td><td><code>cases/case_20261222T180353Z_342419/evidence.json</code></td><td>none</td></tr>
+<tr><td>Finding fnd_20261222T180427Z_f3e8cb evidence</td><td><code>cases/case_20261222T180357Z_e500fe/evidence.json</code></td><td>none</td></tr>
+<tr><td>Finding fnd_20261222T181409Z_c9feaa evidence</td><td><code>cases/case_20261222T181353Z_2db488/evidence.json</code></td><td>none</td></tr>
+<tr><td>Finding fnd_20261222T181427Z_5e2d89 evidence</td><td><code>cases/case_20261222T181358Z_226d6d/evidence.json</code></td><td>none</td></tr>
+<tr><td>Finding fnd_20261222T182412Z_f845d7 evidence</td><td><code>cases/case_20261222T182353Z_26936a/evidence.json</code></td><td>none</td></tr>
+<tr><td>Finding fnd_20261222T182429Z_e3beb7 evidence</td><td><code>cases/case_20261222T182359Z_6eb8db/evidence.json</code></td><td>none</td></tr>
+<tr><td>Finding fnd_20261222T183410Z_b6b747 evidence</td><td><code>cases/case_20261222T183353Z_2573a7/evidence.json</code></td><td>none</td></tr>
+<tr><td>Finding fnd_20261222T183423Z_9d9666 evidence</td><td><code>cases/case_20261222T183359Z_54c23c/evidence.json</code></td><td>none</td></tr>
+<tr><td>Finding fnd_20261222T184408Z_eb38ab evidence</td><td><code>cases/case_20261222T184353Z_5fbb7d/evidence.json</code></td><td>none</td></tr>
+<tr><td>Finding fnd_20261222T185423Z_14ee74 evidence</td><td><code>cases/case_20261222T185353Z_92b207/evidence.json</code></td><td>none</td></tr>
+<tr><td>Finding fnd_20261222T201405Z_f9b88b evidence</td><td><code>cases/case_20261222T201353Z_d30d47/evidence.json</code></td><td>none</td></tr>
+<tr><td>Finding fnd_20261222T231417Z_cf4c39 evidence</td><td><code>cases/case_20261222T231353Z_40b321/evidence.json</code></td><td>none</td></tr>
+<tr><td>Patch for cand_20261222T173412Z_d7448e</td><td><code>repairs/cand_20261222T173412Z_d7448e/patch.diff</code></td><td><code>sha256:c053b89de343d7a8e8fc9ac5ab21f5974ef5a47393970472e5a46b45cda5ccf7</code></td></tr>
+<tr><td>Patch for cand_20261222T173558Z_29b961</td><td><code>repairs/cand_20261222T173558Z_29b961/patch.diff</code></td><td><code>sha256:f28adda5508ee347b48a564b7d1e461206b3c03ea8b197cf68bc2e95538741c2</code></td></tr>
+<tr><td>Patch for cand_20261222T174408Z_ca0a14</td><td><code>repairs/cand_20261222T174408Z_ca0a14/patch.diff</code></td><td><code>sha256:133f9deb2c88266cb513417bd143a953d5d3c5f788cd7409e71068cf48c930d0</code></td></tr>
+<tr><td>Patch for cand_20261222T175413Z_cb71f8</td><td><code>repairs/cand_20261222T175413Z_cb71f8/patch.diff</code></td><td><code>sha256:9ade12afd7e9f0666dd6e0f13c86704b48d559090eaf70b3f0b92bd88c2035c0</code></td></tr>
+<tr><td>Patch for cand_20261222T180410Z_f29f31</td><td><code>repairs/cand_20261222T180410Z_f29f31/patch.diff</code></td><td><code>sha256:dc4adcffddd3734da45dbfb9b54b8a90b83bfb77e2673ae17ab4b338123cf132</code></td></tr>
+<tr><td>Patch for cand_20261222T180555Z_ea9cbb</td><td><code>repairs/cand_20261222T180555Z_ea9cbb/patch.diff</code></td><td><code>sha256:fbf80b8001e0c175765d7dedbdd12d4eb222d1d286a5cad4610bd84c7f2afe54</code></td></tr>
+<tr><td>Patch for cand_20261222T181409Z_1e4435</td><td><code>repairs/cand_20261222T181409Z_1e4435/patch.diff</code></td><td><code>sha256:71a3d06a1e4398de2de75e454de8d15c8af6fcca2891277406f8ab3df4209947</code></td></tr>
+<tr><td>Patch for cand_20261222T181543Z_e2afea</td><td><code>repairs/cand_20261222T181543Z_e2afea/patch.diff</code></td><td><code>sha256:e9932a564be52bac3c68c8d237d5221e064bcfcb9b07f6792683cb1844bae8af</code></td></tr>
+<tr><td>Patch for cand_20261222T182412Z_818d98</td><td><code>repairs/cand_20261222T182412Z_818d98/patch.diff</code></td><td><code>sha256:7f52a745605f8789dc700e938ee2c1192f140fec0b3280f98521f39fead72ce7</code></td></tr>
+<tr><td>Patch for cand_20261222T182557Z_56b740</td><td><code>repairs/cand_20261222T182557Z_56b740/patch.diff</code></td><td><code>sha256:63d09f3f445600326cc56b89f9e05c2bd4fd65f89327c5985bb982a3f0887397</code></td></tr>
+<tr><td>Patch for cand_20261222T183410Z_8fadef</td><td><code>repairs/cand_20261222T183410Z_8fadef/patch.diff</code></td><td><code>sha256:bd195660f125a42ad9c9bba21313fb58ca3df74c2ae087bc8eb1d0d53d3796ea</code></td></tr>
+<tr><td>Patch for cand_20261222T183602Z_3dada0</td><td><code>repairs/cand_20261222T183602Z_3dada0/patch.diff</code></td><td><code>sha256:0a3334f8416cb665ff871078fdc96df0f4164818e794cd2b0c313bd94592c545</code></td></tr>
+<tr><td>Patch for cand_20261222T184408Z_b8f1e9</td><td><code>repairs/cand_20261222T184408Z_b8f1e9/patch.diff</code></td><td><code>sha256:d694f6bc23d8f8fc1c83da9e4aa5769c0fba28e25df6dccb174adb9d39a2d3fb</code></td></tr>
+<tr><td>Patch for cand_20261222T185423Z_bc3ff3</td><td><code>repairs/cand_20261222T185423Z_bc3ff3/patch.diff</code></td><td><code>sha256:3345693f0c86311d84e74d62f38a1f3992a0be8c1308741264f0dbc428c5598c</code></td></tr>
+<tr><td>Patch for cand_20261222T201405Z_2ad5dc</td><td><code>repairs/cand_20261222T201405Z_2ad5dc/patch.diff</code></td><td><code>sha256:1c6415bd1ab27c6b75f2bd97971f8f4d7899fc3a9a323c773ab8a312eb6a7d4e</code></td></tr>
+<tr><td>Patch for cand_20261222T231417Z_8c5e89</td><td><code>repairs/cand_20261222T231417Z_8c5e89/patch.diff</code></td><td><code>sha256:885eb2339c32920462c37ea6de790c6d9f3f95ee7678ba60a898c0f7f808a4cd</code></td></tr>
+</tbody>
+</table>
+<h3>Credits</h3>
+<p>Built for WeMakeDevs Night Shift with Sonar&#39;s Tirion and SonarQube Cloud, and Future AGI&#39;s Omega. Sonar and Future AGI sponsor the hackathon.</p>
+<p>Text attribution only; this does not imply endorsement by Sonar, Future AGI or WeMakeDevs.</p>
+<ul>
+<li>Night Shift event: <a href="https://www.wemakedevs.org/hackathons/nightshift" rel="noopener noreferrer">https://www.wemakedevs.org/hackathons/nightshift</a></li>
+<li>Tirion: <a href="https://www.tirioncode.com" rel="noopener noreferrer">https://www.tirioncode.com</a></li>
+<li>Omega: <a href="https://github.com/future-agi/omega" rel="noopener noreferrer">https://github.com/future-agi/omega</a></li>
+</ul>
+</section>
+</main>
+</body>
+</html>

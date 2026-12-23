@@ -1,0 +1,64 @@
+{
+  "charges": [
+    {
+      "id": "ch_43245b0f570b9647",
+      "orderRef": "C",
+      "customerId": "cust_002",
+      "amountPaise": 56467,
+      "currency": "INR",
+      "status": "succeeded",
+      "idempotencyKey": null,
+      "createdAt": "2026-12-22T19:44:02.844Z"
+    },
+    {
+      "id": "ch_1ba6aa30930d6adb",
+      "orderRef": "C",
+      "customerId": "cust_002",
+      "amountPaise": 56467,
+      "currency": "INR",
+      "status": "succeeded",
+      "idempotencyKey": null,
+      "createdAt": "2026-12-22T19:44:02.848Z"
+    }
+  ],
+  "orders": [],
+  "receipts": [],
+  "attempts": [
+    {
+      "id": "att_44202ca09941c078",
+      "orderId": "A",
+      "attempt": 1,
+      "outcome": null
+    },
+    {
+      "id": "att_a1b41a1e7d797677",
+      "orderId": "A",
+      "attempt": 1,
+      "outcome": null
+    },
+    {
+      "id": "att_6f532dfaffe351a5",
+      "orderId": "C",
+      "attempt": 1,
+      "outcome": "error"
+    },
+    {
+      "id": "att_d181405e18b0e8a0",
+      "orderId": "C",
+      "attempt": 1,
+      "outcome": "error"
+    },
+    {
+      "id": "att_7e67c8abc9a26f27",
+      "orderId": "E",
+      "attempt": 1,
+      "outcome": "error"
+    },
+    {
+      "id": "att_141095e0e26d1e66",
+      "orderId": "E",
+      "attempt": 1,
+      "outcome": "error"
+    }
+  ]
+}

@@ -1,0 +1,55 @@
+{
+  "schemaVersion": "encore/1",
+  "runId": "run_20261223T005941Z_7e92c7",
+  "at": "2026-12-23T01:02:06.653Z",
+  "caseId": "case_20261223T005942Z_b2dba9",
+  "findingId": null,
+  "verdict": "pass",
+  "verdictReason": "exercise passed: every invariant held",
+  "controlVerdict": "pass",
+  "reproductions": 0,
+  "observed": [
+    {
+      "orderId": "A",
+      "charges": 1,
+      "orders": 1,
+      "receipts": 1
+    },
+    {
+      "orderId": "B",
+      "charges": 1,
+      "orders": 1,
+      "receipts": 1
+    },
+    {
+      "orderId": "C",
+      "charges": 1,
+      "orders": 1,
+      "receipts": 1
+    }
+  ],
+  "expected": [
+    {
+      "orderId": "A",
+      "charges": 1,
+      "orders": 1,
+      "receipts": 1
+    },
+    {
+      "orderId": "B",
+      "charges": 1,
+      "orders": 1,
+      "receipts": 1
+    },
+    {
+      "orderId": "C",
+      "charges": 1,
+      "orders": 1,
+      "receipts": 1
+    }
+  ],
+  "violated": [],
+  "replayRecipe": "node apps/runner/src/cli.ts replay --run run_20261223T005941Z_7e92c7 --case case_20261223T005942Z_b2dba9 --revision baseline",
+  "analysis": null,
+  "decidedBy": "policy"
+}

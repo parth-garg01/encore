@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Encore morning report · checkout · run_20261223T005941Z_7e92c7</title>
+<style>
+:root { color-scheme: light; }
+body { margin: 0; background: #faf7f2; color: #1b1f2a; font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 56rem; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
+h1 { font-size: 1.7rem; margin: 0 0 0.5rem; }
+h2 { font-size: 1.25rem; margin: 2.2rem 0 0.6rem; border-bottom: 1px solid #d9d2c5; padding-bottom: 0.25rem; }
+h3 { font-size: 1.05rem; margin: 1.2rem 0 0.4rem; }
+code { font: 0.9em ui-monospace, SFMono-Regular, Menlo, monospace; background: #f0ebe1; padding: 0.1em 0.3em; border-radius: 3px; word-break: break-all; }
+table { border-collapse: collapse; width: 100%; margin: 0.5rem 0; }
+th, td { text-align: left; padding: 0.3rem 0.6rem; border-bottom: 1px solid #e3ddd0; vertical-align: top; }
+a { color: #0f766e; }
+.headline { font-size: 1.1rem; font-weight: 600; }
+.banner { background: #fff1e6; border-left: 4px solid #e8590c; color: #1b1f2a; padding: 0.6rem 0.9rem; font-weight: 700; }
+.ok { color: #0f766e; font-weight: 600; }
+.warn { color: #e8590c; font-weight: 600; }
+.totals td { font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<main>
+<h1>Encore morning report · checkout · run_20261223T005941Z_7e92c7</h1>
+<p class="headline">Encore finished 4 of 4 planned cases and found 3 distinct defects (9 failed attempts); no repair is ready for review.</p>
+<h3>Totals</h3>
+<table class="totals">
+<thead><tr><th>Metric</th><th>Value</th></tr></thead>
+<tbody>
+<tr><th scope="row">casesPlanned</th><td data-total="casesPlanned">4</td></tr>
+<tr><th scope="row">casesFinished</th><td data-total="casesFinished">4</td></tr>
+<tr><th scope="row">casesReproduced</th><td data-total="casesReproduced">3</td></tr>
+<tr><th scope="row">casesPassed</th><td data-total="casesPassed">1</td></tr>
+<tr><th scope="row">casesInconclusive</th><td data-total="casesInconclusive">0</td></tr>
+<tr><th scope="row">casesBlocked</th><td data-total="casesBlocked">0</td></tr>
+<tr><th scope="row">failedAttempts</th><td data-total="failedAttempts">9</td></tr>
+<tr><th scope="row">distinctFindings</th><td data-total="distinctFindings">3</td></tr>
+<tr><th scope="row">verifiedRepairs</th><td data-total="verifiedRepairs">0</td></tr>
+<tr><th scope="row">rejectedRepairs</th><td data-total="rejectedRepairs">0</td></tr>
+<tr><th scope="row">unresolvedFailures</th><td data-total="unresolvedFailures">3</td></tr>
+<tr><th scope="row">modelCalls</th><td data-total="modelCalls">0</td></tr>
+<tr><th scope="row">checkpoints</th><td data-total="checkpoints">28</td></tr>
+<tr><th scope="row">resumes</th><td data-total="resumes">1</td></tr>
+<tr><th scope="row">reusedOperations</th><td data-total="reusedOperations">0</td></tr>
+</tbody>
+</table>
+<section>
+<h2>What changed overnight</h2>
+<ul>
+<li>Run ID: <code>run_20261223T005941Z_7e92c7</code></li>
+<li>Started: 2026-12-23T00:59:41.300Z (2026-12-23 06:29 IST)</li>
+<li>Ended: 2026-12-23T01:04:16.820Z (2026-12-23 06:34 IST)</li>
+<li>Duration: 0h 4m 35s</li>
+<li>Source SHA: <code>a27e1400bba9c6508199d7b394ae1080b177232e</code></li>
+<li>Model profile: policy</li>
+<li>Qualifying run: no</li>
+<li>Cases finished: 4 of 4 planned</li>
+<li>Distinct findings: 3</li>
+<li>Failed attempts: 9</li>
+</ul>
+</section>
+<section>
+<h2>What broke</h2>
+<h3>Finding fnd_20261223T005952Z_044d92</h3>
+<ul>
+<li>Summary: Case case_20261223T005941Z_43ef74 (H2, single) verdict reproduced. A: 2 charge(s), 1 order(s), 1 receipt(s); B: 1 charge(s), 1 order(s), 1 receipt(s); C: 1 charge(s), 1 order(s), 1 receipt(s).</li>
+<li>Status: repair-proposed</li>
+<li>Hook: H2 (After response, before order commit: charge exists and order is missing)</li>
+<li>Violated invariants: no-orphan-effects, one-charge-per-order</li>
+<li>Measured: 3 reproductions across 1 case; control run pass.</li>
+<li>Reproduction cases: case_20261223T005941Z_43ef74</li>
+<li>Replay command: <code>node apps/runner/src/cli.ts replay --run run_20261223T005941Z_7e92c7 --case case_20261223T005941Z_43ef74 --revision baseline</code></li>
+<li>Hypothetical impact: Order A charged 2 times</li>
+</ul>
+<h3>Finding fnd_20261223T010016Z_32ed6c</h3>
+<ul>
+<li>Summary: Case case_20261223T005941Z_d2cf74 (H2, duplicate-sequential) verdict reproduced. A: 3 charge(s), 2 order(s), 2 receipt(s); B: 2 charge(s), 2 order(s), 2 receipt(s); C: 2 charge(s), 2 order(s), 2 receipt(s).</li>
+<li>Status: repair-proposed</li>
+<li>Hook: H2 (After response, before order commit: charge exists and order is missing)</li>
+<li>Violated invariants: no-orphan-effects, one-charge-per-order, one-order-per-order, one-receipt-per-order</li>
+<li>Measured: 3 reproductions across 1 case; control run pass.</li>
+<li>Reproduction cases: case_20261223T005941Z_d2cf74</li>
+<li>Replay command: <code>node apps/runner/src/cli.ts replay --run run_20261223T005941Z_7e92c7 --case case_20261223T005941Z_d2cf74 --revision baseline</code></li>
+<li>Hypothetical impact: Order A charged 3 times; Order B charged 2 times</li>
+</ul>
+<h3>Finding fnd_20261223T010202Z_eac323</h3>
+<ul>
+<li>Summary: Case case_20261223T005942Z_095a72 (H2, duplicate-concurrent) verdict reproduced. A: 4 charge(s), 3 order(s), 3 receipt(s); B: 2 charge(s), 2 order(s), 2 receipt(s); C: 2 charge(s), 2 order(s), 2 receipt(s).</li>
+<li>Status: repair-proposed</li>
+<li>Hook: H2 (After response, before order commit: charge exists and order is missing)</li>
+<li>Violated invariants: no-orphan-effects, one-charge-per-order, one-order-per-order, one-receipt-per-order</li>
+<li>Measured: 3 reproductions across 1 case; control run pass.</li>
+<li>Reproduction cases: case_20261223T005942Z_095a72</li>
+<li>Replay command: <code>node apps/runner/src/cli.ts replay --run run_20261223T005941Z_7e92c7 --case case_20261223T005942Z_095a72 --revision baseline</code></li>
+<li>Hypothetical impact: Order A charged 4 times; Order B charged 2 times</li>
+</ul>
+</section>
+<section>
+<h2>What was repaired</h2>
+<h3>Candidate cand_20261223T005953Z_8f4d38</h3>
+<ul>
+<li>State: quality_pending · attempt 1 · finding fnd_20261223T005952Z_044d92</li>
+<li>Branch: <code>encore/repair/fnd_20261223T005952Z_044d92/a1</code></li>
+<li>Candidate SHA: <code>30b520cf91912cf90fea1b754aacb8c0466be31e</code></li>
+<li>Regression test: <code>test/regression/idempotent-checkout.test.ts</code> · baseline: fails (expected) · candidate: passes</li>
+<li>Changed files: examples/checkout/src/orders.ts, examples/checkout/src/payments.ts, examples/checkout/src/receipts.ts, examples/checkout/test/regression/idempotent-checkout.test.ts</li>
+<li>Lines changed: 71</li>
+<li>Patch: <code>repairs/cand_20261223T005953Z_8f4d38/patch.diff</code></li>
+<li>Verification: case_20261223T005941Z_43ef74 pass, case_20261223T005941Z_d2cf74 pass, case_20261223T005941Z_43ef74 pass</li>
+<li>Quality gate: <strong class="warn">unavailable</strong> (unavailable) · no quality gate checker is configured</li>
+</ul>
+<h3>Candidate cand_20261223T010153Z_948334</h3>
+<ul>
+<li>State: quality_pending · attempt 1 · finding fnd_20261223T010016Z_32ed6c</li>
+<li>Branch: <code>encore/repair/fnd_20261223T010016Z_32ed6c/a1</code></li>
+<li>Candidate SHA: <code>15bead299958c7758fbb69e5d3c46cecf16aa49b</code></li>
+<li>Regression test: <code>test/regression/equal-value-orders.test.ts</code> · baseline: fails (expected) · candidate: passes</li>
+<li>Changed files: examples/checkout/src/orders.ts, examples/checkout/src/payments.ts, examples/checkout/src/receipts.ts, examples/checkout/test/regression/equal-value-orders.test.ts</li>
+<li>Lines changed: 62</li>
+<li>Patch: <code>repairs/cand_20261223T010153Z_948334/patch.diff</code></li>
+<li>Verification: case_20261223T005941Z_d2cf74 pass, case_20261223T005941Z_43ef74 pass, case_20261223T005942Z_095a72 pass, case_20261223T005941Z_d2cf74 pass</li>
+<li>Quality gate: <strong class="warn">unavailable</strong> (unavailable) · no quality gate checker is configured</li>
+</ul>
+<h3>Candidate cand_20261223T010302Z_f1b936</h3>
+<ul>
+<li>State: quality_pending · attempt 1 · finding fnd_20261223T010202Z_eac323</li>
+<li>Branch: <code>encore/repair/fnd_20261223T010202Z_eac323/a1</code></li>
+<li>Candidate SHA: <code>ac513676f520597ffe3f6f2ff127cb5c5037b5db</code></li>
+<li>Regression test: <code>test/regression/idempotent-checkout.test.ts</code> · baseline: fails (expected) · candidate: passes</li>
+<li>Changed files: examples/checkout/src/orders.ts, examples/checkout/src/payments.ts, examples/checkout/src/receipts.ts, examples/checkout/test/regression/idempotent-checkout.test.ts</li>
+<li>Lines changed: 72</li>
+<li>Patch: <code>repairs/cand_20261223T010302Z_f1b936/patch.diff</code></li>
+<li>Verification: case_20261223T005942Z_095a72 pass, case_20261223T005941Z_43ef74 pass, case_20261223T005941Z_d2cf74 pass, case_20261223T005942Z_095a72 pass</li>
+<li>Quality gate: <strong class="warn">unavailable</strong> (unavailable) · no quality gate checker is configured</li>
+</ul>
+</section>
+<section>
+<h2>What needs you</h2>
+<h3>Next actions</h3>
+<ul>
+<li>Enable gate: Configure the Sonar gate.</li>
+<li>Enable model: Use --model claude-code:&lt;model&gt; or &lt;vendor&gt;:&lt;model&gt; for a qualifying run.</li>
+<li>Quality gate for cand_20261223T005953Z_8f4d38 is unavailable: do not treat it as approved.</li>
+<li>Quality gate for cand_20261223T010153Z_948334 is unavailable: do not treat it as approved.</li>
+<li>Quality gate for cand_20261223T010302Z_f1b936 is unavailable: do not treat it as approved.</li>
+</ul>
+<h3>Capabilities that are not ready</h3>
+<ul>
+<li><strong class="warn">gate</strong> is unavailable: no quality gate checker; gate evidence is unavailable Fix: Configure the Sonar gate.</li>
+<li><strong class="warn">model</strong> is degraded: Policy profile: role decisions are deterministic, not model-made. Runs are non-qualifying. Fix: Use --model claude-code:&lt;model&gt; or &lt;vendor&gt;:&lt;model&gt; for a qualifying run.</li>
+</ul>
+</section>
+<section>
+<h2>How Encore recovered</h2>
+<ul>
+<li>Checkpoints: 28</li>
+<li>Resumes: 1</li>
+<li>Reused operations: 0</li>
+<li>Model calls: 0</li>
+</ul>
+<p class="warn"><strong class="warn">Encore resumed 1 time after an interruption</strong>, reusing 0 recorded operations instead of repeating them.</p>
+</section>
+<section>
+<h2>Evidence and credits</h2>
+<h3>Evidence</h3>
+<table>
+<thead><tr><th>Label</th><th>Path</th><th>Digest</th></tr></thead>
+<tbody>
+<tr><td>Event log</td><td><code>events.jsonl</code></td><td>none</td></tr>
+<tr><td>Run manifest</td><td><code>manifest.json</code></td><td>none</td></tr>
+<tr><td>Finding fnd_20261223T005952Z_044d92 evidence</td><td><code>cases/case_20261223T005941Z_43ef74/evidence.json</code></td><td>none</td></tr>
+<tr><td>Finding fnd_20261223T010016Z_32ed6c evidence</td><td><code>cases/case_20261223T005941Z_d2cf74/evidence.json</code></td><td>none</td></tr>
+<tr><td>Finding fnd_20261223T010202Z_eac323 evidence</td><td><code>cases/case_20261223T005942Z_095a72/evidence.json</code></td><td>none</td></tr>
+<tr><td>Patch for cand_20261223T005953Z_8f4d38</td><td><code>repairs/cand_20261223T005953Z_8f4d38/patch.diff</code></td><td><code>sha256:62f89974906f309728dc4a21204c5ac2bd66e4df8ca2784e39ccfe362014d4c0</code></td></tr>
+<tr><td>Patch for cand_20261223T010153Z_948334</td><td><code>repairs/cand_20261223T010153Z_948334/patch.diff</code></td><td><code>sha256:606ba1c9da97e8e3581ca8661e1f8b65118e8c72e856fd348fb843318f990cb1</code></td></tr>
+<tr><td>Patch for cand_20261223T010302Z_f1b936</td><td><code>repairs/cand_20261223T010302Z_f1b936/patch.diff</code></td><td><code>sha256:9c4dd67bfb64ec2b0a05ea490ad82a5ce00346508c8dbfab100c3ab3b90951b5</code></td></tr>
+</tbody>
+</table>
+<h3>Credits</h3>
+<p>Built for WeMakeDevs Night Shift with Sonar&#39;s Tirion and SonarQube Cloud, and Future AGI&#39;s Omega. Sonar and Future AGI sponsor the hackathon.</p>
+<p>Text attribution only; this does not imply endorsement by Sonar, Future AGI or WeMakeDevs.</p>
+<ul>
+<li>Night Shift event: <a href="https://www.wemakedevs.org/hackathons/nightshift" rel="noopener noreferrer">https://www.wemakedevs.org/hackathons/nightshift</a></li>
+<li>Tirion: <a href="https://www.tirioncode.com" rel="noopener noreferrer">https://www.tirioncode.com</a></li>
+<li>Omega: <a href="https://github.com/future-agi/omega" rel="noopener noreferrer">https://github.com/future-agi/omega</a></li>
+</ul>
+</section>
+</main>
+</body>
+</html>

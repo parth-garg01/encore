@@ -1,0 +1,77 @@
+{
+  "schemaVersion": "encore/1",
+  "runId": "run_20261222T173353Z_8d1471",
+  "at": "2026-12-22T21:24:02.334Z",
+  "caseId": "case_20261222T212353Z_c74c38",
+  "target": "checkout",
+  "workflow": "checkout",
+  "phase": "reproduced",
+  "revision": "baseline",
+  "seed": 57,
+  "hook": "H1",
+  "interruptions": 2,
+  "deliveryPattern": "duplicate-concurrent",
+  "providerDelayMs": 500,
+  "expectedInvariants": [
+    "one-charge-per-order",
+    "one-order-per-order",
+    "one-receipt-per-order",
+    "effects-match-input",
+    "no-orphan-effects",
+    "jobs-terminal"
+  ],
+  "sourceSha": "8adfbcd0a8e6fadb2a4050b189bc4bbfd0568d58",
+  "reason": "No duplicate-concurrent case with 2 interruptions and 2 orders exists for any hook, so this adds new coverage. H1 is the one hook whose concurrent 2-interruption case reproduced (3 orders, 500ms). The other hooks were blocked in that configuration. H1 with a 500ms delay is therefore the most reliable way to fill the gap.",
+  "sourceRefs": [
+    "src/worker.ts",
+    "src/payments.ts",
+    "src/orders.ts"
+  ],
+  "transitions": [
+    {
+      "from": "planned",
+      "to": "control",
+      "reason": "running the no-fault control on a clean dataset",
+      "attempt": 1,
+      "at": "2026-12-22T21:24:02.418Z"
+    },
+    {
+      "from": "control",
+      "to": "exercising",
+      "reason": "control passed; exercising hook H1 with duplicate-concurrent delivery",
+      "attempt": 1,
+      "at": "2026-12-22T21:24:04.287Z"
+    },
+    {
+      "from": "exercising",
+      "to": "checking",
+      "reason": "exercise finished with verdict fail",
+      "attempt": 1,
+      "at": "2026-12-22T21:24:08.486Z"
+    },
+    {
+      "from": "checking",
+      "to": "reproduced",
+      "reason": "reproduced in 3 of 3 runs: violated no-orphan-effects,one-charge-per-order,one-order-per-order,one-receipt-per-order",
+      "attempt": 1,
+      "at": "2026-12-22T21:24:16.956Z"
+    }
+  ],
+  "attempt": 1,
+  "inputs": [
+    {
+      "orderId": "A",
+      "customerId": "cust_001",
+      "amountPaise": 50000,
+      "currency": "INR",
+      "paymentToken": "tok_ok"
+    },
+    {
+      "orderId": "C",
+      "customerId": "cust_002",
+      "amountPaise": 76344,
+      "currency": "INR",
+      "paymentToken": "tok_ok"
+    }
+  ]
+}

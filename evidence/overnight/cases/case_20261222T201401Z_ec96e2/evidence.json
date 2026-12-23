@@ -1,0 +1,91 @@
+{
+  "schemaVersion": "encore/1",
+  "runId": "run_20261222T173353Z_8d1471",
+  "at": "2026-12-22T20:14:25.067Z",
+  "caseId": "case_20261222T201401Z_ec96e2",
+  "findingId": "fnd_20261222T180427Z_f3e8cb",
+  "verdict": "reproduced",
+  "verdictReason": "reproduced in 3 of 3 runs: violated one-charge-per-order,one-order-per-order,one-receipt-per-order",
+  "controlVerdict": "pass",
+  "reproductions": 3,
+  "observed": [
+    {
+      "orderId": "A",
+      "charges": 3,
+      "orders": 3,
+      "receipts": 2
+    },
+    {
+      "orderId": "B",
+      "charges": 2,
+      "orders": 2,
+      "receipts": 2
+    },
+    {
+      "orderId": "C",
+      "charges": 2,
+      "orders": 2,
+      "receipts": 2
+    },
+    {
+      "orderId": "E",
+      "charges": 2,
+      "orders": 2,
+      "receipts": 2
+    },
+    {
+      "orderId": "D",
+      "charges": 2,
+      "orders": 0,
+      "receipts": 0
+    }
+  ],
+  "expected": [
+    {
+      "orderId": "A",
+      "charges": 1,
+      "orders": 1,
+      "receipts": 1
+    },
+    {
+      "orderId": "B",
+      "charges": 1,
+      "orders": 1,
+      "receipts": 1
+    },
+    {
+      "orderId": "C",
+      "charges": 1,
+      "orders": 1,
+      "receipts": 1
+    },
+    {
+      "orderId": "E",
+      "charges": 1,
+      "orders": 1,
+      "receipts": 1
+    },
+    {
+      "orderId": "D",
+      "charges": 0,
+      "orders": 0,
+      "receipts": 0
+    }
+  ],
+  "violated": [
+    "one-charge-per-order",
+    "one-order-per-order",
+    "one-receipt-per-order"
+  ],
+  "replayRecipe": "node apps/runner/src/cli.ts replay --run run_20261222T173353Z_8d1471 --case case_20261222T201401Z_ec96e2 --revision baseline",
+  "analysis": {
+    "summary": "Verdict: reproduced under a duplicate-concurrent delivery pattern. Order A shows 3 charges, 3 orders and 2 receipts, violating one-charge-per-order and one-order-per-order. Orders B, C and E each show 2 charges, 2 orders and 2 receipts, so each was processed twice. Order D shows 2 charges but 0 orders and 0 receipts, so it was charged with nothing recorded. All three invariants (one-charge, one-order, one-receipt per order) were violated.",
+    "minimizeTo": [
+      "A",
+      "D"
+    ],
+    "suspectedCause": "Hook H3 interrupted processing while duplicate messages were delivered concurrently. The handler appears not to be idempotent: there is no dedup key or atomic check-then-act around charge, order creation and receipt, so concurrent duplicates each charged and created orders. For D, the interruption likely landed after the charge but before the order and receipt were written.",
+    "businessImpact": "Customers are double or triple charged, and some are charged with no order or receipt (order D). This risks refunds, chargebacks and support load, and it undermines trust in billing."
+  },
+  "decidedBy": "model"
+}

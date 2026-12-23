@@ -1,0 +1,80 @@
+{
+  "schemaVersion": "encore/1",
+  "runId": "run_20261222T173353Z_8d1471",
+  "at": "2026-12-22T19:34:37.256Z",
+  "caseId": "case_20261222T193359Z_d858e9",
+  "findingId": "fnd_20261222T173412Z_0f7119",
+  "verdict": "reproduced",
+  "verdictReason": "reproduced in 3 of 3 runs: violated no-orphan-effects,one-charge-per-order,one-order-per-order,one-receipt-per-order",
+  "controlVerdict": "pass",
+  "reproductions": 3,
+  "observed": [
+    {
+      "orderId": "A",
+      "charges": 4,
+      "orders": 2,
+      "receipts": 2
+    },
+    {
+      "orderId": "B",
+      "charges": 2,
+      "orders": 2,
+      "receipts": 2
+    },
+    {
+      "orderId": "C",
+      "charges": 2,
+      "orders": 2,
+      "receipts": 2
+    },
+    {
+      "orderId": "E",
+      "charges": 2,
+      "orders": 2,
+      "receipts": 2
+    }
+  ],
+  "expected": [
+    {
+      "orderId": "A",
+      "charges": 1,
+      "orders": 1,
+      "receipts": 1
+    },
+    {
+      "orderId": "B",
+      "charges": 1,
+      "orders": 1,
+      "receipts": 1
+    },
+    {
+      "orderId": "C",
+      "charges": 1,
+      "orders": 1,
+      "receipts": 1
+    },
+    {
+      "orderId": "E",
+      "charges": 1,
+      "orders": 1,
+      "receipts": 1
+    }
+  ],
+  "violated": [
+    "no-orphan-effects",
+    "one-charge-per-order",
+    "one-order-per-order",
+    "one-receipt-per-order"
+  ],
+  "replayRecipe": "node apps/runner/src/cli.ts replay --run run_20261222T173353Z_8d1471 --case case_20261222T193359Z_d858e9 --revision baseline",
+  "analysis": {
+    "summary": "Verdict: reproduced. Under a duplicate-concurrent delivery pattern with hook H1, all four inputs (A, B, C, E) produced 2 orders and 2 receipts each instead of 1. Orders B, C and E each show 2 charges, matching their duplicated orders. Order A shows 4 charges against 2 orders and 2 receipts, so it has charges beyond even the duplicated orders, which is an orphan effect. Violated invariants: no-orphan-effects, one-charge-per-order, one-order-per-order, one-receipt-per-order.",
+    "minimizeTo": [
+      "A",
+      "B"
+    ],
+    "suspectedCause": "The interruption at hook H1 appears to leave the handler without a durable idempotency record, so the concurrent duplicate delivery is processed as a new request instead of being deduplicated. Each delivery then creates its own order, charge and receipt. Order A's 4 charges suggest charge retries or a second charge attempt that was not tied to an order.",
+    "businessImpact": "Customers are double-charged and receive duplicate orders and receipts, and order A is charged four times, which leads to refunds, support load and possible chargeback risk."
+  },
+  "decidedBy": "model"
+}

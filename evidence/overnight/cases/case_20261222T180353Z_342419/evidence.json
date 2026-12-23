@@ -1,0 +1,67 @@
+{
+  "schemaVersion": "encore/1",
+  "runId": "run_20261222T173353Z_8d1471",
+  "at": "2026-12-22T18:04:09.993Z",
+  "caseId": "case_20261222T180353Z_342419",
+  "findingId": "fnd_20261222T180409Z_9c997e",
+  "verdict": "reproduced",
+  "verdictReason": "reproduced in 3 of 3 runs: violated no-orphan-effects,one-charge-per-order,one-order-per-order,one-receipt-per-order",
+  "controlVerdict": "pass",
+  "reproductions": 3,
+  "observed": [
+    {
+      "orderId": "A",
+      "charges": 4,
+      "orders": 3,
+      "receipts": 3
+    },
+    {
+      "orderId": "B",
+      "charges": 2,
+      "orders": 2,
+      "receipts": 2
+    },
+    {
+      "orderId": "C",
+      "charges": 2,
+      "orders": 2,
+      "receipts": 2
+    }
+  ],
+  "expected": [
+    {
+      "orderId": "A",
+      "charges": 1,
+      "orders": 1,
+      "receipts": 1
+    },
+    {
+      "orderId": "B",
+      "charges": 1,
+      "orders": 1,
+      "receipts": 1
+    },
+    {
+      "orderId": "C",
+      "charges": 1,
+      "orders": 1,
+      "receipts": 1
+    }
+  ],
+  "violated": [
+    "no-orphan-effects",
+    "one-charge-per-order",
+    "one-order-per-order",
+    "one-receipt-per-order"
+  ],
+  "replayRecipe": "node apps/runner/src/cli.ts replay --run run_20261222T173353Z_8d1471 --case case_20261222T180353Z_342419 --revision baseline",
+  "analysis": {
+    "summary": "Verdict reproduced under a duplicate-concurrent delivery pattern. Order A shows 4 charges, 3 orders and 3 receipts; order B shows 2 charges, 2 orders and 2 receipts; order C shows 2 charges, 2 orders and 2 receipts. Every order was processed more than once, violating no-orphan-effects, one-charge-per-order, one-order-per-order and one-receipt-per-order. Order A is the worst case, with a charge that has no matching order or receipt (orphan effect).",
+    "minimizeTo": [
+      "A"
+    ],
+    "suspectedCause": "Hook H2 interrupted processing, and the duplicate concurrent deliveries were then retried without an idempotency guard. Concurrent duplicates each passed the dedupe check and created their own charge, order and receipt. For order A, an extra charge was left orphaned, which suggests a failure between charge and order creation that was retried non-atomically.",
+    "businessImpact": "Customers are being double-charged and receive duplicate orders and receipts, which leads to refunds, support load and possible chargebacks, and may cause duplicate fulfillment."
+  },
+  "decidedBy": "model"
+}

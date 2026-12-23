@@ -1,0 +1,55 @@
+{
+  "schemaVersion": "encore/1",
+  "runId": "run_20261222T173353Z_8d1471",
+  "at": "2026-12-22T21:34:19.475Z",
+  "caseId": "case_20261222T213353Z_8df6d9",
+  "findingId": "fnd_20261222T181409Z_c9feaa",
+  "verdict": "reproduced",
+  "verdictReason": "reproduced in 3 of 3 runs: violated no-orphan-effects,one-charge-per-order,one-order-per-order,one-receipt-per-order",
+  "controlVerdict": "pass",
+  "reproductions": 3,
+  "observed": [
+    {
+      "orderId": "A",
+      "charges": 4,
+      "orders": 2,
+      "receipts": 2
+    },
+    {
+      "orderId": "C",
+      "charges": 2,
+      "orders": 2,
+      "receipts": 2
+    }
+  ],
+  "expected": [
+    {
+      "orderId": "A",
+      "charges": 1,
+      "orders": 1,
+      "receipts": 1
+    },
+    {
+      "orderId": "C",
+      "charges": 1,
+      "orders": 1,
+      "receipts": 1
+    }
+  ],
+  "violated": [
+    "no-orphan-effects",
+    "one-charge-per-order",
+    "one-order-per-order",
+    "one-receipt-per-order"
+  ],
+  "replayRecipe": "node apps/runner/src/cli.ts replay --run run_20261222T173353Z_8d1471 --case case_20261222T213353Z_8df6d9 --revision baseline",
+  "analysis": {
+    "summary": "Case reproduced with duplicate-sequential delivery under hook H1. Order A shows 4 charges, 2 orders and 2 receipts (expected 1 each). Order C shows 2 charges, 2 orders and 2 receipts (expected 1 each). Violated invariants: no-orphan-effects, one-charge-per-order, one-order-per-order, one-receipt-per-order. Order A is the worst case, with charges exceeding orders and receipts, leaving orphan charge effects.",
+    "minimizeTo": [
+      "A"
+    ],
+    "suspectedCause": "The H1 interruption hook lets the same request be delivered twice in sequence, and the handler has no idempotency protection. Each delivery creates a new order, charge and receipt instead of being recognized as a duplicate. Order A's four charges against two orders suggests the charge step is also retried or repeated, leaving orphan charges.",
+    "businessImpact": "Customers are double-charged and receive duplicate orders and receipts, and some charges have no matching order, which causes refunds, support load and reconciliation errors."
+  },
+  "decidedBy": "model"
+}

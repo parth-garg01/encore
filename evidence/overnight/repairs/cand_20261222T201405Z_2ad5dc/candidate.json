@@ -1,0 +1,113 @@
+{
+  "schemaVersion": "encore/1",
+  "runId": "run_20261222T173353Z_8d1471",
+  "at": "2026-12-22T20:14:05.437Z",
+  "correlationId": "fnd_20261222T201405Z_f9b88b",
+  "candidateId": "cand_20261222T201405Z_2ad5dc",
+  "findingId": "fnd_20261222T201405Z_f9b88b",
+  "attempt": 1,
+  "state": "quality_pending",
+  "transitions": [
+    {
+      "from": "proposed",
+      "to": "editing",
+      "reason": "repair requested: order-unique-constraint",
+      "attempt": 1,
+      "at": "2026-12-22T20:14:11.443Z"
+    },
+    {
+      "from": "editing",
+      "to": "replaying",
+      "reason": "replaying old and new inputs on the candidate revision",
+      "attempt": 1,
+      "at": "2026-12-22T20:15:27.000Z"
+    },
+    {
+      "from": "replaying",
+      "to": "quality_pending",
+      "reason": "every replay and control passed on the candidate revision",
+      "attempt": 1,
+      "at": "2026-12-22T20:15:40.958Z"
+    }
+  ],
+  "parentSha": "8adfbcd0a8e6fadb2a4050b189bc4bbfd0568d58",
+  "candidateSha": "506d0c2edd1479d56386751020a5910772007b83",
+  "branch": "encore/repair/fnd_20261222T201405Z_f9b88b/a1",
+  "patchHash": "sha256:1c6415bd1ab27c6b75f2bd97971f8f4d7899fc3a9a323c773ab8a312eb6a7d4e",
+  "patchPath": "repairs/cand_20261222T201405Z_2ad5dc/patch.diff",
+  "changedFiles": [
+    "examples/checkout/src/orders.ts",
+    "examples/checkout/src/payments.ts",
+    "examples/checkout/src/receipts.ts",
+    "examples/checkout/src/worker.ts",
+    "examples/checkout/test/regression/idempotent-checkout.test.ts"
+  ],
+  "linesChanged": 91,
+  "editor": {
+    "tool": "tirion",
+    "sessionId": null,
+    "exitCode": 0,
+    "outcome": "success",
+    "durationMs": 46733,
+    "summary": "I fixed the double charge, order and receipt by making each step safe to repeat. I did not run the regression test or any service, as instructed. The only check was the root `npx tsc --noEmit -p .`, which reported no errors in `examples/checkout`.\n\n**Cause:** the charge and receipt requests had no `Idempotency-Key`. The order insert had no uniqueness guard. Retries and duplicate concurrent deliveries therefore repeated all three effects.\n\n**Fix:**\n- **`src/payments.ts`:** a new `idempotencyKeyFor(kind, orderId)` builds a key from `charge` or `receipt` plus a SHA-256 hash of the order ID. The hash keeps the key within the provider's allowed characters. `chargeCard` now sends it as `Idempotency-Key`, so a retry or concurrent duplicate replays the original charge. The key uses the order ID only, so orders A and B stay independent.\n- **`src/receipts.ts`:** `deliverReceipt` sends the same kind of per-order key, so receipts replay too.\n- **`src/orders.ts`:** `insertOrder` now runs in a transaction under a per-order Postgres advisory lock. It inserts only if no row exists for that order, and otherwise returns the existing row's id.\n- **`src/worker.ts`:** I replaced the \"KNOWN DEFECT\" doc comment with a description of the new behaviour.\n\n**Regression test:** `test/regression/idempotent-checkout.test.ts` runs orders A and B (same customer, same 50000 paise) through four scenarios. They are a worker stop at hooks H2, H3 and H4 (with the job retried) and duplicate-concurrent delivery. For each order it requires exactly 1 successful charge, 1 order row and 1 receipt.\n\n**Assumptions:**\n- **No migration:** I did not add the unique constraint from the plan. `migrations` is both listed as editable and matched by the always-protected pattern `(^|\\/)migrations(\\/|$)`, so I followed the stricter rule. The advisory lock plus insert-if-absent gives the same one-order-per-order guarantee without a schema change.\n- **Hook names:** the test uses the hook names `H2`, `H3` and `H4` from `examples/checkout/README.md`. The `duplicate-concurrent` pattern name comes from the finding's evidence.\n- **Not checked:** I did not check either name against `ScenarioOptions` in `packages/lab/src/scenario.ts`."
+  },
+  "policyViolations": [],
+  "regressionTest": {
+    "path": "test/regression/idempotent-checkout.test.ts",
+    "failsOnBaseline": true,
+    "passesOnCandidate": true
+  },
+  "verification": [
+    {
+      "caseId": "case_20261222T201353Z_d30d47",
+      "attempt": 1,
+      "verdict": "pass"
+    },
+    {
+      "caseId": "case_20261222T173353Z_8e641e",
+      "attempt": 1,
+      "verdict": "pass"
+    },
+    {
+      "caseId": "case_20261222T173357Z_11f29a",
+      "attempt": 1,
+      "verdict": "pass"
+    },
+    {
+      "caseId": "case_20261222T201353Z_d30d47",
+      "attempt": 1,
+      "verdict": "pass"
+    }
+  ],
+  "gate": {
+    "status": "unavailable",
+    "revision": null,
+    "projectKey": null,
+    "branch": "encore/repair/fnd_20261222T201405Z_f9b88b/a1",
+    "pullRequest": null,
+    "analysisId": null,
+    "url": null,
+    "conditions": [],
+    "issues": [],
+    "checkedAt": "2026-12-22T20:15:40.975Z",
+    "detail": "no quality gate checker is configured"
+  },
+  "gateHistory": [
+    {
+      "status": "unavailable",
+      "revision": null,
+      "projectKey": null,
+      "branch": "encore/repair/fnd_20261222T201405Z_f9b88b/a1",
+      "pullRequest": null,
+      "analysisId": null,
+      "url": null,
+      "conditions": [],
+      "issues": [],
+      "checkedAt": "2026-12-22T20:15:40.975Z",
+      "detail": "no quality gate checker is configured"
+    }
+  ],
+  "prUrl": null,
+  "limitations": [],
+  "recommendedAction": "Review the patch; quality gate unavailable"
+}

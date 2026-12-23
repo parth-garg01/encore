@@ -1,0 +1,79 @@
+{
+  "schemaVersion": "encore/1",
+  "runId": "run_20261222T173353Z_8d1471",
+  "at": "2026-12-22T20:34:33.199Z",
+  "caseId": "case_20261222T203405Z_d915e9",
+  "findingId": "fnd_20261222T175413Z_006b4b",
+  "verdict": "reproduced",
+  "verdictReason": "reproduced in 3 of 3 runs: violated one-charge-per-order,one-order-per-order,one-receipt-per-order",
+  "controlVerdict": "pass",
+  "reproductions": 3,
+  "observed": [
+    {
+      "orderId": "A",
+      "charges": 3,
+      "orders": 3,
+      "receipts": 3
+    },
+    {
+      "orderId": "B",
+      "charges": 2,
+      "orders": 2,
+      "receipts": 2
+    },
+    {
+      "orderId": "C",
+      "charges": 2,
+      "orders": 2,
+      "receipts": 2
+    },
+    {
+      "orderId": "E",
+      "charges": 2,
+      "orders": 2,
+      "receipts": 2
+    }
+  ],
+  "expected": [
+    {
+      "orderId": "A",
+      "charges": 1,
+      "orders": 1,
+      "receipts": 1
+    },
+    {
+      "orderId": "B",
+      "charges": 1,
+      "orders": 1,
+      "receipts": 1
+    },
+    {
+      "orderId": "C",
+      "charges": 1,
+      "orders": 1,
+      "receipts": 1
+    },
+    {
+      "orderId": "E",
+      "charges": 1,
+      "orders": 1,
+      "receipts": 1
+    }
+  ],
+  "violated": [
+    "one-charge-per-order",
+    "one-order-per-order",
+    "one-receipt-per-order"
+  ],
+  "replayRecipe": "node apps/runner/src/cli.ts replay --run run_20261222T173353Z_8d1471 --case case_20261222T203405Z_d915e9 --revision baseline",
+  "analysis": {
+    "summary": "Verdict reproduced under delivery pattern duplicate-sequential (hook H4). Every order was processed more than once. Order A had 3 charges, 3 orders and 3 receipts; orders B, C and E each had 2 charges, 2 orders and 2 receipts. Three invariants were violated: one-charge-per-order, one-order-per-order and one-receipt-per-order. Charges, orders and receipts duplicated in lockstep, so the whole pipeline re-ran for each duplicate delivery.",
+    "minimizeTo": [
+      "A",
+      "B"
+    ],
+    "suspectedCause": "The H4 interruption caused the same message to be delivered again in sequence (duplicate-sequential), and the handler has no idempotency guard. Each redelivery re-ran order creation, charging and receipt issuance. A likely cause is a missing or non-atomic dedupe key on orderId, or an acknowledgement lost after the work completed. Order A was delivered three times, so redelivery may repeat more than once.",
+    "businessImpact": "Customers are charged multiple times for a single order and receive duplicate receipts, which creates refund workload, chargeback risk and loss of customer trust."
+  },
+  "decidedBy": "model"
+}

@@ -1,0 +1,113 @@
+{
+  "schemaVersion": "encore/1",
+  "runId": "run_20261222T173353Z_8d1471",
+  "at": "2026-12-22T17:54:13.143Z",
+  "correlationId": "fnd_20261222T175413Z_006b4b",
+  "candidateId": "cand_20261222T175413Z_cb71f8",
+  "findingId": "fnd_20261222T175413Z_006b4b",
+  "attempt": 1,
+  "state": "quality_pending",
+  "transitions": [
+    {
+      "from": "proposed",
+      "to": "editing",
+      "reason": "repair requested: order-unique-constraint",
+      "attempt": 1,
+      "at": "2026-12-22T17:54:19.029Z"
+    },
+    {
+      "from": "editing",
+      "to": "replaying",
+      "reason": "replaying old and new inputs on the candidate revision",
+      "attempt": 1,
+      "at": "2026-12-22T17:55:41.919Z"
+    },
+    {
+      "from": "replaying",
+      "to": "quality_pending",
+      "reason": "every replay and control passed on the candidate revision",
+      "attempt": 1,
+      "at": "2026-12-22T17:55:59.985Z"
+    }
+  ],
+  "parentSha": "8adfbcd0a8e6fadb2a4050b189bc4bbfd0568d58",
+  "candidateSha": "605289b6850f16972715c97b27bc163249e4f5ec",
+  "branch": "encore/repair/fnd_20261222T175413Z_006b4b/a1",
+  "patchHash": "sha256:9ade12afd7e9f0666dd6e0f13c86704b48d559090eaf70b3f0b92bd88c2035c0",
+  "patchPath": "repairs/cand_20261222T175413Z_cb71f8/patch.diff",
+  "changedFiles": [
+    "examples/checkout/src/orders.ts",
+    "examples/checkout/src/payments.ts",
+    "examples/checkout/src/receipts.ts",
+    "examples/checkout/src/worker.ts",
+    "examples/checkout/test/regression/idempotent-checkout.test.ts"
+  ],
+  "linesChanged": 84,
+  "editor": {
+    "tool": "tirion",
+    "sessionId": null,
+    "exitCode": 0,
+    "outcome": "success",
+    "durationMs": 55139,
+    "summary": "The fix and the regression test are written, and `npx tsc --noEmit -p .` passes. I didn't run the regression test, because the sandbox can't start Postgres or Redis.\n\nThe root cause was that nothing made the checkout steps safe to repeat. A retried or redelivered job charged, stored and receipted the order again. The fix makes each step safe to repeat:\n- **Charge (`src/payments.ts`):** the request now sends `Idempotency-Key: charge:<orderId>`, so the provider replays the original charge instead of creating a second one.\n- **Receipt (`src/receipts.ts`):** the request now sends `Idempotency-Key: receipt:<orderId>`. The replayed charge returns the same `chargeId`, so the receipt body is identical and the provider replays the first receipt.\n- **Order insert (`src/orders.ts`):** `insertOrder` now runs in a transaction behind a per-order `pg_advisory_xact_lock`. If a row for that `order_id` already exists, it returns that row's id and inserts nothing.\n- **Worker (`src/worker.ts`):** I only replaced the \"KNOWN DEFECT\" doc comment with a description of the new behaviour.\n\nThe keys come from `orderId`, which the contract restricts to `[A-Za-z0-9_-]{1,64}`, so they pass the provider's key check. Orders A and B have different keys, so equal-value orders for the same customer are never merged.\n\nThe regression test is `examples/checkout/test/regression/idempotent-checkout.test.ts`. It runs orders A and B (same customer, 50000 paise) through the harness in three cases: worker stopped at H2, stopped at H4, and a sequential duplicate delivery at H4. Each case asserts exactly one successful charge, one order row and one receipt per order.\n\nI made two assumptions:\n- **No migration:** I didn't add a unique constraint. `migrations` is both listed as editable and matched by the always-protected patterns, so I used the advisory lock instead. This also avoids a migration failing on existing duplicate rows.\n- **Provider keys:** I relied on the provider's existing `Idempotency-Key` support (HTTP 200 on replay, 409 on a mismatched body)."
+  },
+  "policyViolations": [],
+  "regressionTest": {
+    "path": "test/regression/idempotent-checkout.test.ts",
+    "failsOnBaseline": true,
+    "passesOnCandidate": true
+  },
+  "verification": [
+    {
+      "caseId": "case_20261222T175357Z_e43c29",
+      "attempt": 1,
+      "verdict": "pass"
+    },
+    {
+      "caseId": "case_20261222T173353Z_8e641e",
+      "attempt": 1,
+      "verdict": "pass"
+    },
+    {
+      "caseId": "case_20261222T173357Z_11f29a",
+      "attempt": 1,
+      "verdict": "pass"
+    },
+    {
+      "caseId": "case_20261222T175357Z_e43c29",
+      "attempt": 1,
+      "verdict": "pass"
+    }
+  ],
+  "gate": {
+    "status": "unavailable",
+    "revision": null,
+    "projectKey": null,
+    "branch": "encore/repair/fnd_20261222T175413Z_006b4b/a1",
+    "pullRequest": null,
+    "analysisId": null,
+    "url": null,
+    "conditions": [],
+    "issues": [],
+    "checkedAt": "2026-12-22T17:56:00.004Z",
+    "detail": "no quality gate checker is configured"
+  },
+  "gateHistory": [
+    {
+      "status": "unavailable",
+      "revision": null,
+      "projectKey": null,
+      "branch": "encore/repair/fnd_20261222T175413Z_006b4b/a1",
+      "pullRequest": null,
+      "analysisId": null,
+      "url": null,
+      "conditions": [],
+      "issues": [],
+      "checkedAt": "2026-12-22T17:56:00.004Z",
+      "detail": "no quality gate checker is configured"
+    }
+  ],
+  "prUrl": null,
+  "limitations": [],
+  "recommendedAction": "Review the patch; quality gate unavailable"
+}

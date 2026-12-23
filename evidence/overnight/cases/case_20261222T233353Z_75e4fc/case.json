@@ -1,0 +1,70 @@
+{
+  "schemaVersion": "encore/1",
+  "runId": "run_20261222T173353Z_8d1471",
+  "at": "2026-12-22T23:33:59.968Z",
+  "caseId": "case_20261222T233353Z_75e4fc",
+  "target": "checkout",
+  "workflow": "checkout",
+  "phase": "reproduced",
+  "revision": "baseline",
+  "seed": 83,
+  "hook": "H1",
+  "interruptions": 1,
+  "deliveryPattern": "single",
+  "providerDelayMs": 100,
+  "expectedInvariants": [
+    "one-charge-per-order",
+    "one-order-per-order",
+    "one-receipt-per-order",
+    "effects-match-input",
+    "no-orphan-effects",
+    "jobs-terminal"
+  ],
+  "sourceSha": "8adfbcd0a8e6fadb2a4050b189bc4bbfd0568d58",
+  "reason": "Single delivery with H1 has only been covered at orderCount 2 and 3, and orderCount 1 is untested for it. H1 (provider committed, no response) is the hook most sensitive to charge/order reconciliation, so a one-order case isolates the recovery path with no other orders in the queue. The case is new coverage, not a repeat.",
+  "sourceRefs": [
+    "src/worker.ts",
+    "src/payments.ts",
+    "src/orders.ts"
+  ],
+  "transitions": [
+    {
+      "from": "planned",
+      "to": "control",
+      "reason": "running the no-fault control on a clean dataset",
+      "attempt": 1,
+      "at": "2026-12-22T23:34:00.064Z"
+    },
+    {
+      "from": "control",
+      "to": "exercising",
+      "reason": "control passed; exercising hook H1 with single delivery",
+      "attempt": 1,
+      "at": "2026-12-22T23:34:00.837Z"
+    },
+    {
+      "from": "exercising",
+      "to": "checking",
+      "reason": "exercise finished with verdict fail",
+      "attempt": 1,
+      "at": "2026-12-22T23:34:03.958Z"
+    },
+    {
+      "from": "checking",
+      "to": "reproduced",
+      "reason": "reproduced in 3 of 3 runs: violated no-orphan-effects,one-charge-per-order",
+      "attempt": 1,
+      "at": "2026-12-22T23:34:10.044Z"
+    }
+  ],
+  "attempt": 1,
+  "inputs": [
+    {
+      "orderId": "A",
+      "customerId": "cust_001",
+      "amountPaise": 50000,
+      "currency": "INR",
+      "paymentToken": "tok_ok"
+    }
+  ]
+}

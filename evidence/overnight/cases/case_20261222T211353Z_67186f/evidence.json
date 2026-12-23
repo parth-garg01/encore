@@ -1,0 +1,56 @@
+{
+  "schemaVersion": "encore/1",
+  "runId": "run_20261222T173353Z_8d1471",
+  "at": "2026-12-22T21:14:18.292Z",
+  "caseId": "case_20261222T211353Z_67186f",
+  "findingId": "fnd_20261222T173428Z_e08f3b",
+  "verdict": "reproduced",
+  "verdictReason": "reproduced in 3 of 3 runs: violated no-orphan-effects,one-charge-per-order,one-order-per-order,one-receipt-per-order",
+  "controlVerdict": "pass",
+  "reproductions": 3,
+  "observed": [
+    {
+      "orderId": "A",
+      "charges": 4,
+      "orders": 2,
+      "receipts": 2
+    },
+    {
+      "orderId": "C",
+      "charges": 2,
+      "orders": 2,
+      "receipts": 2
+    }
+  ],
+  "expected": [
+    {
+      "orderId": "A",
+      "charges": 1,
+      "orders": 1,
+      "receipts": 1
+    },
+    {
+      "orderId": "C",
+      "charges": 1,
+      "orders": 1,
+      "receipts": 1
+    }
+  ],
+  "violated": [
+    "no-orphan-effects",
+    "one-charge-per-order",
+    "one-order-per-order",
+    "one-receipt-per-order"
+  ],
+  "replayRecipe": "node apps/runner/src/cli.ts replay --run run_20261222T173353Z_8d1471 --case case_20261222T211353Z_67186f --revision baseline",
+  "analysis": {
+    "summary": "Verdict: reproduced. Order A shows 4 charges, 2 orders and 2 receipts; order C shows 2 charges, 2 orders and 2 receipts. Each order ID should have exactly one charge, one order and one receipt, so all four invariants were violated: no-orphan-effects, one-charge-per-order, one-order-per-order and one-receipt-per-order. The delivery pattern was duplicate-sequential, meaning the same request was delivered more than once in sequence. Order A is affected more heavily, with charges doubling beyond its duplicated orders and receipts.",
+    "minimizeTo": [
+      "A",
+      "C"
+    ],
+    "suspectedCause": "Hook H2 interrupted processing, and the sequential redelivery was handled without idempotency. Each redelivery re-executed the order, charge and receipt side effects instead of being deduplicated. For order A, charges exceed orders and receipts (4 vs 2), which suggests the charge step was retried or replayed independently of order and receipt creation, leaving orphan charges.",
+    "businessImpact": "Customers are double-charged (order A is charged four times) and receive duplicate orders and receipts, causing refunds, support load, and possible duplicate fulfillment."
+  },
+  "decidedBy": "model"
+}

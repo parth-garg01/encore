@@ -1,0 +1,123 @@
+{
+  "schemaVersion": "encore/1",
+  "runId": "run_20261222T173353Z_8d1471",
+  "at": "2026-12-22T23:04:23.063Z",
+  "caseId": "case_20261222T230400Z_787929",
+  "attempt": 1,
+  "kind": "exercise",
+  "revision": "baseline",
+  "sourceSha": "8adfbcd0a8e6fadb2a4050b189bc4bbfd0568d58",
+  "hookReached": true,
+  "persistedRowIds": {
+    "charges": [
+      "ch_7c9393d642871bee",
+      "ch_00fcc97353f2e9b6",
+      "ch_d8618d236a1524b1"
+    ],
+    "orders": [
+      "ord_60318150f40ba322",
+      "ord_4349dc252f445d3f"
+    ],
+    "receipts": [
+      "rcpt_a857cc848ddad034",
+      "rcpt_1aea90f284ad748d"
+    ],
+    "attempts": [
+      "att_9e9b95736ff90513",
+      "att_029df9829d3d20f0",
+      "att_0948bee3606f1d6d",
+      "att_67e56733de3774f7"
+    ]
+  },
+  "counts": [
+    {
+      "orderId": "A",
+      "charges": 3,
+      "successfulCharges": 3,
+      "orders": 2,
+      "receipts": 2,
+      "attempts": 4
+    }
+  ],
+  "invariants": [
+    {
+      "invariant": "one-charge-per-order",
+      "orderId": "A",
+      "ok": false,
+      "expected": "exactly 1 successful charge",
+      "observed": "3 successful charges: ch_7c9393d642871bee, ch_00fcc97353f2e9b6, ch_d8618d236a1524b1"
+    },
+    {
+      "invariant": "one-order-per-order",
+      "orderId": "A",
+      "ok": false,
+      "expected": "exactly 1 order row",
+      "observed": "2 order rows: ord_60318150f40ba322, ord_4349dc252f445d3f"
+    },
+    {
+      "invariant": "one-receipt-per-order",
+      "orderId": "A",
+      "ok": false,
+      "expected": "exactly 1 receipt",
+      "observed": "2 receipts: rcpt_a857cc848ddad034, rcpt_1aea90f284ad748d"
+    },
+    {
+      "invariant": "effects-match-input",
+      "orderId": "A",
+      "ok": true,
+      "expected": "charge, order, receipt and stored input match cust_001 50000 INR [synthetic-recipient]",
+      "observed": "all effects match the input"
+    },
+    {
+      "invariant": "no-orphan-effects",
+      "orderId": null,
+      "ok": true,
+      "expected": "no effect without a planned order",
+      "observed": "no orphan effects"
+    },
+    {
+      "invariant": "no-orphan-effects",
+      "orderId": "A",
+      "ok": false,
+      "expected": "every successful charge is referenced by an order",
+      "observed": "1 successful charge with no order: ch_7c9393d642871bee"
+    },
+    {
+      "invariant": "jobs-terminal",
+      "orderId": "A",
+      "ok": true,
+      "expected": "accepted order has at least one job and every job is completed, failed or stalled",
+      "observed": "msg_eda5b1efa1cd6eae=completed, msg_36a24457dbcbe55f=completed"
+    }
+  ],
+  "finalJobStates": [
+    {
+      "orderId": "A",
+      "jobId": "msg_eda5b1efa1cd6eae",
+      "state": "completed"
+    },
+    {
+      "orderId": "A",
+      "jobId": "msg_36a24457dbcbe55f",
+      "state": "completed"
+    }
+  ],
+  "elapsedMs": 3240,
+  "verdict": "fail",
+  "verdictReason": "violated one-charge-per-order, one-order-per-order, one-receipt-per-order, no-orphan-effects — one-charge-per-order (A): 3 successful charges: ch_7c9393d642871bee, ch_00fcc97353f2e9b6, ch_d8618d236a1524b1 | one-order-per-order (A): 2 order rows: ord_60318150f40ba322, ord_4349dc252f445d3f | one-receipt-per-order (A): 2 receipts: rcpt_a857cc848ddad034, rcpt_1aea90f284ad748d | no-orphan-effects (A): 1 successful charge with no order: ch_7c9393d642871bee",
+  "serviceVersions": {
+    "postgres": "17.11 (Homebrew)",
+    "redis": "8.12.2",
+    "node": "v26.13.0",
+    "bullmq": "6.9.0",
+    "adapter": "bullmq-checkout@1",
+    "provider": "mock-provider@1"
+  },
+  "barrierEvents": [
+    {
+      "hook": "H0",
+      "at": "2026-12-22T23:04:20.226Z",
+      "exitObserved": true
+    }
+  ]
+}

@@ -10,7 +10,7 @@ The bug it looks for is a common one. A worker charges a customer ₹500 and die
 
 Encore finds the failure, reproduces it three times against a passing control, gets a patch and regression test from Tirion, and replays the patch independently. It can also resume after its own process is killed.
 
-The six-hour qualifying run is done. `run_20261222T173353Z_8d1471` ran for 6.25 hours on commit `8adfbcd`, with the real lab, real Tirion and `claude-code:claude-sonnet-5-5`, and passed `verify:evidence --expect overnight`. The numbers are [below](#the-six-hour-run). Its evidence is in `evidence/overnight`, which is **local, not published yet**.
+The six-hour qualifying run is done. `run_20261222T173353Z_8d1471` ran for 6.25 hours on commit `8adfbcd`, with the real lab, real Tirion and `claude-code:claude-sonnet-5-5`, and passed `verify:evidence --expect overnight`. The numbers are [below](#the-six-hour-run). Its sanitized evidence is in [evidence/overnight](evidence/overnight).
 
 **The SonarQube Cloud gate is unverified.** There is no token or project, so no analysis has run on `main` or on any candidate. `PENDING: project URL, analysed commit, gate result.`
 
@@ -284,7 +284,7 @@ ENCORE_MODEL=policy npm run encore -- drill --kill-after case-active --lab fixtu
 
 The drill checks that finished work was not repeated, interrupted operations were recovered under their original IDs, every case appears once, the event log has no gaps, the report matches the stored state, and no Tirion process is left behind. It writes the details to `runs/<run-id>/drill.json`.
 
-The latest real-lab drill is `run_20261223T005941Z_7e92c7`, on commit `a27e140`, killed at `case-active`. It passed all 10 checks and `verify:evidence --expect recovery`, and took about four and a half minutes. All three of its repairs stopped at `quality_pending`. Its evidence is in `evidence/recovery`, local, not published yet.
+The latest real-lab drill is `run_20261223T005941Z_7e92c7`, on commit `a27e140`, killed at `case-active`. It passed all 10 checks and `verify:evidence --expect recovery`, and took about four and a half minutes. All three of its repairs stopped at `quality_pending`. Its evidence is in [evidence/recovery](evidence/recovery/run_20261223T005941Z_7e92c7).
 
 **All our real-lab drills used the `policy` model and are non-qualifying.** The six-hour run had no crash, so it does not test recovery.
 
@@ -423,7 +423,7 @@ Test results and remaining work are in the [final report](docs/final-report.md),
 - [Sponsor feedback](docs/sponsor-feedback.md), a draft that has not been submitted
 - [Build diary](docs/build-diary.md)
 - [Night Shift](https://www.wemakedevs.org/hackathons/nightshift), [Tirion](https://www.tirioncode.com) and [Omega](https://github.com/future-agi/omega)
-- Six-hour evidence: `evidence/overnight`, local, not published yet. `PENDING: public link, after the owner approves it.`
+- Six-hour evidence: [evidence/overnight](evidence/overnight). Start with [report.md](evidence/overnight/report.md).
 - `PENDING: SonarQube Cloud project link.`
 
 ## License

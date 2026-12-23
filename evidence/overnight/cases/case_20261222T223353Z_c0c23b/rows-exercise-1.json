@@ -1,0 +1,90 @@
+{
+  "charges": [
+    {
+      "id": "ch_6e44bb4ec2f90ede",
+      "orderRef": "C",
+      "customerId": "cust_002",
+      "amountPaise": 78641,
+      "currency": "INR",
+      "status": "succeeded",
+      "idempotencyKey": null,
+      "createdAt": "2026-12-22T22:34:02.619Z"
+    },
+    {
+      "id": "ch_ed44bf5e1cbd0ced",
+      "orderRef": "A",
+      "customerId": "cust_001",
+      "amountPaise": 50000,
+      "currency": "INR",
+      "status": "succeeded",
+      "idempotencyKey": null,
+      "createdAt": "2026-12-22T22:34:06.821Z"
+    }
+  ],
+  "orders": [
+    {
+      "id": "ord_b335cb106f2a5a0d",
+      "orderId": "C",
+      "customerId": "cust_002",
+      "amountPaise": 78641,
+      "currency": "INR",
+      "chargeId": "ch_6e44bb4ec2f90ede",
+      "createdAt": "2026-12-22T22:34:02.628Z"
+    },
+    {
+      "id": "ord_ba9157c4f0d01df2",
+      "orderId": "A",
+      "customerId": "cust_001",
+      "amountPaise": 50000,
+      "currency": "INR",
+      "chargeId": "ch_ed44bf5e1cbd0ced",
+      "createdAt": "2026-12-22T22:34:06.825Z"
+    }
+  ],
+  "receipts": [
+    {
+      "id": "rcpt_2a137da9a1794442",
+      "orderRef": "C",
+      "chargeId": "ch_6e44bb4ec2f90ede",
+      "amountPaise": 78641,
+      "currency": "INR",
+      "idempotencyKey": null,
+      "createdAt": "2026-12-22T22:34:02.629Z"
+    },
+    {
+      "id": "rcpt_044879c0663dc0b1",
+      "orderRef": "A",
+      "chargeId": "ch_ed44bf5e1cbd0ced",
+      "amountPaise": 50000,
+      "currency": "INR",
+      "idempotencyKey": null,
+      "createdAt": "2026-12-22T22:34:06.827Z"
+    }
+  ],
+  "attempts": [
+    {
+      "id": "att_8134cfe7fdcbfac6",
+      "orderId": "A",
+      "attempt": 1,
+      "outcome": null
+    },
+    {
+      "id": "att_573df3b746c71c25",
+      "orderId": "C",
+      "attempt": 1,
+      "outcome": "completed"
+    },
+    {
+      "id": "att_1d59428952852a30",
+      "orderId": "A",
+      "attempt": 1,
+      "outcome": null
+    },
+    {
+      "id": "att_f91abd144165718d",
+      "orderId": "A",
+      "attempt": 1,
+      "outcome": "completed"
+    }
+  ]
+}

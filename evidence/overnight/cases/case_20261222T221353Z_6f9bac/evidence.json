@@ -1,0 +1,65 @@
+{
+  "schemaVersion": "encore/1",
+  "runId": "run_20261222T173353Z_8d1471",
+  "at": "2026-12-22T22:14:10.917Z",
+  "caseId": "case_20261222T221353Z_6f9bac",
+  "findingId": "fnd_20261222T183410Z_b6b747",
+  "verdict": "reproduced",
+  "verdictReason": "reproduced in 3 of 3 runs: violated no-orphan-effects,one-charge-per-order",
+  "controlVerdict": "pass",
+  "reproductions": 3,
+  "observed": [
+    {
+      "orderId": "A",
+      "charges": 2,
+      "orders": 1,
+      "receipts": 1
+    },
+    {
+      "orderId": "C",
+      "charges": 1,
+      "orders": 1,
+      "receipts": 1
+    },
+    {
+      "orderId": "E",
+      "charges": 1,
+      "orders": 1,
+      "receipts": 1
+    }
+  ],
+  "expected": [
+    {
+      "orderId": "A",
+      "charges": 1,
+      "orders": 1,
+      "receipts": 1
+    },
+    {
+      "orderId": "C",
+      "charges": 1,
+      "orders": 1,
+      "receipts": 1
+    },
+    {
+      "orderId": "E",
+      "charges": 1,
+      "orders": 1,
+      "receipts": 1
+    }
+  ],
+  "violated": [
+    "no-orphan-effects",
+    "one-charge-per-order"
+  ],
+  "replayRecipe": "node apps/runner/src/cli.ts replay --run run_20261222T173353Z_8d1471 --case case_20261222T221353Z_6f9bac --revision baseline",
+  "analysis": {
+    "summary": "Verdict: reproduced. Three orders (A, C, E) were submitted with a single delivery each. Order A shows 2 charges against 1 order and 1 receipt, a duplicate charge. Orders C and E each show 1 charge, 1 order and 1 receipt, which is consistent. Violated invariants: one-charge-per-order (order A) and no-orphan-effects (the extra charge on A has no matching order or receipt).",
+    "minimizeTo": [
+      "A"
+    ],
+    "suspectedCause": "Interruption hook H2 most likely hit after the charge side effect was applied but before the order or receipt was durably recorded. The retry or redelivery then charged again without an idempotency check, leaving an orphan charge on order A. The single delivery pattern suggests the retry came from the interrupted handler and not from a duplicate message.",
+    "businessImpact": "Customers can be double-charged for one order without a matching receipt, which risks refunds, chargebacks and loss of trust."
+  },
+  "decidedBy": "model"
+}

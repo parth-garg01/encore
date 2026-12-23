@@ -5,7 +5,7 @@
 ## Where things stand
 
 - **Local build: complete.** The lab, runner, Omega roles, repair worker, report and dashboard are integrated, and CI passed on `8adfbcd`.
-- **Six-hour qualifying run: complete.** It passed `verify:evidence --expect overnight`. The evidence is local, not published yet.
+- **Six-hour qualifying run: complete.** It passed `verify:evidence --expect overnight`. The sanitized evidence is in [evidence/overnight](../evidence/overnight).
 - **Repair: replay passed, quality check pending.** All 16 Tirion patches from the six-hour run passed their regression tests and independent replay. None is ready for review, because no quality gate has run.
 - **Omega and Tirion integration: complete.** Both were used throughout the six-hour run.
 - **SonarQube Cloud: blocked.** There is no token or project. The gate is unverified.
@@ -27,7 +27,7 @@
 - Interruptions to Encore: no crash and no resume
 - Findings: 16
 - Repairs: 16 attempts, one for each finding, all at `quality_pending`. None is `ready_for_review`.
-- Evidence: 1,015 files in `evidence/overnight`, local, not published yet. The digest of its `SHA256SUMS` file is `sha256:c7c6b8db5301554f5ad3e5cd8769b930ee13c06527f5c63d8dd5615eb1f94f8c`.
+- Evidence: 1,015 files in [evidence/overnight](../evidence/overnight). The digest of its `SHA256SUMS` file is `sha256:c7c6b8db5301554f5ad3e5cd8769b930ee13c06527f5c63d8dd5615eb1f94f8c`.
 
 **The 62 reproduced cases are not 62 bugs, and the 16 findings are not 16 separate bugs either.** Encore opens a finding for each combination of hook, delivery pattern and broken rules. All 16 come from the same weakness in the example app, which has nothing to stop a repeated job from charging, saving or sending a receipt again. The report's own headline says "16 distinct defects", which overstates it.
 
@@ -78,7 +78,7 @@ The current result is `run_20261223T005941Z_7e92c7`, on commit `a27e140`, killed
 - Cases: 4, with 3 reproduced and 1 passed, in 36 lab executions
 - Repairs: 3, all passed replay and stopped at `quality_pending`
 - `verify:evidence --expect recovery` and the export check: passed
-- Evidence: 97 files in `evidence/recovery/run_20261223T005941Z_7e92c7`, local, not published yet
+- Evidence: 97 files in [evidence/recovery](../evidence/recovery/run_20261223T005941Z_7e92c7)
 
 It ran in a clone at the same commit.
 
@@ -264,7 +264,7 @@ Known limits: some diff checks are pattern-based, results from Tirion vary betwe
 Owner:
 
 1. Create the SonarQube Cloud project and token, then add the CI secret and variables.
-2. Approve any push, pull request or submission, and the publication of `evidence/overnight` and `evidence/recovery`.
+2. Approve any pull request or submission.
 3. Record the video and check every participant's registration.
 4. Review and submit the sponsor feedback.
 

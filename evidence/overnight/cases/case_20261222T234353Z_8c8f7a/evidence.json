@@ -1,0 +1,41 @@
+{
+  "schemaVersion": "encore/1",
+  "runId": "run_20261222T173353Z_8d1471",
+  "at": "2026-12-22T23:44:12.099Z",
+  "caseId": "case_20261222T234353Z_8c8f7a",
+  "findingId": "fnd_20261222T183410Z_b6b747",
+  "verdict": "reproduced",
+  "verdictReason": "reproduced in 3 of 3 runs: violated no-orphan-effects,one-charge-per-order",
+  "controlVerdict": "pass",
+  "reproductions": 3,
+  "observed": [
+    {
+      "orderId": "A",
+      "charges": 2,
+      "orders": 1,
+      "receipts": 1
+    }
+  ],
+  "expected": [
+    {
+      "orderId": "A",
+      "charges": 1,
+      "orders": 1,
+      "receipts": 1
+    }
+  ],
+  "violated": [
+    "no-orphan-effects",
+    "one-charge-per-order"
+  ],
+  "replayRecipe": "node apps/runner/src/cli.ts replay --run run_20261222T173353Z_8d1471 --case case_20261222T234353Z_8c8f7a --revision baseline",
+  "analysis": {
+    "summary": "Case case_20261222T234353Z_8c8f7a was reproduced with a single delivery of one input, order A. Observed for order A: 2 charges, 1 order and 1 receipt. This violates one-charge-per-order (two charges for one order) and no-orphan-effects (the extra charge has no matching order or receipt).",
+    "minimizeTo": [
+      "A"
+    ],
+    "suspectedCause": "Interruption hook H2 most likely hit between the charge being applied and the order/receipt being durably recorded. On retry or recovery, the operation was not idempotent and the charge ran again, producing a duplicate charge with only one order and one receipt.",
+    "businessImpact": "A customer is charged twice for a single order, which risks refunds, chargebacks and loss of customer trust."
+  },
+  "decidedBy": "model"
+}

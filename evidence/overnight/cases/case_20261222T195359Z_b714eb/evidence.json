@@ -1,0 +1,65 @@
+{
+  "schemaVersion": "encore/1",
+  "runId": "run_20261222T173353Z_8d1471",
+  "at": "2026-12-22T19:54:36.907Z",
+  "caseId": "case_20261222T195359Z_b714eb",
+  "findingId": "fnd_20261222T182412Z_f845d7",
+  "verdict": "reproduced",
+  "verdictReason": "reproduced in 3 of 3 runs: violated no-orphan-effects,one-charge-per-order",
+  "controlVerdict": "pass",
+  "reproductions": 3,
+  "observed": [
+    {
+      "orderId": "A",
+      "charges": 3,
+      "orders": 1,
+      "receipts": 1
+    },
+    {
+      "orderId": "C",
+      "charges": 1,
+      "orders": 1,
+      "receipts": 1
+    },
+    {
+      "orderId": "E",
+      "charges": 1,
+      "orders": 1,
+      "receipts": 1
+    }
+  ],
+  "expected": [
+    {
+      "orderId": "A",
+      "charges": 1,
+      "orders": 1,
+      "receipts": 1
+    },
+    {
+      "orderId": "C",
+      "charges": 1,
+      "orders": 1,
+      "receipts": 1
+    },
+    {
+      "orderId": "E",
+      "charges": 1,
+      "orders": 1,
+      "receipts": 1
+    }
+  ],
+  "violated": [
+    "no-orphan-effects",
+    "one-charge-per-order"
+  ],
+  "replayRecipe": "node apps/runner/src/cli.ts replay --run run_20261222T173353Z_8d1471 --case case_20261222T195359Z_b714eb --revision baseline",
+  "analysis": {
+    "summary": "Verdict: reproduced, violating no-orphan-effects and one-charge-per-order. Three orders were observed with a single delivery each. Order A has 1 order, 1 receipt, but 3 charges (duplicate charging). Orders C and E each show 1 order, 1 receipt and 1 charge, which is correct. The anomaly is isolated to order A.",
+    "minimizeTo": [
+      "A"
+    ],
+    "suspectedCause": "Hook H1 (interruption) likely hit order A after the charge was made but before the receipt or completion was durably recorded. The retry or redelivery path then re-executed the charge without an idempotency check, producing 3 charges for one order. Orders C and E were unaffected.",
+    "businessImpact": "Customers can be charged multiple times for a single order (order A was charged 3 times), leading to overcharges, refunds, chargebacks and loss of trust."
+  },
+  "decidedBy": "model"
+}

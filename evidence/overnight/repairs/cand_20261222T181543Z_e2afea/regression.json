@@ -1,0 +1,15 @@
+{
+  "path": "test/regression/idempotent-checkout.test.ts",
+  "baseline": {
+    "passed": false,
+    "failureKind": "assertion",
+    "exitCode": 1,
+    "durationMs": 16362
+  },
+  "candidate": {
+    "passed": true,
+    "failureKind": null,
+    "exitCode": 0,
+    "durationMs": 16434
+  }
+}

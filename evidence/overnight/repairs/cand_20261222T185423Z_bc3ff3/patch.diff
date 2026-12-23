@@ -1,0 +1,158 @@
+diff --git a/examples/checkout/src/orders.ts b/examples/checkout/src/orders.ts
+index 0619b4b..906318f 100644
+--- a/examples/checkout/src/orders.ts
++++ b/examples/checkout/src/orders.ts
+@@ -14,16 +14,35 @@ export async function insertOrder(
+   pool: pg.Pool,
+   row: { orderId: string; customerId: string; amountPaise: number; currency: string; chargeId: string },
+ ): Promise<string> {
+-  const id = newId("ord");
+-  await pool.query("INSERT INTO orders (id, order_id, customer_id, amount_paise, currency, charge_id) VALUES ($1, $2, $3, $4, $5, $6)", [
+-    id,
+-    row.orderId,
+-    row.customerId,
+-    row.amountPaise,
+-    row.currency,
+-    row.chargeId,
+-  ]);
+-  return id;
++  // Idempotent per logical order: serialize concurrent writers on a transaction-scoped advisory lock keyed by
++  // order_id, then reuse the existing row if one is already stored.
++  const client = await pool.connect();
++  try {
++    await client.query("BEGIN");
++    await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [`orders:${row.orderId}`]);
++    const existing = await client.query("SELECT id FROM orders WHERE order_id = $1 ORDER BY created_at, id LIMIT 1", [row.orderId]);
++    const found = existing.rows[0] as { id: string } | undefined;
++    if (found) {
++      await client.query("COMMIT");
++      return found.id;
++    }
++    const id = newId("ord");
++    await client.query("INSERT INTO orders (id, order_id, customer_id, amount_paise, currency, charge_id) VALUES ($1, $2, $3, $4, $5, $6)", [
++      id,
++      row.orderId,
++      row.customerId,
++      row.amountPaise,
++      row.currency,
++      row.chargeId,
++    ]);
++    await client.query("COMMIT");
++    return id;
++  } catch (err) {
++    await client.query("ROLLBACK").catch(() => undefined);
++    throw err;
++  } finally {
++    client.release();
++  }
+ }
+ 
+ export async function loadOrderInput(pool: pg.Pool, orderId: string): Promise<OrderInputRow | null> {
+diff --git a/examples/checkout/src/payments.ts b/examples/checkout/src/payments.ts
+index 2eb6f60..18abffc 100644
+--- a/examples/checkout/src/payments.ts
++++ b/examples/checkout/src/payments.ts
+@@ -1,5 +1,11 @@
++import crypto from "node:crypto";
+ import { config } from "./config.ts";
+ 
++/** Stable per-order provider key: every retry or duplicate delivery of the same order replays the first outcome. */
++export function idempotencyKey(kind: "charge" | "receipt", orderId: string): string {
++  return `${kind}:${crypto.createHash("sha256").update(orderId).digest("hex")}`;
++}
++
+ export interface ChargeInput {
+   orderId: string;
+   customerId: string;
+@@ -14,10 +20,9 @@ export interface ChargeResult {
+ }
+ 
+ export async function chargeCard(input: ChargeInput): Promise<ChargeResult> {
+-  // No Idempotency-Key header: a retried job charges the card again.
+   const res = await fetch(`${config().providerUrl}/v1/charges`, {
+     method: "POST",
+-    headers: { "content-type": "application/json" },
++    headers: { "content-type": "application/json", "idempotency-key": idempotencyKey("charge", input.orderId) },
+     body: JSON.stringify({
+       orderId: input.orderId,
+       customerId: input.customerId,
+diff --git a/examples/checkout/src/receipts.ts b/examples/checkout/src/receipts.ts
+index 3a2aa53..26536b8 100644
+--- a/examples/checkout/src/receipts.ts
++++ b/examples/checkout/src/receipts.ts
+@@ -1,4 +1,5 @@
+ import { config } from "./config.ts";
++import { idempotencyKey } from "./payments.ts";
+ 
+ export async function deliverReceipt(r: {
+   orderId: string;
+@@ -7,10 +8,9 @@ export async function deliverReceipt(r: {
+   amountPaise: number;
+   currency: string;
+ }): Promise<string> {
+-  // No Idempotency-Key header: a retried job sends the receipt again.
+   const res = await fetch(`${config().receiptUrl}/v1/receipts`, {
+     method: "POST",
+-    headers: { "content-type": "application/json" },
++    headers: { "content-type": "application/json", "idempotency-key": idempotencyKey("receipt", r.orderId) },
+     body: JSON.stringify(r),
+   });
+   const text = await res.text();
+diff --git a/examples/checkout/src/worker.ts b/examples/checkout/src/worker.ts
+index 46cfe69..7185e20 100644
+--- a/examples/checkout/src/worker.ts
++++ b/examples/checkout/src/worker.ts
+@@ -34,9 +34,9 @@ async function finishAttempt(pool: pg.Pool, attemptId: string, outcome: string):
+ /**
+  * The ordinary checkout sequence: charge -> order -> receipt -> complete.
+  *
+- * KNOWN DEFECT (deliberate, do not fix here): nothing makes these steps safe to repeat.
+- * If the process dies between steps, BullMQ redelivers the job and the charge, order
+- * and receipt are produced again.
++ * Every step is safe to repeat: the charge and receipt carry a per-order Idempotency-Key and the order
++ * insert is serialized and de-duplicated per order_id, so redelivered or concurrent duplicate jobs
++ * converge on the same charge, order and receipt.
+  */
+ export async function processCheckoutJob(deps: CheckoutDeps, job: CheckoutJobLike): Promise<CheckoutResult> {
+   const { pool } = deps;
+diff --git a/examples/checkout/test/regression/idempotent-checkout.test.ts b/examples/checkout/test/regression/idempotent-checkout.test.ts
+new file mode 100644
+index 0000000..84eca5d
+--- /dev/null
++++ b/examples/checkout/test/regression/idempotent-checkout.test.ts
+@@ -0,0 +1,35 @@
++// Regression: two independent equal-value orders (same customer, same 50000 paise) must each be charged, stored and
++// receipted exactly once, whether the worker is stopped mid-job and the job retried, or the message is delivered twice
++// concurrently.
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import { ORDER_A, ORDER_B, runScenario } from "../harness.ts";
++
++type Result = Awaited<ReturnType<typeof runScenario>>;
++
++function assertExactlyOnce(result: Result): void {
++  for (const id of [ORDER_A.orderId, ORDER_B.orderId]) {
++    const c = result.perOrder[id];
++    assert.ok(c, `order ${id}: no effect counts were observed`);
++    const counts = JSON.stringify(c);
++    assert.equal(c.successfulCharges, 1, `order ${id}: expected exactly 1 successful charge, got ${c.successfulCharges} (${counts})`);
++    assert.equal(c.orders, 1, `order ${id}: expected exactly 1 order row, got ${c.orders} (${counts})`);
++    assert.equal(c.receipts, 1, `order ${id}: expected exactly 1 receipt, got ${c.receipts} (${counts})`);
++  }
++}
++
++test("worker stopped after the charge: the retried job yields one charge, order and receipt per order", async () => {
++  assertExactlyOnce(await runScenario({ hook: "H2", orders: [ORDER_A, ORDER_B] }));
++});
++
++test("worker stopped after the order insert: the retried job yields one charge, order and receipt per order", async () => {
++  assertExactlyOnce(await runScenario({ hook: "H3", orders: [ORDER_A, ORDER_B] }));
++});
++
++test("worker stopped after the receipt: the retried job yields one charge, order and receipt per order", async () => {
++  assertExactlyOnce(await runScenario({ hook: "H4", orders: [ORDER_A, ORDER_B] }));
++});
++
++test("duplicate concurrent delivery yields one charge, order and receipt per order", async () => {
++  assertExactlyOnce(await runScenario({ deliveryPattern: "duplicate-concurrent", orders: [ORDER_A, ORDER_B] }));
++});

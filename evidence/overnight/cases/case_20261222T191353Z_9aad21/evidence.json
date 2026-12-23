@@ -1,0 +1,79 @@
+{
+  "schemaVersion": "encore/1",
+  "runId": "run_20261222T173353Z_8d1471",
+  "at": "2026-12-22T19:14:18.246Z",
+  "caseId": "case_20261222T191353Z_9aad21",
+  "findingId": "fnd_20261222T175413Z_006b4b",
+  "verdict": "reproduced",
+  "verdictReason": "reproduced in 3 of 3 runs: violated one-charge-per-order,one-order-per-order,one-receipt-per-order",
+  "controlVerdict": "pass",
+  "reproductions": 3,
+  "observed": [
+    {
+      "orderId": "A",
+      "charges": 4,
+      "orders": 4,
+      "receipts": 4
+    },
+    {
+      "orderId": "B",
+      "charges": 2,
+      "orders": 2,
+      "receipts": 2
+    },
+    {
+      "orderId": "C",
+      "charges": 2,
+      "orders": 2,
+      "receipts": 2
+    },
+    {
+      "orderId": "E",
+      "charges": 2,
+      "orders": 2,
+      "receipts": 2
+    }
+  ],
+  "expected": [
+    {
+      "orderId": "A",
+      "charges": 1,
+      "orders": 1,
+      "receipts": 1
+    },
+    {
+      "orderId": "B",
+      "charges": 1,
+      "orders": 1,
+      "receipts": 1
+    },
+    {
+      "orderId": "C",
+      "charges": 1,
+      "orders": 1,
+      "receipts": 1
+    },
+    {
+      "orderId": "E",
+      "charges": 1,
+      "orders": 1,
+      "receipts": 1
+    }
+  ],
+  "violated": [
+    "one-charge-per-order",
+    "one-order-per-order",
+    "one-receipt-per-order"
+  ],
+  "replayRecipe": "node apps/runner/src/cli.ts replay --run run_20261222T173353Z_8d1471 --case case_20261222T191353Z_9aad21 --revision baseline",
+  "analysis": {
+    "summary": "Verdict: reproduced. Delivery pattern was duplicate-sequential under hook H4. Order A shows 4 charges, 4 orders and 4 receipts. Orders B, C and E each show 2 charges, 2 orders and 2 receipts. The expected count is 1 each per order ID, so the one-charge-per-order, one-order-per-order and one-receipt-per-order invariants were all violated for every input.",
+    "minimizeTo": [
+      "A",
+      "B"
+    ],
+    "suspectedCause": "Hook H4 interrupted processing so the same order message was redelivered sequentially, and the handler lacks idempotency. Each redelivery created a new order, charge and receipt. Order A was delivered more times (4 versus 2), which suggests repeated retries after the interruption.",
+    "businessImpact": "Customers are double or quadruple charged and receive duplicate orders and receipts, which causes refunds, chargebacks, fulfilment errors and loss of trust."
+  },
+  "decidedBy": "model"
+}

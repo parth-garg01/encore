@@ -1,0 +1,78 @@
+{
+  "charges": [
+    {
+      "id": "ch_ff6f46751e28afe7",
+      "orderRef": "A-s1080",
+      "customerId": "cust_001",
+      "amountPaise": 50000,
+      "currency": "INR",
+      "status": "succeeded",
+      "idempotencyKey": "charge:8e0c345909c7e5273bd7338f9bfc22b8d0060953a1ef57f32d6d18269fce52d8",
+      "createdAt": "2026-12-22T23:15:43.060Z"
+    },
+    {
+      "id": "ch_b65ee068d9e967f7",
+      "orderRef": "B-s1080",
+      "customerId": "cust_001",
+      "amountPaise": 50000,
+      "currency": "INR",
+      "status": "succeeded",
+      "idempotencyKey": "charge:568bd4346dc6113205750cff7de3a40f9eb515bf01e30ab9128e6ecf39f4c715",
+      "createdAt": "2026-12-22T23:15:44.087Z"
+    }
+  ],
+  "orders": [
+    {
+      "id": "ord_1990ff21951bf28f",
+      "orderId": "A-s1080",
+      "customerId": "cust_001",
+      "amountPaise": 50000,
+      "currency": "INR",
+      "chargeId": "ch_ff6f46751e28afe7",
+      "createdAt": "2026-12-22T23:15:44.075Z"
+    },
+    {
+      "id": "ord_b895a81e572a73ce",
+      "orderId": "B-s1080",
+      "customerId": "cust_001",
+      "amountPaise": 50000,
+      "currency": "INR",
+      "chargeId": "ch_b65ee068d9e967f7",
+      "createdAt": "2026-12-22T23:15:45.094Z"
+    }
+  ],
+  "receipts": [
+    {
+      "id": "rcpt_365c77a91f41feb6",
+      "orderRef": "A-s1080",
+      "chargeId": "ch_ff6f46751e28afe7",
+      "amountPaise": 50000,
+      "currency": "INR",
+      "idempotencyKey": "receipt:8e0c345909c7e5273bd7338f9bfc22b8d0060953a1ef57f32d6d18269fce52d8",
+      "createdAt": "2026-12-22T23:15:44.079Z"
+    },
+    {
+      "id": "rcpt_3da196675a5d7647",
+      "orderRef": "B-s1080",
+      "chargeId": "ch_b65ee068d9e967f7",
+      "amountPaise": 50000,
+      "currency": "INR",
+      "idempotencyKey": "receipt:568bd4346dc6113205750cff7de3a40f9eb515bf01e30ab9128e6ecf39f4c715",
+      "createdAt": "2026-12-22T23:15:45.097Z"
+    }
+  ],
+  "attempts": [
+    {
+      "id": "att_f4ac93e2ab1dc0e6",
+      "orderId": "A-s1080",
+      "attempt": 1,
+      "outcome": "completed"
+    },
+    {
+      "id": "att_b6168efb18342494",
+      "orderId": "B-s1080",
+      "attempt": 1,
+      "outcome": "completed"
+    }
+  ]
+}

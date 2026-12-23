@@ -1,0 +1,41 @@
+{
+  "schemaVersion": "encore/1",
+  "runId": "run_20261222T173353Z_8d1471",
+  "at": "2026-12-22T23:34:10.072Z",
+  "caseId": "case_20261222T233353Z_75e4fc",
+  "findingId": "fnd_20261222T182412Z_f845d7",
+  "verdict": "reproduced",
+  "verdictReason": "reproduced in 3 of 3 runs: violated no-orphan-effects,one-charge-per-order",
+  "controlVerdict": "pass",
+  "reproductions": 3,
+  "observed": [
+    {
+      "orderId": "A",
+      "charges": 2,
+      "orders": 1,
+      "receipts": 1
+    }
+  ],
+  "expected": [
+    {
+      "orderId": "A",
+      "charges": 1,
+      "orders": 1,
+      "receipts": 1
+    }
+  ],
+  "violated": [
+    "no-orphan-effects",
+    "one-charge-per-order"
+  ],
+  "replayRecipe": "node apps/runner/src/cli.ts replay --run run_20261222T173353Z_8d1471 --case case_20261222T233353Z_75e4fc --revision baseline",
+  "analysis": {
+    "summary": "Case case_20261222T233353Z_75e4fc was reproduced with a single delivery pattern. Order A shows 1 order, 1 receipt, but 2 charges. The violated invariants are one-charge-per-order and no-orphan-effects: the second charge has no matching receipt or order effect.",
+    "minimizeTo": [
+      "A"
+    ],
+    "suspectedCause": "Interruption hook H1 likely hit after the charge was issued but before the order/receipt state was durably recorded. The retry or redelivery then did not see the first charge as completed and charged again, which points to a missing idempotency key or a non-atomic charge-and-record step.",
+    "businessImpact": "Customers can be charged twice for one order, with the extra charge having no receipt. This risks refunds, chargebacks, and loss of customer trust."
+  },
+  "decidedBy": "model"
+}

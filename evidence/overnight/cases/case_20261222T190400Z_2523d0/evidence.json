@@ -1,0 +1,80 @@
+{
+  "schemaVersion": "encore/1",
+  "runId": "run_20261222T173353Z_8d1471",
+  "at": "2026-12-22T19:04:23.028Z",
+  "caseId": "case_20261222T190400Z_2523d0",
+  "findingId": "fnd_20261222T181409Z_c9feaa",
+  "verdict": "reproduced",
+  "verdictReason": "reproduced in 3 of 3 runs: violated no-orphan-effects,one-charge-per-order,one-order-per-order,one-receipt-per-order",
+  "controlVerdict": "pass",
+  "reproductions": 3,
+  "observed": [
+    {
+      "orderId": "A",
+      "charges": 4,
+      "orders": 2,
+      "receipts": 2
+    },
+    {
+      "orderId": "C",
+      "charges": 2,
+      "orders": 2,
+      "receipts": 2
+    },
+    {
+      "orderId": "E",
+      "charges": 2,
+      "orders": 2,
+      "receipts": 2
+    },
+    {
+      "orderId": "D",
+      "charges": 2,
+      "orders": 0,
+      "receipts": 0
+    }
+  ],
+  "expected": [
+    {
+      "orderId": "A",
+      "charges": 1,
+      "orders": 1,
+      "receipts": 1
+    },
+    {
+      "orderId": "C",
+      "charges": 1,
+      "orders": 1,
+      "receipts": 1
+    },
+    {
+      "orderId": "E",
+      "charges": 1,
+      "orders": 1,
+      "receipts": 1
+    },
+    {
+      "orderId": "D",
+      "charges": 0,
+      "orders": 0,
+      "receipts": 0
+    }
+  ],
+  "violated": [
+    "no-orphan-effects",
+    "one-charge-per-order",
+    "one-order-per-order",
+    "one-receipt-per-order"
+  ],
+  "replayRecipe": "node apps/runner/src/cli.ts replay --run run_20261222T173353Z_8d1471 --case case_20261222T190400Z_2523d0 --revision baseline",
+  "analysis": {
+    "summary": "Verdict: reproduced, with delivery pattern duplicate-sequential. Order A shows 4 charges against 2 orders and 2 receipts. Orders C and E each show 2 charges, 2 orders and 2 receipts, so each was processed twice. Order D has 2 charges but 0 orders and 0 receipts, so the charges are orphaned. Violated invariants: no-orphan-effects, one-charge-per-order, one-order-per-order, one-receipt-per-order.",
+    "minimizeTo": [
+      "A",
+      "D"
+    ],
+    "suspectedCause": "Interruption hook H1 likely caused the request to be redelivered sequentially after the first attempt's side effects had already happened. The handler has no idempotency key or dedup guard, so each redelivery re-ran charge, order and receipt creation. For D the charges were applied but the order and receipt writes never completed, which points to a non-atomic charge-then-order sequence.",
+    "businessImpact": "Customers are charged two or more times per order, and some are charged with no order or receipt at all, which creates refund liability, support load and reconciliation errors."
+  },
+  "decidedBy": "model"
+}

@@ -1,0 +1,55 @@
+{
+  "schemaVersion": "encore/1",
+  "runId": "run_20261222T173353Z_8d1471",
+  "at": "2026-12-22T17:34:28.107Z",
+  "caseId": "case_20261222T173357Z_11f29a",
+  "findingId": "fnd_20261222T173428Z_e08f3b",
+  "verdict": "reproduced",
+  "verdictReason": "reproduced in 3 of 3 runs: violated no-orphan-effects,one-charge-per-order,one-order-per-order,one-receipt-per-order",
+  "controlVerdict": "pass",
+  "reproductions": 3,
+  "observed": [
+    {
+      "orderId": "A",
+      "charges": 3,
+      "orders": 2,
+      "receipts": 2
+    },
+    {
+      "orderId": "C",
+      "charges": 2,
+      "orders": 2,
+      "receipts": 2
+    }
+  ],
+  "expected": [
+    {
+      "orderId": "A",
+      "charges": 1,
+      "orders": 1,
+      "receipts": 1
+    },
+    {
+      "orderId": "C",
+      "charges": 1,
+      "orders": 1,
+      "receipts": 1
+    }
+  ],
+  "violated": [
+    "no-orphan-effects",
+    "one-charge-per-order",
+    "one-order-per-order",
+    "one-receipt-per-order"
+  ],
+  "replayRecipe": "node apps/runner/src/cli.ts replay --run run_20261222T173353Z_8d1471 --case case_20261222T173357Z_11f29a --revision baseline",
+  "analysis": {
+    "summary": "Verdict: reproduced. Under duplicate-sequential delivery, order A produced 3 charges, 2 orders and 2 receipts; order C produced 2 charges, 2 orders and 2 receipts. Each order should have exactly 1 charge, 1 order and 1 receipt. Violated invariants: no-orphan-effects, one-charge-per-order, one-order-per-order, one-receipt-per-order. Order A shows an extra charge beyond its duplicated order and receipt, which suggests an orphan effect.",
+    "minimizeTo": [
+      "A"
+    ],
+    "suspectedCause": "Interruption hook H2 appears to interrupt processing after a side effect but before completion is durably recorded. The sequentially redelivered message is then treated as new, so there is no effective idempotency or deduplication. The result is repeated charges, orders and receipts. Order A's third charge suggests an additional retry that charged without producing an order or receipt.",
+    "businessImpact": "Customers are double or triple charged and receive duplicate orders and receipts, which risks refunds, chargebacks, fulfilment errors and loss of customer trust."
+  },
+  "decidedBy": "model"
+}

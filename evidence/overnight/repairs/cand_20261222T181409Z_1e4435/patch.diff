@@ -1,0 +1,119 @@
+diff --git a/examples/checkout/src/orders.ts b/examples/checkout/src/orders.ts
+index 0619b4b..db5a0da 100644
+--- a/examples/checkout/src/orders.ts
++++ b/examples/checkout/src/orders.ts
+@@ -14,16 +14,35 @@ export async function insertOrder(
+   pool: pg.Pool,
+   row: { orderId: string; customerId: string; amountPaise: number; currency: string; chargeId: string },
+ ): Promise<string> {
+-  const id = newId("ord");
+-  await pool.query("INSERT INTO orders (id, order_id, customer_id, amount_paise, currency, charge_id) VALUES ($1, $2, $3, $4, $5, $6)", [
+-    id,
+-    row.orderId,
+-    row.customerId,
+-    row.amountPaise,
+-    row.currency,
+-    row.chargeId,
+-  ]);
+-  return id;
++  // `orders.order_id` has no unique constraint (migrations are not editable here), so serialise writers per
++  // order id with a transaction-scoped advisory lock and return the existing row when one is already stored.
++  const client = await pool.connect();
++  try {
++    await client.query("BEGIN");
++    await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`orders:${row.orderId}`]);
++    const existing = await client.query("SELECT id FROM orders WHERE order_id = $1 ORDER BY created_at, id LIMIT 1", [row.orderId]);
++    const found = existing.rows[0] as { id: string } | undefined;
++    if (found) {
++      await client.query("COMMIT");
++      return found.id;
++    }
++    const id = newId("ord");
++    await client.query("INSERT INTO orders (id, order_id, customer_id, amount_paise, currency, charge_id) VALUES ($1, $2, $3, $4, $5, $6)", [
++      id,
++      row.orderId,
++      row.customerId,
++      row.amountPaise,
++      row.currency,
++      row.chargeId,
++    ]);
++    await client.query("COMMIT");
++    return id;
++  } catch (err) {
++    await client.query("ROLLBACK").catch(() => undefined);
++    throw err;
++  } finally {
++    client.release();
++  }
+ }
+ 
+ export async function loadOrderInput(pool: pg.Pool, orderId: string): Promise<OrderInputRow | null> {
+diff --git a/examples/checkout/src/payments.ts b/examples/checkout/src/payments.ts
+index 2eb6f60..c1b6545 100644
+--- a/examples/checkout/src/payments.ts
++++ b/examples/checkout/src/payments.ts
+@@ -14,10 +14,10 @@ export interface ChargeResult {
+ }
+ 
+ export async function chargeCard(input: ChargeInput): Promise<ChargeResult> {
+-  // No Idempotency-Key header: a retried job charges the card again.
++  // Keyed by order id: a retried or redelivered job replays the original charge instead of charging again.
+   const res = await fetch(`${config().providerUrl}/v1/charges`, {
+     method: "POST",
+-    headers: { "content-type": "application/json" },
++    headers: { "content-type": "application/json", "idempotency-key": `charge:${input.orderId}` },
+     body: JSON.stringify({
+       orderId: input.orderId,
+       customerId: input.customerId,
+diff --git a/examples/checkout/src/receipts.ts b/examples/checkout/src/receipts.ts
+index 3a2aa53..a2f4e87 100644
+--- a/examples/checkout/src/receipts.ts
++++ b/examples/checkout/src/receipts.ts
+@@ -7,10 +7,10 @@ export async function deliverReceipt(r: {
+   amountPaise: number;
+   currency: string;
+ }): Promise<string> {
+-  // No Idempotency-Key header: a retried job sends the receipt again.
++  // Keyed by order id: a retried or redelivered job replays the original receipt instead of sending another.
+   const res = await fetch(`${config().receiptUrl}/v1/receipts`, {
+     method: "POST",
+-    headers: { "content-type": "application/json" },
++    headers: { "content-type": "application/json", "idempotency-key": `receipt:${r.orderId}` },
+     body: JSON.stringify(r),
+   });
+   const text = await res.text();
+diff --git a/examples/checkout/test/regression/idempotent-checkout.test.ts b/examples/checkout/test/regression/idempotent-checkout.test.ts
+new file mode 100644
+index 0000000..7049a85
+--- /dev/null
++++ b/examples/checkout/test/regression/idempotent-checkout.test.ts
+@@ -0,0 +1,29 @@
++// Regression: an interrupted or redelivered checkout must charge, store and receipt each order exactly once.
++// Orders A and B are two genuine orders for the same customer and the same 50000 paise: both must succeed.
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import { runScenario } from "../harness.ts";
++
++function assertExactlyOnce(result: Awaited<ReturnType<typeof runScenario>>, label: string): void {
++  for (const id of ["A", "B"]) {
++    const c = result.perOrder[id];
++    assert.ok(c, `${label}: order ${id}: no effect counts were observed`);
++    const counts = JSON.stringify(c);
++    assert.equal(c.successfulCharges, 1, `${label}: order ${id}: expected 1 successful charge, got ${c.successfulCharges} (${counts})`);
++    assert.equal(c.charges, 1, `${label}: order ${id}: expected 1 charge, got ${c.charges} (${counts})`);
++    assert.equal(c.orders, 1, `${label}: order ${id}: expected 1 order row, got ${c.orders} (${counts})`);
++    assert.equal(c.receipts, 1, `${label}: order ${id}: expected 1 receipt, got ${c.receipts} (${counts})`);
++  }
++}
++
++test("worker stopped after the charge (H2) and job retried: A and B each charged, stored and receipted once", async () => {
++  assertExactlyOnce(await runScenario({ hook: "H2" }), "H2");
++});
++
++test("worker stopped after the order insert (H3) and job retried: A and B each charged, stored and receipted once", async () => {
++  assertExactlyOnce(await runScenario({ hook: "H3" }), "H3");
++});
++
++test("duplicate sequential delivery with the charge interrupted (H1): A and B each charged, stored and receipted once", async () => {
++  assertExactlyOnce(await runScenario({ hook: "H1", deliveryPattern: "duplicate-sequential" }), "H1");
++});

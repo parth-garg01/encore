@@ -1,0 +1,66 @@
+{
+  "schemaVersion": "encore/1",
+  "runId": "run_20261222T173353Z_8d1471",
+  "at": "2026-12-22T21:04:27.092Z",
+  "caseId": "case_20261222T210400Z_a66f70",
+  "findingId": "fnd_20261222T174408Z_9f00b1",
+  "verdict": "reproduced",
+  "verdictReason": "reproduced in 3 of 3 runs: violated one-charge-per-order,one-order-per-order,one-receipt-per-order",
+  "controlVerdict": "pass",
+  "reproductions": 3,
+  "observed": [
+    {
+      "orderId": "A",
+      "charges": 3,
+      "orders": 3,
+      "receipts": 2
+    },
+    {
+      "orderId": "C",
+      "charges": 2,
+      "orders": 2,
+      "receipts": 2
+    },
+    {
+      "orderId": "E",
+      "charges": 2,
+      "orders": 2,
+      "receipts": 2
+    }
+  ],
+  "expected": [
+    {
+      "orderId": "A",
+      "charges": 1,
+      "orders": 1,
+      "receipts": 1
+    },
+    {
+      "orderId": "C",
+      "charges": 1,
+      "orders": 1,
+      "receipts": 1
+    },
+    {
+      "orderId": "E",
+      "charges": 1,
+      "orders": 1,
+      "receipts": 1
+    }
+  ],
+  "violated": [
+    "one-charge-per-order",
+    "one-order-per-order",
+    "one-receipt-per-order"
+  ],
+  "replayRecipe": "node apps/runner/src/cli.ts replay --run run_20261222T173353Z_8d1471 --case case_20261222T210400Z_a66f70 --revision baseline",
+  "analysis": {
+    "summary": "Verdict: reproduced. Order A shows 3 charges, 3 orders and 2 receipts. Order C shows 2 charges, 2 orders and 2 receipts. Order E shows 2 charges, 2 orders and 2 receipts. The delivery pattern was duplicate-sequential, so each input was processed more than once in sequence. Violated invariants: one-charge-per-order, one-order-per-order, one-receipt-per-order. A was delivered three times, with only two receipts for three charges, while C and E were each delivered twice.",
+    "minimizeTo": [
+      "A"
+    ],
+    "suspectedCause": "Interruption hook H3 most likely fired after the side effects (charge and order creation) but before the delivery was acknowledged or an idempotency record was committed. The message was redelivered sequentially and re-processed without deduplication, so charges, orders and receipts were created again. Order A's third attempt created a charge and order but no receipt, suggesting a further interruption between the charge and the receipt.",
+    "businessImpact": "Customers are charged and ordered multiple times for a single purchase, which leads to refunds, chargebacks and support load. Missing receipts on A also leave a charge without a receipt."
+  },
+  "decidedBy": "model"
+}

@@ -1,0 +1,66 @@
+{
+  "schemaVersion": "encore/1",
+  "runId": "run_20261222T173353Z_8d1471",
+  "at": "2026-12-22T18:04:27.626Z",
+  "caseId": "case_20261222T180357Z_e500fe",
+  "findingId": "fnd_20261222T180427Z_f3e8cb",
+  "verdict": "reproduced",
+  "verdictReason": "reproduced in 3 of 3 runs: violated one-charge-per-order,one-order-per-order,one-receipt-per-order",
+  "controlVerdict": "pass",
+  "reproductions": 3,
+  "observed": [
+    {
+      "orderId": "A",
+      "charges": 4,
+      "orders": 4,
+      "receipts": 3
+    },
+    {
+      "orderId": "B",
+      "charges": 2,
+      "orders": 2,
+      "receipts": 2
+    },
+    {
+      "orderId": "C",
+      "charges": 2,
+      "orders": 2,
+      "receipts": 2
+    }
+  ],
+  "expected": [
+    {
+      "orderId": "A",
+      "charges": 1,
+      "orders": 1,
+      "receipts": 1
+    },
+    {
+      "orderId": "B",
+      "charges": 1,
+      "orders": 1,
+      "receipts": 1
+    },
+    {
+      "orderId": "C",
+      "charges": 1,
+      "orders": 1,
+      "receipts": 1
+    }
+  ],
+  "violated": [
+    "one-charge-per-order",
+    "one-order-per-order",
+    "one-receipt-per-order"
+  ],
+  "replayRecipe": "node apps/runner/src/cli.ts replay --run run_20261222T173353Z_8d1471 --case case_20261222T180357Z_e500fe --revision baseline",
+  "analysis": {
+    "summary": "Verdict: reproduced under a duplicate-concurrent delivery pattern (hook H3). Order A: 4 charges, 4 orders, 3 receipts, so it was charged and created four times with one receipt missing. Order B: 2 charges, 2 orders, 2 receipts. Order C: 2 charges, 2 orders, 2 receipts. Violated invariants: one-charge-per-order, one-order-per-order, one-receipt-per-order. Every order was processed more than once.",
+    "minimizeTo": [
+      "A"
+    ],
+    "suspectedCause": "The H3 interruption most likely hit while duplicate requests were in flight concurrently. The handler appears to lack an idempotency key or atomic check-and-insert on order ID, so each redelivered request passed the dedupe check and charged and created an order. Order A's missing receipt suggests a failure or race in the receipt step after the duplicate processing.",
+    "businessImpact": "Customers are charged multiple times for a single order and get duplicate orders, which risks refunds, chargebacks, support load and lost trust."
+  },
+  "decidedBy": "model"
+}

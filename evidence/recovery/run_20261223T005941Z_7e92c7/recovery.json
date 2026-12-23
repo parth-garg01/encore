@@ -1,0 +1,537 @@
+{
+  "runId": "run_20261223T005941Z_7e92c7",
+  "killAfter": "case-active",
+  "seed": 7,
+  "lab": "real",
+  "lastDurableStep": "examine:case_20261223T005941Z_d2cf74#1:run_control",
+  "reusedOperations": 0,
+  "passed": true,
+  "assertions": [
+    {
+      "name": "killed-at-barrier",
+      "pass": true,
+      "detail": "pid 43736 ended with SIGKILL"
+    },
+    {
+      "name": "resume-succeeded",
+      "pass": true,
+      "detail": "exit 0"
+    },
+    {
+      "name": "completed-work-not-repeated",
+      "pass": true,
+      "detail": "1 completed case(s); repeated cases: none; re-executed operations: none"
+    },
+    {
+      "name": "interrupted-operations-recovered",
+      "pass": true,
+      "detail": "in flight at the kill: repair.request,lab.runCase.exercise; recovered under the original key: 2"
+    },
+    {
+      "name": "intended-cases-once-and-terminal",
+      "pass": true,
+      "detail": "4 of 4 cases: reproduced,reproduced,reproduced,passed"
+    },
+    {
+      "name": "run-completed",
+      "pass": true,
+      "detail": "run status completed"
+    },
+    {
+      "name": "resume-recorded",
+      "pass": true,
+      "detail": "resumes 1"
+    },
+    {
+      "name": "event-sequence-has-no-gaps",
+      "pass": true,
+      "detail": "233 events"
+    },
+    {
+      "name": "report-totals-match-state",
+      "pass": true,
+      "detail": "{\"casesBlocked\":0,\"casesFinished\":4,\"casesInconclusive\":0,\"casesPassed\":1,\"casesPlanned\":4,\"casesReproduced\":3,\"checkpoints\":28,\"distinctFindings\":3,\"failedAttempts\":9,\"modelCalls\":0,\"rejectedRepairs\":0,\"resumes\":1,\"reusedOperations\":0,\"unresolvedFailures\":3,\"verifiedRepairs\":0}"
+    },
+    {
+      "name": "no-editor-left",
+      "pass": true,
+      "detail": "none running"
+    }
+  ],
+  "before": {
+    "status": "running",
+    "maxCases": 4,
+    "counters": {
+      "labExecutions": 6
+    },
+    "lastSeq": 70,
+    "cases": [
+      {
+        "caseId": "case_20261223T005941Z_43ef74",
+        "phase": "reproduced"
+      },
+      {
+        "caseId": "case_20261223T005941Z_d2cf74",
+        "phase": "exercising"
+      },
+      {
+        "caseId": "case_20261223T005942Z_095a72",
+        "phase": "planned"
+      },
+      {
+        "caseId": "case_20261223T005942Z_b2dba9",
+        "phase": "planned"
+      }
+    ],
+    "executions": {
+      "case_20261223T005941Z_43ef74": {
+        "observations": 4,
+        "lines": 0
+      },
+      "case_20261223T005941Z_d2cf74": {
+        "observations": 1,
+        "lines": 0
+      },
+      "case_20261223T005942Z_095a72": {
+        "observations": 0,
+        "lines": 0
+      },
+      "case_20261223T005942Z_b2dba9": {
+        "observations": 0,
+        "lines": 0
+      }
+    },
+    "journal": [
+      {
+        "key": "op_5352bf07c067ff43898a0459fbcdf107",
+        "operation": "lab.runCase.control",
+        "status": "completed",
+        "beginCount": 1,
+        "digest": "sha256:dd4a6e6ec278fb6fb2f18b028c8ca5db8c56a36c3e19c9ad21dfa6872b0677b8"
+      },
+      {
+        "key": "op_d0ede7ee45195a9469ecf21f8374cf89",
+        "operation": "lab.runCase.exercise",
+        "status": "completed",
+        "beginCount": 1,
+        "digest": "sha256:3bb99ad3ac8378fd0a2aff8a8fcb2f6d4ac13ad5f34ed1b690a9373cdc8ee636"
+      },
+      {
+        "key": "op_5bbe4f1bf97ae81152ebdfcd84873126",
+        "operation": "lab.runCase.exercise",
+        "status": "completed",
+        "beginCount": 1,
+        "digest": "sha256:2c4f7ee2bb426bd262b95fae022726b40fada815dd6f9ffaac7a8a79e3d6a30b"
+      },
+      {
+        "key": "op_0ec8d9d96c35f6eef111bfe5e26f5ff0",
+        "operation": "lab.runCase.exercise",
+        "status": "completed",
+        "beginCount": 1,
+        "digest": "sha256:6b1cd5078e1c9f5614199dab089c1c5157cf3c54dd1cf8a40c688196646db580"
+      },
+      {
+        "key": "op_bc9376e47e269df89671a85928aa9eb4",
+        "operation": "lab.runCase.control",
+        "status": "completed",
+        "beginCount": 1,
+        "digest": "sha256:6bb487235efc32620ff770c08e6926539ce40d823247bf357527ee97fe42fd4f"
+      },
+      {
+        "key": "op_c2c7a18b6252e8e8ab60ad11b078bbb2",
+        "operation": "repair.request",
+        "status": "begun",
+        "beginCount": 1,
+        "digest": null
+      },
+      {
+        "key": "op_07d170b02bb177553ded74fb6179a0bd",
+        "operation": "lab.runCase.exercise",
+        "status": "begun",
+        "beginCount": 1,
+        "digest": null
+      }
+    ],
+    "checkpoint": {
+      "generation": 42,
+      "step": "examine:case_20261223T005941Z_d2cf74#1:run_control",
+      "digest": "sha256:cda7f380843466361b488272a9bcbfd42b981eecb89dfb66f7d9a045ec1725b2",
+      "workflowKey": "examine:case_20261223T005941Z_d2cf74"
+    }
+  },
+  "after": {
+    "status": "completed",
+    "maxCases": 4,
+    "counters": {
+      "labExecutions": 37,
+      "resumes": 1
+    },
+    "lastSeq": 233,
+    "cases": [
+      {
+        "caseId": "case_20261223T005941Z_43ef74",
+        "phase": "reproduced"
+      },
+      {
+        "caseId": "case_20261223T005941Z_d2cf74",
+        "phase": "reproduced"
+      },
+      {
+        "caseId": "case_20261223T005942Z_095a72",
+        "phase": "reproduced"
+      },
+      {
+        "caseId": "case_20261223T005942Z_b2dba9",
+        "phase": "passed"
+      }
+    ],
+    "executions": {
+      "case_20261223T005941Z_43ef74": {
+        "observations": 4,
+        "lines": 0
+      },
+      "case_20261223T005941Z_d2cf74": {
+        "observations": 4,
+        "lines": 0
+      },
+      "case_20261223T005942Z_095a72": {
+        "observations": 4,
+        "lines": 0
+      },
+      "case_20261223T005942Z_b2dba9": {
+        "observations": 2,
+        "lines": 0
+      }
+    },
+    "journal": [
+      {
+        "key": "op_5352bf07c067ff43898a0459fbcdf107",
+        "operation": "lab.runCase.control",
+        "status": "completed",
+        "beginCount": 1,
+        "digest": "sha256:dd4a6e6ec278fb6fb2f18b028c8ca5db8c56a36c3e19c9ad21dfa6872b0677b8"
+      },
+      {
+        "key": "op_d0ede7ee45195a9469ecf21f8374cf89",
+        "operation": "lab.runCase.exercise",
+        "status": "completed",
+        "beginCount": 1,
+        "digest": "sha256:3bb99ad3ac8378fd0a2aff8a8fcb2f6d4ac13ad5f34ed1b690a9373cdc8ee636"
+      },
+      {
+        "key": "op_5bbe4f1bf97ae81152ebdfcd84873126",
+        "operation": "lab.runCase.exercise",
+        "status": "completed",
+        "beginCount": 1,
+        "digest": "sha256:2c4f7ee2bb426bd262b95fae022726b40fada815dd6f9ffaac7a8a79e3d6a30b"
+      },
+      {
+        "key": "op_0ec8d9d96c35f6eef111bfe5e26f5ff0",
+        "operation": "lab.runCase.exercise",
+        "status": "completed",
+        "beginCount": 1,
+        "digest": "sha256:6b1cd5078e1c9f5614199dab089c1c5157cf3c54dd1cf8a40c688196646db580"
+      },
+      {
+        "key": "op_bc9376e47e269df89671a85928aa9eb4",
+        "operation": "lab.runCase.control",
+        "status": "completed",
+        "beginCount": 1,
+        "digest": "sha256:6bb487235efc32620ff770c08e6926539ce40d823247bf357527ee97fe42fd4f"
+      },
+      {
+        "key": "op_c2c7a18b6252e8e8ab60ad11b078bbb2",
+        "operation": "repair.request",
+        "status": "completed",
+        "beginCount": 2,
+        "digest": "sha256:f5310b16d242540a2e44d56e855fd80c231992bfc8f3f4635eaa9c38830a034c"
+      },
+      {
+        "key": "op_07d170b02bb177553ded74fb6179a0bd",
+        "operation": "lab.runCase.exercise",
+        "status": "completed",
+        "beginCount": 2,
+        "digest": "sha256:68f00033bf147bc39c55aeac44c2c691f7f8412b02be06ce02e9315dc5b79871"
+      },
+      {
+        "key": "op_bd99ea2f30a2f4ac445d5b3fc0916af7",
+        "operation": "lab.runCase.exercise",
+        "status": "completed",
+        "beginCount": 1,
+        "digest": "sha256:cb63cbd5e944d2cb84df37a847f64a9c1d0067895384bef75c39d921f7279b4d"
+      },
+      {
+        "key": "op_a5bd851882f63a021593cd6b06a6d15b",
+        "operation": "lab.runCase.exercise",
+        "status": "completed",
+        "beginCount": 1,
+        "digest": "sha256:0f6b83f7841bad59c7e93c4e0ef14140c6032bd52d990d04a18e6cd417152012"
+      },
+      {
+        "key": "op_bd06adf23e28c97cb944772d0895e769",
+        "operation": "replay.select",
+        "status": "completed",
+        "beginCount": 1,
+        "digest": "sha256:55fbea7ecafaad419d078c7462c60c362fcf7c7fec1ac2f93e499e9191ee52ea"
+      },
+      {
+        "key": "op_81ed68fdeecb04e4c7c02ffecc147a39",
+        "operation": "lab.runCase.replay",
+        "status": "completed",
+        "beginCount": 1,
+        "digest": "sha256:1a3e065a1301fd752452b874cafdd4547ecd07ea9321cd30427bbcb068f8bcdc"
+      },
+      {
+        "key": "op_f0cc256784282a46caabaa8c3dbb404a",
+        "operation": "lab.runCase.control",
+        "status": "completed",
+        "beginCount": 1,
+        "digest": "sha256:60f9b8fcf70371455cfa8237954f1890b7f07503b448af7114315a4c6343448d"
+      },
+      {
+        "key": "op_bf661233bbaea31b989b966ac53cd807",
+        "operation": "lab.runCase.replay",
+        "status": "completed",
+        "beginCount": 1,
+        "digest": "sha256:8e14d2ae610ccbf201d84a7227e7d6622687dcd8038a4f6b8f5119b95e0f8ab1"
+      },
+      {
+        "key": "op_6353a9f2058acefcf82147e23411c9b2",
+        "operation": "lab.runCase.control",
+        "status": "completed",
+        "beginCount": 1,
+        "digest": "sha256:b42054fe0d6ac65ac1c900e84f097df86299a20f46cc4c96aaa3c1a1760423e9"
+      },
+      {
+        "key": "op_3f2c1bb101c8464a1b2f6d6350b2639f",
+        "operation": "lab.runCase.replay",
+        "status": "completed",
+        "beginCount": 1,
+        "digest": "sha256:f49b07569da0a4b1f6428bd8411b0a7923709575074ddd3f868e15289c2ac5b8"
+      },
+      {
+        "key": "op_69c4b50444a45fb8655252c46ab99348",
+        "operation": "lab.runCase.control",
+        "status": "completed",
+        "beginCount": 1,
+        "digest": "sha256:9380c233160b3147be06f2c1183eee0878a15284c9999fae4677785cc0458e48"
+      },
+      {
+        "key": "op_b987dcef8a7aab59a8e215ba75368d92",
+        "operation": "gate.check",
+        "status": "completed",
+        "beginCount": 1,
+        "digest": "sha256:ba504874bd410a7cea99dc26c96f769a652d9a4000a730dfdb613887ae8c19e0"
+      },
+      {
+        "key": "op_8548763c2e7edc040c034161b2fe7739",
+        "operation": "repair.request",
+        "status": "completed",
+        "beginCount": 1,
+        "digest": "sha256:00035940c5d7db3e06cba8b0b167f614262b1ba3d20f08ff2dd5d2af10cee611"
+      },
+      {
+        "key": "op_1359a354c1363f28bd93a438183a614e",
+        "operation": "lab.runCase.control",
+        "status": "completed",
+        "beginCount": 1,
+        "digest": "sha256:f82fecc425bef116575406cf15f9e2f3ef00864919a0b352324d9a51d66fe301"
+      },
+      {
+        "key": "op_5c39c3968250c9be20f2927dc0c952f6",
+        "operation": "lab.runCase.exercise",
+        "status": "completed",
+        "beginCount": 1,
+        "digest": "sha256:7c0cd7d10300874dc2d878151cea5d27a7c025fb98b53526c287872f659e9b82"
+      },
+      {
+        "key": "op_bda420cb23f9adb9bd6cef3192cd0875",
+        "operation": "lab.runCase.exercise",
+        "status": "completed",
+        "beginCount": 1,
+        "digest": "sha256:c582618604a3128bfcd22e13916ca8add21a303f25d179be25c3d64b5ee28760"
+      },
+      {
+        "key": "op_5876617dc95cb8f5d2e82462e7134247",
+        "operation": "lab.runCase.exercise",
+        "status": "completed",
+        "beginCount": 1,
+        "digest": "sha256:745cf374ae1516472cebbe323270401b01177d437bebf6555c9a8659d45fac89"
+      },
+      {
+        "key": "op_de598ea055477c075ed9c10750934b81",
+        "operation": "lab.runCase.control",
+        "status": "completed",
+        "beginCount": 1,
+        "digest": "sha256:5b0227582f2f5c817ff8470cb6d734d06f8747b764b70245f52527fefb3045c7"
+      },
+      {
+        "key": "op_05d03ac1f834fb408ad8257a3e2f93c8",
+        "operation": "lab.runCase.exercise",
+        "status": "completed",
+        "beginCount": 1,
+        "digest": "sha256:1e84def142eefcde41ff0dbdbe2c927fd4a0d642598f5fcafc2cfe156d5b2a14"
+      },
+      {
+        "key": "op_e4e7db516e12a98b0c3c752d16849fa4",
+        "operation": "replay.select",
+        "status": "completed",
+        "beginCount": 1,
+        "digest": "sha256:9a1405544811deb00ee5245a0d49570c48d96dd5b5f5745e25f04d71a7d469d7"
+      },
+      {
+        "key": "op_0d93c59f2d7092e544c868fcabddc142",
+        "operation": "lab.runCase.replay",
+        "status": "completed",
+        "beginCount": 1,
+        "digest": "sha256:391dc4ec82b164bf1f0a783174944e2b60110d657f57c806e913153d3317d970"
+      },
+      {
+        "key": "op_0cb6f08930cd6c0dea66f7f466961c5c",
+        "operation": "lab.runCase.control",
+        "status": "completed",
+        "beginCount": 1,
+        "digest": "sha256:ca059c81399ac4dc61dc46f57689d62c0051dbf8059daa4a10b62dc94315b776"
+      },
+      {
+        "key": "op_0fec514fb1a9b30a48dd3ceecb5bf63a",
+        "operation": "lab.runCase.replay",
+        "status": "completed",
+        "beginCount": 1,
+        "digest": "sha256:719ebe0f55c9e71a86df5befee34c452d5b3c83070c75887e6c87779561bef01"
+      },
+      {
+        "key": "op_8ac5a2e5fdad79a8a45b481ce7986364",
+        "operation": "lab.runCase.control",
+        "status": "completed",
+        "beginCount": 1,
+        "digest": "sha256:e7782141163aae49ca824aa1ad26fc4eed559c525f0c919b3a27fe4a18952b37"
+      },
+      {
+        "key": "op_e5add27a4d8662ca54aa30c8e9ecb391",
+        "operation": "lab.runCase.replay",
+        "status": "completed",
+        "beginCount": 1,
+        "digest": "sha256:a33d423f07f2ef59e6344433eedd9416cf0e2b2a18dffbec6c0dbeff9a11150a"
+      },
+      {
+        "key": "op_aad85b875da214816c4861ce44fd7d1e",
+        "operation": "lab.runCase.control",
+        "status": "completed",
+        "beginCount": 1,
+        "digest": "sha256:1654167d4bf8f52e2cdf746de088bbea34671ada7af72ca5254f844d09403b56"
+      },
+      {
+        "key": "op_741127db5277c4a8a3e0093a7a513618",
+        "operation": "lab.runCase.replay",
+        "status": "completed",
+        "beginCount": 1,
+        "digest": "sha256:8d203263fce036532d5a9135814590396db5c7f64df0a79eb7e376bfae7ef066"
+      },
+      {
+        "key": "op_e4008a6ebffe97278d61380dce604190",
+        "operation": "lab.runCase.control",
+        "status": "completed",
+        "beginCount": 1,
+        "digest": "sha256:e84b2a3369f99ca8e8db465cf1a0838d6aea42cc96d7de6d8193ff3c6361154b"
+      },
+      {
+        "key": "op_5ca4fc35e0f37d1aa6430561420570e2",
+        "operation": "gate.check",
+        "status": "completed",
+        "beginCount": 1,
+        "digest": "sha256:703353528ad1f77ae5b0b5976b67cfd99c8c56cbf83609d9c14a28bf722d1a2b"
+      },
+      {
+        "key": "op_0d3b0be05764047833a2b7bae2a55af7",
+        "operation": "repair.request",
+        "status": "completed",
+        "beginCount": 1,
+        "digest": "sha256:7fa59c4ca16ddfcd8b64c2de138785d7b3fd65277685dcb0451fd75d95d90cf6"
+      },
+      {
+        "key": "op_cdbfb372b9c13272e468b35b6b767644",
+        "operation": "replay.select",
+        "status": "completed",
+        "beginCount": 1,
+        "digest": "sha256:54e827829ba8e741f4e613a36a34e081c015b25ad7e541f21a98da476da5c13d"
+      },
+      {
+        "key": "op_daa7b218a8baf4548d998e81dbc747c7",
+        "operation": "lab.runCase.replay",
+        "status": "completed",
+        "beginCount": 1,
+        "digest": "sha256:26469b4c72984b987492bc257da2b57e940037ad46ab1068d368395c1ac58865"
+      },
+      {
+        "key": "op_c4c7cabd73895bffdac8f4ca4b56b671",
+        "operation": "lab.runCase.control",
+        "status": "completed",
+        "beginCount": 1,
+        "digest": "sha256:a4eebcd60c155def948fd72143724e6e746aeeffc0cbc7df063df1ea25769a70"
+      },
+      {
+        "key": "op_7861ef592338328982e795bc9e6c8528",
+        "operation": "lab.runCase.replay",
+        "status": "completed",
+        "beginCount": 1,
+        "digest": "sha256:bb952a508030120c24a6873533924a3d7a966ee1baf14a7eb8bfb4526c39fbcf"
+      },
+      {
+        "key": "op_21be14b0e5ab55fce6f65ca107c6b226",
+        "operation": "lab.runCase.control",
+        "status": "completed",
+        "beginCount": 1,
+        "digest": "sha256:549d5435d2f7a059b8c9d525f2d54b326d565158e812ffab5584c382a2b84b90"
+      },
+      {
+        "key": "op_482fdc1d1040d0168c3cfd773fbbb6e1",
+        "operation": "lab.runCase.replay",
+        "status": "completed",
+        "beginCount": 1,
+        "digest": "sha256:e1d88a30b348e6633f8e12546d636e33e877ca5bc4dd1dfb92228bc54e22430a"
+      },
+      {
+        "key": "op_23cdc8fdc2b94a1b45d905db21aeb9ff",
+        "operation": "lab.runCase.control",
+        "status": "completed",
+        "beginCount": 1,
+        "digest": "sha256:92ec56e895f7a4c056b32b43a9d3ebcb6208a740f0c05cfa7283ff5abc0347b9"
+      },
+      {
+        "key": "op_64f2ab9b6f0fea7345373d7cef1aca1e",
+        "operation": "lab.runCase.replay",
+        "status": "completed",
+        "beginCount": 1,
+        "digest": "sha256:9e14fd1897c6d7f4db67c089274bda2196bc191a70853164c624539e8d209f02"
+      },
+      {
+        "key": "op_91bca1e59d4963146478426cbd3c2166",
+        "operation": "lab.runCase.control",
+        "status": "completed",
+        "beginCount": 1,
+        "digest": "sha256:3300ae8a01dd24ee9885deadd80d5f8e39e9f40c2caa3226223bb5150cfc8327"
+      },
+      {
+        "key": "op_0b240e12049cdaa4fec1a9803a856204",
+        "operation": "gate.check",
+        "status": "completed",
+        "beginCount": 1,
+        "digest": "sha256:9b5dcdeeebee0438c01a780f1d53b3f19affd6aa8d334c9e496f9b6e6575da6b"
+      },
+      {
+        "key": "op_6fbdc62eb51a736d95c3dbe9b054b87b",
+        "operation": "report.write",
+        "status": "completed",
+        "beginCount": 1,
+        "digest": "sha256:e1913f47d45ef2736aabbfa38a4710e8ab7002bc6134e3e4c55701240e85e1ec"
+      }
+    ],
+    "checkpoint": {
+      "generation": 97,
+      "step": "repair:cand_20261223T010302Z_f1b936:1#7:final",
+      "digest": "sha256:49928f72ad08398ab7cfde2e759cde2f12b4722532a800b4bcd599c2a8d9571a",
+      "workflowKey": "repair:cand_20261223T010302Z_f1b936:1"
+    }
+  }
+}

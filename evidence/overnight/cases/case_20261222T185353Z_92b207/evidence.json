@@ -1,0 +1,80 @@
+{
+  "schemaVersion": "encore/1",
+  "runId": "run_20261222T173353Z_8d1471",
+  "at": "2026-12-22T18:54:23.072Z",
+  "caseId": "case_20261222T185353Z_92b207",
+  "findingId": "fnd_20261222T185423Z_14ee74",
+  "verdict": "reproduced",
+  "verdictReason": "reproduced in 3 of 3 runs: violated no-orphan-effects,one-charge-per-order,one-order-per-order,one-receipt-per-order",
+  "controlVerdict": "pass",
+  "reproductions": 3,
+  "observed": [
+    {
+      "orderId": "A",
+      "charges": 3,
+      "orders": 3,
+      "receipts": 3
+    },
+    {
+      "orderId": "B",
+      "charges": 3,
+      "orders": 2,
+      "receipts": 2
+    },
+    {
+      "orderId": "C",
+      "charges": 2,
+      "orders": 2,
+      "receipts": 2
+    },
+    {
+      "orderId": "E",
+      "charges": 2,
+      "orders": 2,
+      "receipts": 2
+    }
+  ],
+  "expected": [
+    {
+      "orderId": "A",
+      "charges": 1,
+      "orders": 1,
+      "receipts": 1
+    },
+    {
+      "orderId": "B",
+      "charges": 1,
+      "orders": 1,
+      "receipts": 1
+    },
+    {
+      "orderId": "C",
+      "charges": 1,
+      "orders": 1,
+      "receipts": 1
+    },
+    {
+      "orderId": "E",
+      "charges": 1,
+      "orders": 1,
+      "receipts": 1
+    }
+  ],
+  "violated": [
+    "no-orphan-effects",
+    "one-charge-per-order",
+    "one-order-per-order",
+    "one-receipt-per-order"
+  ],
+  "replayRecipe": "node apps/runner/src/cli.ts replay --run run_20261222T173353Z_8d1471 --case case_20261222T185353Z_92b207 --revision baseline",
+  "analysis": {
+    "summary": "Case reproduced under a duplicate-concurrent delivery pattern. Order A has 3 charges, 3 orders and 3 receipts (expected 1 each). Order B has 3 charges but only 2 orders and 2 receipts, so one charge is an orphan with no matching order or receipt. Orders C and E each have 2 charges, 2 orders and 2 receipts, so each was fully processed twice. Violated invariants: no-orphan-effects, one-charge-per-order, one-order-per-order, one-receipt-per-order.",
+    "minimizeTo": [
+      "A",
+      "B"
+    ],
+    "suspectedCause": "Hook H4 appears to let the same message be delivered and processed concurrently more than once with no idempotency guard on charge, order or receipt creation. Concurrent duplicates each pass the already-processed check and create their own effects. In order B, a duplicate evidently failed or was interrupted after charging but before creating the order and receipt, leaving an orphan charge.",
+    "businessImpact": "Customers are double or triple charged and receive duplicate orders and receipts, and orphan charges with no order cause refund liability and reconciliation work."
+  },
+  "decidedBy": "model"
+}

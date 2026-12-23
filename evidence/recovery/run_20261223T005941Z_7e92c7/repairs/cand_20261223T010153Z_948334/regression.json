@@ -1,0 +1,15 @@
+{
+  "path": "test/regression/equal-value-orders.test.ts",
+  "baseline": {
+    "passed": false,
+    "failureKind": "assertion",
+    "exitCode": 1,
+    "durationMs": 5646
+  },
+  "candidate": {
+    "passed": true,
+    "failureKind": null,
+    "exitCode": 0,
+    "durationMs": 5636
+  }
+}

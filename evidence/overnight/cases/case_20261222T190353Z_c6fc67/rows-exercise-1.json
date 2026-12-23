@@ -1,0 +1,96 @@
+{
+  "charges": [
+    {
+      "id": "ch_0708c38740a94448",
+      "orderRef": "A",
+      "customerId": "cust_001",
+      "amountPaise": 50000,
+      "currency": "INR",
+      "status": "succeeded",
+      "idempotencyKey": null,
+      "createdAt": "2026-12-22T19:04:02.792Z"
+    },
+    {
+      "id": "ch_042c98ca2567dcd5",
+      "orderRef": "A",
+      "customerId": "cust_001",
+      "amountPaise": 50000,
+      "currency": "INR",
+      "status": "succeeded",
+      "idempotencyKey": null,
+      "createdAt": "2026-12-22T19:04:02.796Z"
+    },
+    {
+      "id": "ch_7b7bf989126f6d24",
+      "orderRef": "C",
+      "customerId": "cust_002",
+      "amountPaise": 28955,
+      "currency": "INR",
+      "status": "succeeded",
+      "idempotencyKey": null,
+      "createdAt": "2026-12-22T19:04:03.301Z"
+    },
+    {
+      "id": "ch_9e72fd85d8b7738e",
+      "orderRef": "C",
+      "customerId": "cust_002",
+      "amountPaise": 28955,
+      "currency": "INR",
+      "status": "succeeded",
+      "idempotencyKey": null,
+      "createdAt": "2026-12-22T19:04:03.301Z"
+    }
+  ],
+  "orders": [],
+  "receipts": [],
+  "attempts": [
+    {
+      "id": "att_ddec8022c062e55f",
+      "orderId": "A",
+      "attempt": 1,
+      "outcome": null
+    },
+    {
+      "id": "att_d804db9febcc1da7",
+      "orderId": "A",
+      "attempt": 1,
+      "outcome": null
+    },
+    {
+      "id": "att_c67a199441176049",
+      "orderId": "C",
+      "attempt": 1,
+      "outcome": "error"
+    },
+    {
+      "id": "att_d44389157d43e2b7",
+      "orderId": "C",
+      "attempt": 1,
+      "outcome": "error"
+    },
+    {
+      "id": "att_df6d6787118fefeb",
+      "orderId": "E",
+      "attempt": 1,
+      "outcome": "error"
+    },
+    {
+      "id": "att_275f7a6df575a777",
+      "orderId": "E",
+      "attempt": 1,
+      "outcome": "error"
+    },
+    {
+      "id": "att_05ce873bd06557f4",
+      "orderId": "D",
+      "attempt": 1,
+      "outcome": "error"
+    },
+    {
+      "id": "att_d07d430b40d2f7a8",
+      "orderId": "D",
+      "attempt": 1,
+      "outcome": "error"
+    }
+  ]
+}

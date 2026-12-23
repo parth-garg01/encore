@@ -1,0 +1,67 @@
+{
+  "schemaVersion": "encore/1",
+  "runId": "run_20261222T173353Z_8d1471",
+  "at": "2026-12-22T18:14:09.621Z",
+  "caseId": "case_20261222T181353Z_2db488",
+  "findingId": "fnd_20261222T181409Z_c9feaa",
+  "verdict": "reproduced",
+  "verdictReason": "reproduced in 3 of 3 runs: violated no-orphan-effects,one-charge-per-order,one-order-per-order,one-receipt-per-order",
+  "controlVerdict": "pass",
+  "reproductions": 3,
+  "observed": [
+    {
+      "orderId": "A",
+      "charges": 3,
+      "orders": 2,
+      "receipts": 2
+    },
+    {
+      "orderId": "B",
+      "charges": 2,
+      "orders": 2,
+      "receipts": 2
+    },
+    {
+      "orderId": "C",
+      "charges": 2,
+      "orders": 2,
+      "receipts": 2
+    }
+  ],
+  "expected": [
+    {
+      "orderId": "A",
+      "charges": 1,
+      "orders": 1,
+      "receipts": 1
+    },
+    {
+      "orderId": "B",
+      "charges": 1,
+      "orders": 1,
+      "receipts": 1
+    },
+    {
+      "orderId": "C",
+      "charges": 1,
+      "orders": 1,
+      "receipts": 1
+    }
+  ],
+  "violated": [
+    "no-orphan-effects",
+    "one-charge-per-order",
+    "one-order-per-order",
+    "one-receipt-per-order"
+  ],
+  "replayRecipe": "node apps/runner/src/cli.ts replay --run run_20261222T173353Z_8d1471 --case case_20261222T181353Z_2db488 --revision baseline",
+  "analysis": {
+    "summary": "Verdict: reproduced. Duplicate-sequential delivery under hook H1 violated no-orphan-effects, one-charge-per-order, one-order-per-order and one-receipt-per-order. Order A: 3 charges, 2 orders, 2 receipts. Order B: 2 charges, 2 orders, 2 receipts. Order C: 2 charges, 2 orders, 2 receipts. Every order was processed twice, and A was charged a third time with no matching order or receipt, which is an orphan charge.",
+    "minimizeTo": [
+      "A"
+    ],
+    "suspectedCause": "The interruption at hook H1 likely left the handler without a recorded completion, so the sequential redelivery was treated as a new request. The handler appears to lack idempotency, with no deduplication key checked before creating the order, charge and receipt. Order A's extra charge suggests a retry after a partial failure that charged again without creating an order.",
+    "businessImpact": "Customers are double-charged and receive duplicate orders and receipts, and some are charged with no order, which leads to refunds, support load and possible chargebacks."
+  },
+  "decidedBy": "model"
+}
