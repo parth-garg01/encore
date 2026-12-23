@@ -1,0 +1,76 @@
+name: repair-gate
+# Checks the draft pull requests that Encore opens for its own repairs, and gives SonarQube Cloud the exact candidate commit.
+#
+# The full suite of ci.yml does not run here. Its lab tests expect the defect in examples/checkout: they check that Encore finds
+# a duplicate charge, so they must fail on a branch that repairs it. This job runs what can judge a repair: the type check, the
+# linter, the checkout unit tests, and the repair's own regression test against real PostgreSQL and Redis.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+concurrency:
+  group: repair-gate-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  repair:
+    if: >-
+      ${{ startsWith(github.head_ref, 'encore/repair/')
+      && github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          # A throwaway server for one job with synthetic data only, so it has no password to keep.
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7.4
+        ports: ["6379:6379"]
+    env:
+      ENCORE_TEST_PG_URL: postgres://postgres@127.0.0.1:5432/postgres
+      ENCORE_TEST_REDIS_URL: redis://127.0.0.1:6379
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          # The candidate commit itself. The default would be a merge commit that Encore never replayed.
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run typecheck
+      - run: npm run lint
+      - name: Checkout unit tests
+        run: node_modules/.bin/vitest run --project unit examples/checkout --coverage
+      - name: Regression test of the repair, on real PostgreSQL and Redis
+        working-directory: examples/checkout
+        env:
+          NODE_V8_COVERAGE: ${{ github.workspace }}/coverage/v8
+        run: |
+          # A pattern without a match would pass with no test.
+          ls test/regression/*.test.ts
+          node --test test/regression/*.test.ts
+      - name: Coverage of the worker and API processes
+        run: node scripts/repair-coverage.ts coverage/v8 coverage/regression.info
+      - name: SonarQube Cloud scan
+        uses: SonarSource/sonarqube-scan-action@2f77a1ec69fb1d595b06f35ab27e97605bdef703 # v5.3.2
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        with:
+          # The revision is set because Encore accepts a gate only for the exact commit that it replayed.
+          args: >
+            -Dsonar.organization=${{ vars.SONAR_ORGANIZATION }}
+            -Dsonar.projectKey=${{ vars.SONAR_PROJECT_KEY }}
+            -Dsonar.scm.revision=${{ github.event.pull_request.head.sha }}
+            -Dsonar.pullrequest.key=${{ github.event.pull_request.number }}
+            -Dsonar.pullrequest.branch=${{ github.head_ref }}
+            -Dsonar.pullrequest.base=${{ github.base_ref }}
+            -Dsonar.javascript.lcov.reportPaths=coverage/lcov.info,coverage/regression.info

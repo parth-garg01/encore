@@ -7,6 +7,11 @@ permissions:
   contents: read
 jobs:
   check:
+    # A pull request from an Encore repair branch of this repository has its own checks in repair-gate.yml.
+    if: >-
+      ${{ github.event_name != 'pull_request'
+      || !startsWith(github.head_ref, 'encore/repair/')
+      || github.event.pull_request.head.repo.full_name != github.repository }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     services:
