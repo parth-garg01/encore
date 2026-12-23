@@ -8,7 +8,8 @@
 - **Six-hour qualifying run: complete.** It passed `verify:evidence --expect overnight`. The sanitized evidence is in [evidence/overnight](../evidence/overnight).
 - **Repair: replay passed, quality check pending.** All 16 Tirion patches from the six-hour run passed their regression tests and independent replay. None is ready for review, because no quality gate has run.
 - **Omega and Tirion integration: complete.** Both were used throughout the six-hour run.
-- **SonarQube Cloud: blocked.** There is no token or project. The gate is unverified.
+- **SonarQube Cloud: connected on 23 December, gate unverified.** The CI scan of `main` ran on `2007959`. Of 70 flagged issues, 31 led to code changes in `318a37a` and 39 were left with reasons. That commit has not been scanned yet, and no candidate has been analysed.
+- **Demo video: made, not uploaded.** The [demo script](demo-script.md) lists its shots and sources.
 - **Event submission: pending.** Nothing has been submitted.
 
 ## Runs
@@ -141,7 +142,7 @@ An earlier attempt failed because old test services still held port 16000.
 
 With the D-035 fix and the real Tirion test turned on, `npm run verify` also passed all 7 suites on `a27e140`: 694 unit tests with 1 skipped, 2 smoke tests with 1 skipped, 42 integration, 23 recovery and 26 browser tests.
 
-`npm run test:sponsors` on `811eaac` gave a mixed result. Omega passed with two calls to Haiku 4.5. SonarQube was blocked because it is not configured. Tirion failed by reaching its 600-second limit, and the same Tirion test passed in 21 seconds when repeated alone.
+`npm run test:sponsors` on `811eaac` gave a mixed result. Omega passed with two calls to Haiku 4.5. SonarQube was blocked because it was not configured then. Tirion failed by reaching its 600-second limit, and the same Tirion test passed in 21 seconds when repeated alone.
 
 We know part of the reason. On this Mac, opening `~/Documents` blocked for programs started from the terminal, and a plain directory read reproduced it. Tirion reads parent folders when it starts, so three later sessions with worktrees under that folder hung while opening it. The likely reason is an unanswered macOS privacy prompt, which is not proven. The sponsor check ran in a temporary folder and stopped at a later startup step, so its link to this is only probable.
 
@@ -152,6 +153,8 @@ In a fresh GitHub clone of `ff457a6`, `npm ci`, `npm run build`, `doctor` and th
 The full T26 test then passed in a new clone of `a65a735`, using only README commands. The smoke run `run_20261223T010854Z_f72f26` used the real model, lab and Tirion for five minutes. All three cases reproduced, and `verify:evidence` passed. A replay on the original code reproduced the fault and a replay of the patch passed. The `case-active` drill, `run_20261223T011408Z_f93263`, passed 10 of 10 checks. This was a clean directory on the development Mac, not a second computer.
 
 Two of the three repairs in that smoke run reached `quality_pending`. The third was a sound-looking patch that our own policy rejected by mistake, which is D-037. It was not replayed, so we cannot say that it was correct.
+
+The tabs in `2007959` added a browser test. There are now 14, each run at two sizes, so the suite has 28.
 
 The [acceptance matrix](acceptance.md) maps T01 to T26 to these tests.
 
@@ -226,6 +229,8 @@ The [acceptance matrix](acceptance.md) maps T01 to T26 to these tests.
 - No repair after `needs-human`: `6a494df`
 - Steadier health check in the overnight test: `ff457a6`
 - Leftover Tirion after a crash: `69f90d2`, `7625212`
+- Dashboard time label, and tabs with a list of every case: `e0c8cfb`, `2007959`
+- SonarQube issues: `4ce3816`, `19baee8`, `93f2136`, `0e21e2d`, `15e2e4c`, `7ae735f`, merged in `318a37a`
 
 ## Handoffs
 
@@ -263,10 +268,9 @@ Known limits: some diff checks are pattern-based, results from Tirion vary betwe
 
 Owner:
 
-1. Create the SonarQube Cloud project and token, then add the CI secret and variables.
-2. Approve any pull request or submission.
-3. Record the video and check every participant's registration.
-4. Review and submit the sponsor feedback.
+1. Approve any pull request or submission.
+2. Upload the video, add its link to the README and check every participant's registration.
+3. Review and submit the sponsor feedback.
 
 Engineering:
 

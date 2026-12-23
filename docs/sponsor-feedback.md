@@ -48,11 +48,11 @@ An earlier timeout may have the same cause. Our sponsor check asked for one smal
 
 ## Sonar: SonarQube Cloud
 
-**We cannot give useful product feedback yet.** We had no token or project during the work described here, so no analysis has run. All 16 repairs from the six-hour run are waiting at `quality_pending` for that reason. The CI scan step was skipped each time, and our gate lookup has been tested only against HTTP test doubles.
+**We cannot give useful product feedback yet.** We had no token or project until 23 December, after the six-hour run, so all 16 of its repairs are waiting at `quality_pending`. The CI scan of `main` then ran on `2007959`. It flagged 70 issues. We changed the code for 31 and left 39 with reasons, and have not scanned again since. No repair has been analysed, and our gate lookup has been tested only against HTTP test doubles.
 
 What we can say is about our own design. Encore needs a gate result tied to one exact commit, because a passing `main` says nothing about a repair on another branch. Our repair branches are local and are not pushed, so we still need to work out how a candidate gets analysed.
 
-`PENDING: setup experience, analysis time, issues found, whether candidate branches could be analysed on our plan, and the project link.`
+`PENDING: setup experience, analysis time, which issues were useful, whether candidate branches could be analysed on our plan, and the project link.`
 
 ## Future AGI: Omega
 

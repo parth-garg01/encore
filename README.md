@@ -54,7 +54,7 @@ Encore finds the failure, reproduces it three times against a passing control, g
 
 The six-hour qualifying run is done. `run_20261222T173353Z_8d1471` ran for 6.25 hours on commit `8adfbcd`, with the real lab, real Tirion and `claude-code:claude-sonnet-5-5`, and passed `verify:evidence --expect overnight`. The numbers are [below](#the-six-hour-run). Its sanitized evidence is in [evidence/overnight](evidence/overnight).
 
-**The SonarQube Cloud gate is unverified.** There is no token or project, so no analysis has run on `main` or on any candidate. `PENDING: project URL, analysed commit, gate result.`
+**The SonarQube Cloud gate is unverified.** The project was connected on 23 December, and the CI scan of `main` ran on `2007959`. SonarQube flagged 70 issues. We changed the code for 31 of them in `318a37a` and left 39 with reasons, and that commit has not been scanned yet. No repair candidate has been analysed. `PENDING: project URL and gate result.`
 
 Because of that, Encore has not marked any repair as ready for review. All 16 repairs from the six-hour run passed independent replay and stopped at `quality_pending`. The report counts them as zero verified repairs.
 
@@ -196,6 +196,8 @@ npm run encore -- dashboard --run latest
 ```
 
 The reports are written to `runs/<run-id>/`. The dashboard listens on 127.0.0.1 and is read-only. Stop it with Ctrl+C.
+
+A run page has five tabs: Timeline, Findings, Cases, Events, and Report and setup. Each has its own address, such as `#/runs/RUN_ID/findings`, so you can link to it. If any cases were blocked, one line at the top says how many, and the Cases tab gives the reasons.
 
 The profiles are `smoke` (3 cases), `drill` (4), `standard` (8) and `overnight` (two cases per batch until the deadline). The overnight command is:
 
@@ -443,7 +445,7 @@ Two more commands run groups of checks. Add `-- --plan` to either one to see wha
 
 `npm run verify` runs every local suite. The smoke suite makes one real Tirion edit, unless you set `ENCORE_SKIP_REAL_TIRION=1`. All 7 suites passed on `a27e140`, with the real edit included.
 
-`npm run test:sponsors` makes a real Omega handoff, a real Tirion edit and a SonarQube lookup, and uses your Claude plan. We ran it on `811eaac`. Omega passed, SonarQube was blocked because it is not configured, and Tirion failed by reaching its 600-second limit. The same Tirion test passed in 21 seconds when repeated alone. The [final report](docs/final-report.md) covers what we know about the timeout.
+`npm run test:sponsors` makes a real Omega handoff, a real Tirion edit and a SonarQube lookup, and uses your Claude plan. We ran it on `811eaac`. Omega passed, SonarQube was blocked because it was not configured then, and Tirion failed by reaching its 600-second limit. The same Tirion test passed in 21 seconds when repeated alone. The [final report](docs/final-report.md) covers what we know about the timeout.
 
 Test results and remaining work are in the [final report](docs/final-report.md), the test coverage is in the [acceptance matrix](docs/acceptance.md), and defects are in the [defect register](docs/defects.md).
 
@@ -451,7 +453,7 @@ Test results and remaining work are in the [final report](docs/final-report.md),
 
 **Tirion (Sonar)** wrote much of Encore during the event, and it is the product's repair worker. Encore runs it without prompts in a separate worktree, then checks the diff and runs the regression test itself.
 
-**SonarQube Cloud (Sonar)** has a CI scan step and a gate lookup for the exact candidate commit. The scan step has been skipped in every CI run so far because no token is set, and the lookup has been tested only against HTTP test doubles.
+**SonarQube Cloud (Sonar)** has a CI scan step and a gate lookup for the exact candidate commit. The scan step was skipped until a token was set on 23 December, and first ran on `2007959`. The lookup has been tested only against HTTP test doubles.
 
 **Omega (Future AGI)** runs Scout, Examiner and Maintainer as checkpointed workflows and resumes them after a crash. Encore keeps its own journal of external actions, because Omega runs an interrupted tool step again on resume.
 
