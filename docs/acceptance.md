@@ -1,6 +1,6 @@
 # Acceptance matrix
 
-This maps T01 to T26 from section 10.2 of the PRD to the tests that prove them. It was audited on 22 December 2026 against commit `138c7f6`. It was updated on 23 December for `8adfbcd` and the six-hour run, `run_20261222T173353Z_8d1471`. Each status comes from reading the test body, not its name. The update covers the rows whose defects were fixed, including D-019 and D-032 after the run, and T25 and T26. The other rows were not audited again.
+This maps T01 to T26 from section 10.2 of the PRD to the tests that prove them. It was audited on 22 December 2026 against commit `138c7f6`. It was updated on 23 December for `8adfbcd` and the six-hour run, `run_20261222T173353Z_8d1471`. Each status comes from reading the test body, not its name. The update covers the rows whose defects were fixed, including D-019, D-032 and D-035 after the run, and T25 and T26. The other rows were not audited again.
 
 Covered means the tests check the whole row. Partial means part of the row has no proof, or a known defect breaks it. Pending means the evidence comes from work outside this audit. No row is entirely without a test.
 
@@ -28,7 +28,7 @@ For the audit only the unit project was run, and the integration, recovery and b
 | T10 | Covered | Real services, unit | `lab-cases.integration.test.ts`: "a short Redis pause is retried and the case still reaches the true verdict", and the tests ending "going away mid-case gives an inconclusive verdict with evidence preserved, never a pass". `packages/lab/test/invariants.unit.test.ts`: "missing effects alone are inconclusive, and blocked in the control" | An unanswered order submission (D-022) is proved by unit tests only. |
 | T11 | Covered | Real services | `lab-cases.integration.test.ts`: "use separate ledgers and datasets and never see each other's events" | |
 | T12 | Covered | Real services, fixture | `lab-cases.integration.test.ts`: "a hook that is never reached makes the case inconclusive", "a worker that cannot start blocks the control instead of producing a diagnosis". `acceptance.unit.test.ts`: "an exercise that ends inconclusive/blocked opens no finding and starts no repair". `apps/runner/test/coordinator.unit.test.ts`: "blocks every case and never repairs when the no-fault control is broken" | |
-| T13 | Covered | Fixture, process kill, unit | `apps/runner/test/process-kill.recovery.test.ts`: "kills the controller with a case active and resumes without repeating completed work". `handoff-resume.recovery.test.ts`: "finishes the run from the Scout checkpoint without asking the model again". `apps/runner/test/resume.unit.test.ts`: the groups "D-015: a unit that threw runs again on resume" and "D-021: a repair that was interrupted is finished on resume" | The real-lab drills used the `policy` model and ran before the D-015 and D-021 fixes. `PENDING: run ID and result of the real-lab drill on the current code.` |
+| T13 | Covered | Fixture, process kill, unit | `apps/runner/test/process-kill.recovery.test.ts`: "kills the controller with a case active and resumes without repeating completed work". `handoff-resume.recovery.test.ts`: "finishes the run from the Scout checkpoint without asking the model again". `apps/runner/test/resume.unit.test.ts`: the groups "D-015: a unit that threw runs again on resume" and "D-021: a repair that was interrupted is finished on resume" | The real-lab drill `run_20261223T005941Z_7e92c7` on `a27e140`, killed at `case-active`, passed 10 of 10 checks and `verify:evidence --expect recovery`. It used the `policy` model and is non-qualifying. The `checkpoint`, `report` and `repair-complete` points last ran on the real lab before the D-015 and D-021 fixes. D-036 is open. |
 | T14 | Covered | Fixture, unit | `apps/runner/test/state-recovery.recovery.test.ts`: "falls back to the previous generation and the journal, and completes", "refuses with exit 5 and preserves the run when every generation is corrupt", "refuses when the manifest it points at has another digest" | |
 | T15 | Covered | Fixture, unit | `state-recovery.recovery.test.ts`: "exits 4 while the holder is alive, takes over when it dies and rejects the old generation". `packages/state/test/lease.unit.test.ts`: "rejects a second live owner, then hands over after expiry with a new generation" | |
 | T16 | Covered | Fixture | `packages/repair/test/repair.unit.test.ts`: "T16: a refusal is rejected with its outcome kept, and nothing is committed or tested", "T16: a Tirion timeout (exit 143) keeps the partial edit as evidence and never commits it", "exit75 on attempt 1 is rejected and retryable; the partial diff is kept and the worktree reset", "malformed output is rejected even with exit 0". `apps/runner/test/resume.unit.test.ts`: "%s on the first attempt ends in needs_human with the outcome recorded", for seven kinds of failure. `apps/runner/test/coordinator.unit.test.ts`: "asks for no second repair when the maintainer chooses needs-human for attempt 2 (D-019)" | |
@@ -49,10 +49,13 @@ The audit found defects D-012 to D-017 and D-021 to D-024 behind many of the par
 
 D-032 was found in the six-hour run and fixed after it, in `ce14377`. With concurrent duplicate delivery and two stops, a worker the lab had already stopped could trigger a second barrier hold. That blocked 8 of 76 cases at H0, H2, H3 and H4. In six executions of two H1 cases, it stopped the new worker before it reached the hook and still counted the stop. Those six failures are real, and no candidate replay was affected. After the fix, the combination passed 35 of 35 executions on the real lab across H0 to H4. This closes the gap for the lab test only. The six-hour run has no result for the combination as planned.
 
+D-035 (P1) was found in recovery drills on `ff457a6` and fixed in `69f90d2` and `7625212`. Tirion survived a killed controller, and the resumed run started a second one in the same worktree. The earlier drills passed without noticing. `packages/repair/test/orphan-editor.unit.test.ts` and the drill's `no-editor-left` check now cover it (T13, T16).
+
 These are still open:
 
 - D-018 (P2): a pending quality gate is checked once and not again on resume (T18).
 - D-034 (P2): a correct patch that charges once reaches H1 only once, so an H1 case with two interruptions ends inconclusive and the patch goes to a person (T09). This is safe but too strict.
+- D-036 (P2): if the controller is killed and nobody resumes the run, Tirion keeps running. A regression test process can also be left behind (T13, T16).
 
 ## Real-lab tests still needed
 
@@ -63,4 +66,4 @@ These tests have not been done:
 1. Run one repaired candidate through H0 to H4, both duplicate-delivery patterns and the lost provider response (T03, T04, T05).
 2. Replay a candidate that deduplicates by customer and amount through the coordinator on the real lab, and confirm that it is rejected (T06).
 3. Make the target's API unreachable during submission, and confirm that the case ends inconclusive (T10).
-4. Repeat the recovery drills on the current code (T13). One is running, and its place is in the T13 row.
+4. Repeat the `checkpoint`, `report` and `repair-complete` drills on the current code (T13).
