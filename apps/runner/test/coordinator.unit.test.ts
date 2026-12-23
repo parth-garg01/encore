@@ -294,6 +294,51 @@ describe("coordinator with the policy model and fixture dependencies", () => {
     expect(observations.filter((o) => o.revision === "baseline").every((o) => o.sourceSha === baseSha)).toBe(true);
   });
 
+  it("asks for no second repair when the maintainer chooses needs-human for attempt 2 (D-019)", async () => {
+    let maintainerCalls = 0;
+    const scout = scriptedScout(H2_SINGLE);
+    const h = makeHarness({
+      failFirstAttempt: true,
+      scripted: {
+        ...scout,
+        async generate(request) {
+          if (request.agent?.id !== "maintainer") return scout.generate(request);
+          maintainerCalls += 1;
+          return {
+            content: JSON.stringify({
+              strategy: maintainerCalls === 1 ? "provider-idempotency-key" : "needs-human",
+              rationale: maintainerCalls === 1 ? "make the charge safe to repeat" : "the defect is outside the editable files",
+              filesToTouch: [],
+              regressionTestIdea: "",
+              risks: [],
+            }),
+          };
+        },
+      },
+    });
+    const requested: number[] = [];
+    const repair = h.deps.repair;
+    if (!repair) throw new Error("no repair");
+    h.deps.repair = (req) => {
+      requested.push(req.attempt);
+      return repair(req);
+    };
+    const r = await startRun({ profile: "smoke", seed: 42, deps: h.deps, runsRoot: root, env: {}, limits: { maxCases: 1 } });
+
+    expect(r.status).toBe("completed");
+    expect(maintainerCalls).toBe(2);
+    expect(requested).toEqual([1]);
+    const cand = r.store.candidates.list()[0];
+    expect(cand).toMatchObject({ state: "needs_human", attempt: 2 });
+    expect(cand?.transitions.at(-1)?.reason).toContain("the defect is outside the editable files");
+    expect(r.store.findings.list()[0]?.status).toBe("needs-human");
+    const proposed = actions(r.store.events.after(0, 100_000), "repair.proposed");
+    expect(proposed.map((e) => [e.status, e.detail["attempt"]])).toEqual([
+      ["started", 1],
+      ["blocked", 2],
+    ]);
+  });
+
   it("does not replay a candidate that has no commit: it goes to needs_human", async () => {
     const h = makeHarness({ scripted: scriptedScout(H2_SINGLE) });
     const repair = h.deps.repair;
