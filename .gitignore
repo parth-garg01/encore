@@ -4,7 +4,7 @@ coverage/
 .env
 .env.*
 !.env.example
-runs/
+**/runs/*
 .encore/
 playwright-report/
 test-results/
@@ -16,3 +16,5 @@ RUN_STATUS.md
 *.sqlite-*
 *.db
 .scannerwork/
+# The published log of the six-hour run
+!/runs/overnight-*.log

@@ -52,7 +52,7 @@ ENCORE_MODEL=policy npm run encore -- run --profile smoke --seed 42 --lab fixtur
 
 Encore finds the failure, reproduces it three times against a passing control, gets a patch and regression test from Tirion, and replays the patch independently. It can also resume after its own process is killed.
 
-The six-hour qualifying run is done. `run_20261222T173353Z_8d1471` ran for 6.25 hours on commit `8adfbcd`, with the real lab, real Tirion and `claude-code:claude-sonnet-5-5`, and passed `verify:evidence --expect overnight`. The numbers are [below](#the-six-hour-run). Its sanitized evidence is in [evidence/overnight](evidence/overnight).
+The six-hour qualifying run is done. `run_20261222T173353Z_8d1471` ran for 6.25 hours on commit `8adfbcd`, with the real lab, real Tirion and `claude-code:claude-sonnet-5-5`, and passed `verify:evidence --expect overnight`. The numbers are [below](#the-six-hour-run). Its sanitized evidence is in [evidence/overnight](evidence/overnight). The [run log](runs/overnight-run_20261222T173353Z_8d1471.log) lists every event with its time.
 
 **The SonarQube Cloud gate is unverified.** The project was connected on 23 December, and the CI scan of `main` ran on `2007959`. SonarQube flagged 70 issues. We changed the code for 31 of them in `318a37a` and left 39 with reasons, and that commit has not been scanned yet. No repair candidate has been analysed. `PENDING: project URL and gate result.`
 
