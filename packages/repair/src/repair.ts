@@ -28,6 +28,7 @@ import {
   snapshotTree,
   worktreeGitDir,
 } from "./git.ts";
+import { formatChanged } from "./format.ts";
 import { LeftoverEditorError, stopLeftoverEditor } from "./leftover-editor.ts";
 import { validateDiff } from "./policy.ts";
 import type { DiffPolicyResult } from "./policy.ts";
@@ -280,7 +281,11 @@ export async function runRepair(req: RepairRequest, deps: RepairDeps): Promise<R
 
     // Whatever Tirion did, keep the actual diff as evidence (a partial diff is useful after a failure).
     // The policy, patch.diff and the commit all come from this one tree.
-    const checked = await snapshotTree(gitDir, worktreeDir, req.baseSha);
+    let checked = await snapshotTree(gitDir, worktreeDir, req.baseSha);
+    if (tirion.classification === "success") {
+      const formatted = await formatChanged(repoTop, worktreeDir, await changedPaths(repoTop, req.baseSha, checked));
+      if (formatted.length > 0) checked = await snapshotTree(gitDir, worktreeDir, req.baseSha);
+    }
     const patch = await diffTrees(repoTop, req.baseSha, checked);
     writeAtomic(path.join(evidenceDir, "patch.diff"), patch);
 
