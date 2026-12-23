@@ -6,7 +6,7 @@ The bug it looks for is a common one. A worker charges a customer ₹500 and die
 
 > Built for WeMakeDevs Night Shift with Sonar's Tirion and SonarQube Cloud, and Future AGI's Omega. Sonar and Future AGI sponsor the hackathon.
 
-**[Watch the demo video](https://youtu.be/IbE50bk69gc)** (2:23) · **[Read the morning report](morning-report/README.md)**
+**[Watch the demo video](https://youtu.be/bqtaoTpP7f0)** (2:41) · **[Read the morning report](morning-report/README.md)**
 
 ## What the agents do
 
@@ -470,7 +470,7 @@ Test results and remaining work are in the [final report](docs/final-report.md),
 
 ## Links
 
-- [Demo video](https://youtu.be/IbE50bk69gc) and the [script](docs/demo-script.md) behind it
+- [Demo video](https://youtu.be/bqtaoTpP7f0) and the [script](docs/demo-script.md) behind it
 - [Sponsor feedback](docs/sponsor-feedback.md), a draft that has not been submitted
 - [Build diary](docs/build-diary.md)
 - [Night Shift](https://www.wemakedevs.org/hackathons/nightshift), [Tirion](https://www.tirioncode.com) and [Omega](https://github.com/future-agi/omega)

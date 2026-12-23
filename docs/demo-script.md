@@ -1,8 +1,8 @@
 # Demo script
 
-This describes the video as it was made on 23 December 2026. It runs for under two and a half minutes at 1920x1080, with subtitles burned in. It is on [YouTube](https://youtu.be/IbE50bk69gc).
+This describes the video as it was made on 23 December 2026. It runs for 2 minutes 41 seconds at 1920x1080, with subtitles burned in. It is on [YouTube](https://youtu.be/bqtaoTpP7f0).
 
-Every recording comes from a real session or a real run. Cuts and changed speeds are labelled on screen. The opening, the overnight numbers and the gate steps are drawn graphics.
+Every recording comes from a real session or a real run. Cuts and changed speeds are labelled on screen. The opening and the overnight numbers are drawn graphics. The pull request, SonarQube and morning report shots are screenshots.
 
 ## Shots
 
@@ -16,14 +16,20 @@ The times are where each shot starts, to the nearest second.
 | 0:33 | Live recording of Tirion fixing a dashboard label | It finds the rule, changes one line, then runs the tests, the linter and the build |
 | 0:47 | Dashboard timeline during a real run | What Scout, the lab, Examiner, Maintainer and Tirion each do |
 | 1:11 | Two terminals: Encore running, and `kill -9` | We stop Encore while a repair is running. The run is still on disk |
-| 1:28 | Dashboard after `resume` | A new process finds the unfinished repair and starts it again under the same ID |
+| 1:27 | Dashboard after `resume` | A new process finds the unfinished repair and starts it again under the same ID |
 | 1:37 | `npm run verify:evidence` | The evidence check reads the whole run and passes |
-| 1:44 | `encore replay` on the original code, then on the patch | Order A was charged four times. Now it is charged once |
-| 1:53 | Numbers from the overnight run, with a mark for every worker stop | 6.25 hours, 76 cases, 323 worker stops, and 16 patches that passed their replays |
-| 2:06 | Replays, SonarQube gate, your decision | None of the patches merges itself |
-| 2:14 | Name, repository address and sponsor credits | Encore breaks your checkout at night, so your customers don't find the bug first |
+| 1:43 | `encore replay` on the original code, then on the patch | Order A was charged four times. Now it is charged once |
+| 1:51 | Pull request 1, then its SonarQube page | Encore pushed Tirion's patch to a draft pull request. SonarQube passed that exact commit. Encore never merges |
+| 2:07 | Numbers from the overnight run, with a mark for every worker stop and the log path | 6.25 hours, 76 cases, 323 worker stops, and 16 patches that passed their replays |
+| 2:19 | The morning report | What broke, what it fixed, what went wrong on its own side, and what it needs from you |
+| 2:29 | SonarQube page of `main` | The quality gate passes on Encore's own main branch too |
+| 2:33 | Name, repository address and sponsor credits | Encore breaks your checkout at night, so your customers don't find the bug first |
 
 ## Where the footage comes from
+
+**The pull request and its SonarQube result** come from a later smoke run, `run_20261223T064259Z_4ff215`, on commit `d3f790d`. SonarQube passed commit `3176df1` of [pull request 1](https://github.com/parth-garg01/encore/pull/1). The [log](../runs/repair-gate-run_20261223T064259Z_4ff215.log) has every step.
+
+**The morning report** was made on 23 December from the saved data of the overnight run. **The gate on `main`** is a screenshot of the public SonarQube page from the same day.
 
 **The double charge** is order A in `case_20261222T183353Z_2573a7`, from the overnight run. The order data is synthetic.
 
