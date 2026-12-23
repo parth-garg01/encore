@@ -9,7 +9,7 @@ export default defineConfig({
       provider: "v8",
       reporter: ["text-summary", "lcov"],
       reportsDirectory: "coverage",
-      include: ["packages/*/src/**/*.ts", "apps/runner/src/**/*.ts", "examples/*/src/**/*.ts"],
+      include: ["packages/*/src/**/*.ts", "apps/runner/src/**/*.ts", "apps/web/src/**/*.{ts,tsx}", "examples/*/src/**/*.ts"],
     },
     projects: [
       {
