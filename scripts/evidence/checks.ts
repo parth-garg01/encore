@@ -491,7 +491,9 @@ function checkRowIds(c: Check, where: string, o: Observation, rowsPath: string):
   }
   for (const key of ["charges", "orders", "receipts", "attempts"] as const) {
     const list = isObject(rows) && Array.isArray(rows[key]) ? (rows[key] as Json[]) : null;
-    c.ok(list !== null && same(list.map((r) => String(r.id)).sort(compareCodeUnits), [...o.persistedRowIds[key]].sort(compareCodeUnits)), `${where}: ${key} do not match the stored rows`);
+    const ids = (list ?? []).map((r) => r.id).filter((id) => typeof id === "string");
+    const stored = list !== null && ids.length === list.length;
+    c.ok(stored && same(ids.sort(compareCodeUnits), [...o.persistedRowIds[key]].sort(compareCodeUnits)), `${where}: ${key} do not match the stored rows`);
   }
 }
 
