@@ -13,7 +13,8 @@ jobs:
       postgres:
         image: postgres:17
         env:
-          POSTGRES_PASSWORD: encore
+          # A throwaway server for one job with synthetic data only, so it has no password to keep.
+          POSTGRES_HOST_AUTH_METHOD: trust
         ports: ["5432:5432"]
         options: >-
           --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
@@ -21,21 +22,22 @@ jobs:
         image: redis:7.4
         ports: ["6379:6379"]
     env:
-      ENCORE_CI_PG_URL: postgres://postgres:encore@127.0.0.1:5432/postgres
+      ENCORE_CI_PG_URL: postgres://postgres@127.0.0.1:5432/postgres
       ENCORE_CI_REDIS_URL: redis://127.0.0.1:6379
       ENCORE_MODEL: policy
-      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+      HAS_SONAR_TOKEN: ${{ secrets.SONAR_TOKEN != '' }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version-file: .nvmrc
           cache: npm
-      - run: npm ci
+      # No dependency needs its install script here: Redis is provided below.
+      - run: npm ci --ignore-scripts
       - name: Restore Redis 8.12.2 build cache
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: .encore/cache/redis-binaries
           key: redis-8.12.2-${{ runner.os }}-${{ runner.arch }}
@@ -62,11 +64,14 @@ jobs:
       - run: npm run test:coverage
       - run: npm run build
       - name: Install Playwright Chromium
-        run: npx playwright install --with-deps chromium
+        # The version in package-lock.json; npx could fetch another one.
+        run: node_modules/.bin/playwright install --with-deps chromium
       - run: npm run test:e2e
       - name: SonarQube Cloud scan
-        if: ${{ env.SONAR_TOKEN != '' }}
-        uses: SonarSource/sonarqube-scan-action@v5
+        if: ${{ env.HAS_SONAR_TOKEN == 'true' }}
+        uses: SonarSource/sonarqube-scan-action@2f77a1ec69fb1d595b06f35ab27e97605bdef703 # v5.3.2
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
         with:
           args: >
             -Dsonar.organization=${{ vars.SONAR_ORGANIZATION }}
